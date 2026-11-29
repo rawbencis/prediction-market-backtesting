@@ -1,0 +1,85 @@
+{
+  "test": "TL1 trend ladder on Lighter BTC/ETH 15m binaries (buy strength, hold to settlement)",
+  "frozen_at_utc": "2026-11-29T23:05Z",
+  "frozen_before": "any dev run; no Lighter 15m record has been simulated or read for P&L when this file is committed",
+  "brief": "Tokyo brief 2026-11-30 TL1 (operator)",
+  "data": {
+    "lighter": "~/lighter-data/YYYY-MM-DD/{lb,lt,lc}-HH.bin, lighter_markets.csv, lighter_outcomes.csv (outcome 2 = Up, 1 = Down); dtypes lp_arb/frozen_code/lighter_eval.py",
+    "binance": "Binance spot 1m klines BTCUSDT / ETHUSDT from api.binance.com (public REST, <= 1 req/s), 2026-11-09 00:00 .. 2026-11-28 00:00 UTC, cached in tl1/cache/",
+    "dev": ["2026-11-11", "2026-11-20"],
+    "holdout_A": ["2026-11-21", "2026-11-27"],
+    "holdout_B": ["2026-11-28", "2026-12-11"],
+    "day_of_record": "the UTC day of the window open (epoch); windows whose outcome is missing are dropped and counted",
+    "closed": "no Lighter/Polymarket data from 2026-11-28 is read; loaders refuse epochs >= 2026-11-28 00:00 unless --allow-holdout-b"
+  },
+  "book": {
+    "one_book": "Up book; Up ask = ask, Up bid = bid; Down ask = 1 - Up bid, Down bid = 1 - Up ask",
+    "valid": "a row is a valid quote only if best bid > 0 and best ask > 0; all-zero rows mark an unknown book",
+    "window": "rows of market epoch e with local receive time in [e, e + 900) s",
+    "view_lag": "local receive = exchange + 2 ms; the book at exchange time t is the last row with local <= t + 2 ms"
+  },
+  "records": {
+    "levels_c": [55, 60, 65, 70, 75, 80],
+    "sides": ["up", "down"],
+    "trigger": "first valid row in the window where the side's mid ((bid+ask)/2 of that side) >= L; one per (asset, window, side, level)",
+    "minutes_left": "(e + 900 - t_trigger) / 60",
+    "taker_entry": {
+      "order": "IOC buy of the side, sent at the trigger's local time t",
+      "limit": {"primary": "side ask seen at the trigger", "variant": "ask seen + 1c"},
+      "D_ms": {"primary": 300, "variant": 160},
+      "match": "book at exchange time t + D (last row with local <= t + D + 2 ms); fill walks the side's top-3 ask levels with price <= limit, up to Q shares, at each level's price; unknown book = no fill",
+      "Q": {"primary": 5, "variant": 30},
+      "pessimistic": "fill counts only if the side's asks <= limit still show >= Q shares at t + D + 100 ms",
+      "fee": "0.01 * p * (1 - p) per share at each fill price"
+    },
+    "exits": {
+      "E1": "hold to settlement (primary): pnl/share = 1{side wins} - fill price - fee",
+      "E2": "stop: first valid row after the match where the side's bid <= fill VWAP - 15c -> taker sell sent then, matched at +D against the side's top-3 bids (any price) with the taker fee; unsold remainder held to settlement"
+    },
+    "stored": ["asset", "epoch", "side", "level", "t_trigger", "min_left", "ask", "spread", "filled qty", "fill vwap", "fee", "outcome", "pnl to settlement", "side mid at +5/+30/+120 s (last valid row, capped at window end)", "E2 pnl", "pessimistic flag", "maker fields"],
+    "maker_entry_descriptive_never_picked": "at the trigger, if spread >= 2c, a bid for the side at side bid + 1c rests 10 s from t + 25 ms; fills from recorded taker sells of that side (Up: taker sells of Up at px <= our bid; Down: taker buys of Up at px >= 1 - our bid), deduped on trade_id, up to their size and Q; report fill rate, markout vs side mid at +5 / +30 s, c/share to settlement (maker fee 0)"
+  },
+  "filters": {
+    "spread_gate_c": ["<=2", "<=4", "any"],
+    "time_left_min": ["[15,10)", "[10,5)", "[5,2)", "all [15,2)"],
+    "time_left_note": "triggers with < 2 min left are reported separately and are never picked; 'all [15,2)' is added to the brief's three buckets and counts in the grid",
+    "bias": {
+      "inputs": "only Binance 1m klines that closed at or before window open e, and outcomes of windows that ended at or before e",
+      "c(e)": "close of the 1m kline with open time e - 60",
+      "ANY": "both sides (whichever triggers)",
+      "R": "seeded random side: numpy default_rng([20261130, asset_id, epoch]).integers(2) (1 = up)",
+      "S1": "previous window's (e - 900) outcome, same asset",
+      "M15": "sign(c(e) - c(e - 900))",
+      "M60": "sign(c(e) - c(e - 3600))",
+      "M240": "sign(c(e) - c(e - 14400))",
+      "EMA": "sign(c(e) - EMA20(c)), EMA over 1m closes, alpha 2/21, seeded with the first close of the cache",
+      "D24": "sign(c(e) - (max high + min low)/2 over the 1440 klines closing in (e - 86400, e])",
+      "mirror": "every bias except ANY also as its mirror (~X = the other side); a zero sign or missing input = no side for that window",
+      "list": ["ANY", "R", "~R", "S1", "~S1", "M15", "~M15", "M60", "~M60", "M240", "~M240", "EMA", "~EMA", "D24", "~D24"]
+    },
+    "ladders": {"single": [55, 60, 65, 70, 75, 80], "stacks": {"L55-75": [55, 60, 65, 70, 75], "L60+70": [60, 70], "L70-80": [70, 75, 80]}, "rung_note": "each rung is its own record (own trigger, own fill against the displayed book); rungs triggered by the same row are not netted against each other's displayed size"},
+    "asset_scope": ["btc", "eth", "pooled"]
+  },
+  "pick_universe": {
+    "conditions": "taker entry, D = 300, limit = ask seen, Q = 5, E1, non-pessimistic",
+    "cells": "9 level specs x 4 time buckets x 3 spread gates x 15 biases x 3 asset scopes = 4,860",
+    "metric": "net c/share = 100 * sum(pnl) / sum(filled shares); fills = records with filled qty > 0",
+    "ci": "90% bootstrap, B = 2000, seed 20261130, resampling windows (epoch clusters; BTC and ETH of the same epoch together)",
+    "min_fills": 150
+  },
+  "stop_early": "if no pick-universe cell with >= 150 dev fills has net >= +1.0 c/share: write it up as closed; holdout A is not opened",
+  "dev_pick": "highest dev 90% lower bound among pick-universe cells with >= 150 dev fills; ties -> more fills; written to frozen/TL1_pick.json with the code commit and pushed before any 2026-11-21 data is read",
+  "holdout_A_rule": {
+    "PASS": "frozen pick on 11-21..11-27: net >= +1.0 c/share, 90% lower bound > 0, >= 150 fills, positive net on >= 5 of 7 days",
+    "EXTEND": "net >= +1.0 c/share but lower bound <= 0: holdout B (11-28..12-11) is read once, after PF1's holdout has been read and 12-11 is recorded; pass needs B alone >= +1.0 c/share and A + B pooled with lower bound > 0",
+    "FAIL": "anything else",
+    "context": "the whole grid's holdout distribution is reported as context, not as a selection"
+  },
+  "validation_before_dev": {
+    "V1": "synthetic calibrated binary (true probability = mid, 2c spread): every level nets -(half spread + fee) within 0.2c; bias minus mirror ~ 0",
+    "V2": "planted underpricing (side wins 3 points more than its mid): levels net ~ +3c minus costs",
+    "V3": "recorded outcomes vs Chainlink end >= start on >= 99.5% of windows; Up ask + Down ask + fees >= $1 on every valid row",
+    "V4": "simulated IOC fill rate at D = 300 beside the live probe's (context)"
+  },
+  "probe_latency_measured": "lp-arb probe live Lighter IOCs 11-26/27: send -> exchange transaction_time p10/p50/p90 = 153/161/167 ms (n = 109 fills); 130 of 152 non-rejected IOCs filled (85.5%). Supports D = 160; D = 300 stays primary as the brief registers."
+}
