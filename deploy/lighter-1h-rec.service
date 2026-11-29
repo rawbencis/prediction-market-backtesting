@@ -1,0 +1,25 @@
+# TL1H: Lighter BTC/ETH 1h up/down recorder (read-only websocket + public REST discovery; no keys, no orders).
+# Copy of lighter_rec.py for the 1h series; the 15m recorder (nohup, ~/lighter-shadow) is not touched.
+# Runs from a detached worktree pinned to a reviewed commit (see the report for the install commands).
+# Exits with code 3 (and is not restarted) when the disk has < 20 GB free or RSS > 200 MB;
+# stops writing book rows for the rest of a UTC day once that day's folder passes 200 MB.
+[Unit]
+Description=TL1H Lighter 1h up/down recorder (read-only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/tl1h-rec
+ExecStart=/usr/bin/python3 tl1/lighter_rec_1h.py rec --out /home/ubuntu/lighter-data-1h --discover-s 60
+Restart=on-failure
+RestartSec=10
+RestartPreventExitStatus=3
+Nice=10
+MemoryMax=250M
+CPUQuota=10%
+StandardOutput=append:/home/ubuntu/lighter-data-1h/rec.log
+StandardError=append:/home/ubuntu/lighter-data-1h/rec.log
+
+[Install]
+WantedBy=multi-user.target

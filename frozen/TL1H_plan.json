@@ -1,0 +1,55 @@
+{
+  "test": "TL1H trend ladder on Lighter BTC/ETH 1h binaries (buy strength, hold to settlement)",
+  "frozen_at_utc": "2026-11-29T23:40Z",
+  "frozen_before": "any 1h record is built: the 1h recorder started 2026-11-29 23:01 UTC; no 1h book has been simulated",
+  "base": "frozen/TL1_plan.json (7043a0f): every rule there applies unless changed below",
+  "data": {
+    "lighter_1h": "~/lighter-data-1h/YYYY-MM-DD/{lb,lt,lc}-HH.bin, lighter_markets.csv, lighter_outcomes.csv (tl1/lighter_rec_1h.py; same formats, tf = 60)",
+    "first_full_day": "2026-11-30",
+    "dev": ["2026-11-30", "2026-12-20"],
+    "holdout": ["2026-12-21", "2027-01-10"],
+    "holdout_B_if_EXTEND": ["2027-01-11", "2027-01-31"],
+    "day_rule": "a day counts only if the recorder ran all 24 h (rec.log shows no exit and no gap > 5 min in lb/lt/lc); a day that fails moves the dev/holdout end forward by one day, in order, so each has 21 full days; written into the report before the data is read",
+    "binance": "spot 1m klines BTCUSDT / ETHUSDT, tl1/cache/1h/, from 2026-11-28 00:00"
+  },
+  "changes_from_TL1": {
+    "window": "rows of market epoch e with local receive time in [e, e + 3600) s",
+    "time_left_min": ["[60,40)", "[40,20)", "[20,5)", "all [60,5)"],
+    "never_picked": "triggers with < 5 min left, reported separately",
+    "bias": ["ANY", "R", "~R", "S1", "~S1", "M60", "~M60", "M240", "~M240", "D24", "~D24"],
+    "S1": "previous 1h window's (e - 3600) outcome, same asset",
+    "spread_gate": "DEVIATION from the brief, registered here before any data: the gate is applied INSIDE the trigger (trigger = first valid row with side mid >= L AND spread <= g), as three record sets: 'any' (ungated, = TL1's trigger), 'g4' (<= 4c), 'g2' (<= 2c). Reason: TL1's post-hoc gate left the gated cells nearly empty, because the first mid >= L crossing almost always happens on a wide book (median spread at trigger 25-51c on 15m dev). Within each set the post-hoc spread filter is 'any'.",
+    "pick_universe": "3 trigger sets x 9 level specs x 4 time buckets x 11 biases x 3 asset scopes = 3,564 cells; taker, D = 300, limit = ask seen, Q = 5, E1, non-pessimistic",
+    "pass_days": "positive net on >= 15 of the 21 holdout days (TL1's 5 of 7 ratio)",
+    "EXTEND": "net >= +1.0 c/share but lower bound <= 0: the next 21 full days (holdout B) are read once; pass needs B alone >= +1.0 c/share and holdout + B pooled with lower bound > 0"
+  },
+  "rules": {
+    "stop_early": "no pick-universe cell with >= 150 dev fills has net >= +1.0 c/share -> CLOSED (frozen/TL1H_closed.json), holdout not opened",
+    "dev_pick": "highest dev 90% lower bound among cells with >= 150 dev fills; ties -> more fills; frozen/TL1H_pick.json with the code commit, pushed before any 2026-12-21 data is read",
+    "PASS": "holdout net >= +1.0 c/share, 90% lower bound > 0, >= 150 fills, positive on >= 15 of 21 days",
+    "FAIL": "anything else"
+  },
+  "guards_in_code": "tl1/records.py --tf 60 and tl1/analyze.py --tf 60 refuse any day after 2026-12-20 until frozen/TL1H_pick.json exists",
+  "commands": {
+    "dev_after": "2026-12-21 00:30 UTC",
+    "dev": [
+      "cd ~/trend-ladder   # branch research/lighter-trend-ladder",
+      "python3 tl1/binance.py --start 2026-11-28 --end 2026-12-21 --out tl1/cache/1h",
+      "D=$(python3 -c \"import datetime as d;print(' '.join(str(d.date(2026,11,30)+d.timedelta(i)) for i in range(21)))\")",
+      "C='systemd-run --user --scope -q -p MemoryMax=1500M -p CPUQuota=60% nice -n 19'",
+      "$C python3 tl1/records.py --tf 60 $D && $C python3 tl1/records.py --tf 60 --trig-spread-max-c 4 $D && $C python3 tl1/records.py --tf 60 --trig-spread-max-c 2 $D",
+      "$C python3 tl1/analyze.py dev --tf 60 --from 2026-11-30 --to 2026-12-20 --tag dev1h",
+      "$C python3 tl1/analyze.py dev --tf 60 --from 2026-11-30 --to 2026-12-20 --records records_g4_1h --tag dev1h_g4",
+      "$C python3 tl1/analyze.py dev --tf 60 --from 2026-11-30 --to 2026-12-20 --records records_g2_1h --tag dev1h_g2",
+      "python3 tl1/tl1h_pick.py $(git rev-parse --short HEAD)   # writes frozen/TL1H_pick.json or TL1H_closed.json; commit + push before the holdout"
+    ],
+    "holdout_after": "2027-01-11 00:30 UTC, and only after frozen/TL1H_pick.json is pushed",
+    "holdout": [
+      "python3 tl1/binance.py --start 2026-11-28 --end 2027-01-11 --out tl1/cache/1h",
+      "H=$(python3 -c \"import datetime as d;print(' '.join(str(d.date(2026,12,21)+d.timedelta(i)) for i in range(21)))\")",
+      "G=$(python3 -c \"import json;r=json.load(open('frozen/TL1H_pick.json'))['records'];print({'records_1h':'','records_g4_1h':'--trig-spread-max-c 4','records_g2_1h':'--trig-spread-max-c 2'}[r])\")",
+      "$C python3 tl1/records.py --tf 60 $G $H",
+      "$C python3 tl1/analyze.py hold --tf 60 --from 2026-12-21 --to 2027-01-10 --pick frozen/TL1H_pick.json --records $(python3 -c \"import json;print(json.load(open('frozen/TL1H_pick.json'))['records'])\") --tag hold1h"
+    ]
+  }
+}

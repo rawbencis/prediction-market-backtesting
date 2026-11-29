@@ -1,0 +1,9 @@
+{
+ "test": "TL1 (Lighter 15m trend ladder)",
+ "written_utc": "2026-11-29",
+ "verdict": "CLOSED by the frozen stop rule: no pick-universe cell with >= 150 dev fills nets >= +1.0 c/share (taker, D = 300, limit = ask, 5 sh, E1). Holdout A (2026-11-21..27) not opened.",
+ "dev": {"cells": 4860, "cells_ge150": 1020, "cells_ge150_net_ge1": 0, "cells_ge150_lo_gt0": 0,
+         "best_lower_bound_cell": {"levels": "80", "time": "[10,5)", "spread": "any", "bias": "~R", "scope": "btc", "fills": 171, "net_c": -2.00, "lo": -7.59, "hi": 3.24}},
+ "pick": null,
+ "plan": "frozen/TL1_plan.json @ 7043a0f"
+}
