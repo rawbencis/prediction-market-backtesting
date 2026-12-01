@@ -8,13 +8,15 @@ Branch `research/pascal-lighter` (from `research/lp-arb` @ df440e0). Paper resea
 |---|---|---|
 | **P1** Pascal census | **closed on capacity** (gate fails) | 4 mapped markets with ≥ $1K Pascal 24 h volume (gate 10); all of Pascal did **$12.3K** taker notional in 24 h; 20 markets = 96% of it. Pascal's books mirror Polymarket's (same prices, ~0.94× size), so gaps sit at about minus both fees: 0 pairs > 1¢ after fees except one 16-share print. |
 | **P3** recorder | **running** | since 11-27 19:35 UTC, 0 drops, ≈ 150–200 MB/day; user unit written, not installed (operator commands below). |
-| **P4** PX-A/B frozen | **waiting on data** | `frozen/PX_plan.json` @ 51f2bf5. Dev = 11-28..11-30 (run after 12-01 00:05 UTC), holdout = 12-01..12-07. Smoke test on the partial 11-27 recording: **0 attempts** in all 18 cells; the Pascal mirror trails Polymarket touch moves by p50 492 ms. **The holdout is at risk from disk (below).** |
+| **P4** PX-A/B | **closed on dev, no pick** (read 2026-12-01) | Dev 11-28..11-30: the busiest cell (B_h1) made **2.0 attempts/day** against the plan's 10/day minimum. Across 18 cells there were 11 attempts and 8 fills, all at −0.2 to −1.0¢/share. `frozen/PX_pick.json` = no pick (ad64947), so the holdout is not run. See **PX dev read 2026-12-01**. |
 | **P4** PX-C MECE | **closed in practice** | 1 MECE event on Pascal (FED_DECISION_26DEC): buy-all $1.028 Pascal, $1.010 Polymarket. |
 | **L1** Lighter fast-pull maker | **closed** (holdout FAIL) | frozen pick (BTC, h 2¢, pull ≥ 1 bp/250 ms, premium D = 0): holdout **−1.96¢/share to settlement**, 90% CI −7.9 … +4.0, 3/7 days positive, −$27.7/day; 5 s markout +1.98¢ but 30 s −0.74¢. Only premium-latency cells ever showed a positive 5 s markout on dev (101/288 at D = 0 vs 0/288 at D = 300), and premium quota for this rule would cost ≈ $51/day on top. |
 | **P2** Pascal history | descriptive | 5,065 trades ($496K) since 2026-06-23 in the top 30 markets. Takers pay 0.66¢ vs Polymarket at the trade, +0.37¢ in their favour at 60 min; a maker at PM ± 3¢ marks +0.51¢/share at 10 min on ~210 shares/day (≈ $1/day). |
 | **P0** venue facts | done | Pascal: 50 ms rounds, cancels first, no taker hold, feed 6.8 ms behind engine time, ping 5–6 ms, no crypto up/down. Lighter: binary maker 0 / taker 1%·p(1−p); premium 0 ms cancel, 140 ms taker, quota $0.0005; 1h series live but settles end-vs-start (Polymarket 1h uses TWAP), and it isn't recorded here. Restricted-jurisdiction list not fetched (rule 1). |
 
-**Operator action needed: disk.** About **3 days** of disk are left: 57.5 GB free, about 12 GB/day measured box-wide. The recorder's 20 GB floor arrives around **12-01**, right as the PX dev days finish. The PX holdout needs recording until 12-08 00:00 UTC, so about 70 GB must be freed (or writers slowed) before ~12-01. See **Disk**.
+**Disk (update 2026-12-01 15:11 UTC):** 58 GB free; the PX holdout is no longer needed. See the PX dev read section for days left.
+
+**Operator action needed: disk (as of 11-27).** About **3 days** of disk are left: 57.5 GB free, about 12 GB/day measured box-wide. The recorder's 20 GB floor arrives around **12-01**, right as the PX dev days finish. The PX holdout needs recording until 12-08 00:00 UTC, so about 70 GB must be freed (or writers slowed) before ~12-01. See **Disk**.
 
 ---
 
@@ -469,3 +471,95 @@ Free at 23:28 UTC: **57.5 GB** (`df` Avail; the guards use 1e9-byte GB). **Measu
 9. **V2** run on 3 of the 10 dev days (11-11..11-13), because the reference code (`lighter_flips.window`, every rule and lifetime) takes ~9 min per day; the one-shot comparison is order-for-order on those days.
 10. **Python:** `~/shadow-venv/bin/python` without `-I` for the numpy scripts (numpy is in the user site); scripts live in the repo, and data directories are only read through paths.
 11. **First dev replay attempt died** (cgroup memory cap, no traceback) after holding all 10 days of windows. Rewritten to one day at a time with deduped top-of-book rows; results identical on a check day; V1 re-run passes.
+
+---
+
+## PX dev read 2026-12-01
+
+Read 2026-12-01 14:15–15:15 UTC. Commands are from `frozen/PX_plan.json` (51f2bf5). Only 11-28..11-30 were opened. Nothing from 12-01 on was opened (see deviations at the end of this section).
+
+**Verdict: no pick; PX is closed on dev.** No cell reaches the plan's minimum of 10 attempts a day; the busiest, B_h1, made 2.0. `frozen/PX_pick.json` (ad64947) records "no pick", so per the plan the 12-01..12-07 holdout is not run.
+
+### Status (14:15 UTC)
+
+| item | value |
+|---|---|
+| recorder | `pascal_rec.py` running (PID 3658485, restart generation 16; the last restart followed a Pascal `ConnectionClosedError` and reconnected); 12-01 so far 83 MB |
+| hour files | 11-28 **24/24**, 11-29 **24/24**, 11-30 **24/24**, 12-01 15 so far (00–14, still recording, not opened) |
+| size | 145 / 191 / 118 MB per dev day |
+| gap markers | 11-28: 4 (all 6-hourly Pascal list refreshes); 11-29: 7 (4 refreshes, 3 Polymarket shard reconnects, "server shutting down" 1001); 11-30: 6 (4 refreshes, 1 Polymarket shard reconnect, 1 Pascal `ConnectionClosedError`) |
+| Pascal lag (median recv − state_time) | 8.5 / 7.6 / 7.5 ms |
+| markets in the cache | 191 / 176 / 182 (the 150-market list refreshed every 6 h) |
+
+### Pascal taker volume in the recorded markets
+
+These are trades with a timestamp inside the UTC day. A re-subscribe replays recent trades from before the day (177 / 139 / 171 of them); those are excluded here. In the replay they cannot fill anything, because no quote is live at their timestamps.
+
+| day | trades | markets traded | shares | notional | top 3 markets ($) | all-Pascal 24 h notional (19:36 snapshot) | markets ≥ $1K / 24 h |
+|---|---:|---:|---:|---:|---|---:|---:|
+| 11-28 | 157 | 35 | 48,263 | $29,763 | ISRAEL_PM EIZENKOT 9,973; NBA OKC-MIL OKC 8,842; SPAIN_ELECTION PP 3,857 | $27,922 | 5 |
+| 11-29 | 174 | 44 | 71,438 | $30,103 | DOTA TY1WIN 6,657; PGL EFLVG 6,014; NBA OKC-MIL 3,923 | $10,383 | 2 |
+| 11-30 | 106 | 39 | 15,889 | $9,036 | TOPMOVIE SPIDER_MAN 4,621; EXTENDED_FDV 2,046; TIME_POTY TUREK 409 | $6,789 | 1 |
+
+The 19:36 snapshot covers 19:36 to 19:36, not the calendar day, which is why its 11-29 figure is lower than the trade count above. The capacity picture from the 11-27 census holds: a few thousand dollars a day per active market at best, with most of it in 2–3 markets.
+
+### All 18 cells (dev, primary set, Polymarket latency 430 ms)
+
+Fills: for PX-A, attempts where at least one complete pair filled; for PX-B, Pascal maker fills, each one hedged. The 90% CI is a bootstrap by market and by day, and the wider interval is shown. "n/a" means only one group.
+
+| cell | attempts/day | fills | ¢ per attempted share | 90% CI | $/day |
+|---|---:|---:|---:|---|---:|
+| A_X2_pascal_first | 0.3 | 0 | 0.00 | n/a (1 attempt) | 0.00 |
+| A_X2_pm_first | 0.3 | 0 | 0.00 | n/a | 0.00 |
+| A_X2_together | 0.3 | 0 | 0.00 | n/a | 0.00 |
+| A_X3_pascal_first / pm_first / together | 0 | 0 | – | – | 0 |
+| A_X4_pascal_first / pm_first / together | 0 | 0 | – | – | 0 |
+| A_X6_pascal_first / pm_first / together | 0 | 0 | – | – | 0 |
+| B_h1 | 2.0 | 6 (3 markets) | −0.98 | −1.45 … −0.61 | −0.94 |
+| B_h2 | 0.7 | 2 (1 market) | −0.60 | n/a | −0.17 |
+| B_h3 | 0 | 0 | – | – | 0 |
+| C_X1 / C_X2 / C_X4 | 0 | 0 | – | – | 0 |
+
+PX-A had one attempt in 3 days: SWEDEN_NEXT_PM.UKRISTERSSON on 11-29, with a 2.1¢ gap as seen and 64 shares. None of the three leg orders filled: the gap was gone by the time the orders landed, so the P&L is 0.
+
+That market was already 28.9 days past its expected resolution time. It still counted as "within 30 days", because the primary filter does not exclude markets that are past due. With only one attempt, this changes nothing.
+
+The PX-B fills were in two Taiwan election markets (11-28) and one NBA moneyline (11-30). Each lost 0.2–1.0¢ a share after its Polymarket hedge. The maker rebate, which is not counted in P&L, would add back 0.08¢ a share.
+
+**Pick:** none. Full tables: `reports/tokyo/px/dev_primary_pm430_cells.{md,json}` and `dev_primary_pm430_attempts.csv`.
+
+### Sensitivities (descriptive only)
+
+- **Polymarket latency 1000 ms** (`--pm-lat 1000`): the same 11 attempts. B_h1 −0.87¢/share (6 fills), B_h2 −0.23¢ (2), A_X2 0 (no fill). Nothing else changes.
+- **In-play sports** (`--set inplay`): 5 PX-A attempts in 2 markets at X = 2¢ over 3 days. All of them lose: Pascal-first **−18.1¢/share** (−$59/day), PM-first −3.2¢, together −6.1¢; 21–59% of first-leg shares had to be unwound. At X = 3, 4 and 6¢ there are 1–2 attempts each, with −6 to −10¢ on the PM-first and together orders and no fill on Pascal-first. B_h1 / B_h2 have 1 fill each, at −1.7¢ and −0.7¢. In-play gaps are prices that have already moved, not mispricings.
+
+### Stale Pascal quotes after a Polymarket move (`pascal/px_stale.py`, descriptive, not frozen)
+
+**Event:** the Polymarket long mid (exchange time) moves ≥ 2¢ against its value 250 ms earlier, at most one event per market per second.
+
+**Stale at +d:** the Pascal mid (state_time) at event + d has moved less than 1¢ toward the new mid since the event, or its book is one-sided.
+
+**Tradeable:** Pascal's touch on the side the move favours is still ≥ 1¢ through the new Polymarket mid, before fees.
+
+| subset | events | stale at +200 ms | +500 ms | +1 s | +5 s | tradeable at +200 ms | +1 s |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| all moves (94 markets; 5,315 / 3,355 / 1,141 per day) | 9,811 | 50% | 48% | 47% | 49% | 3.5% | 6.6% |
+| clean: Polymarket spread ≤ 3¢ and the move still ≥ 2¢ at +d | 1,433 (≈ 480/day) | **57%** | 38% | 30% | 23% | **2.0% (28)** | 1.7% |
+
+The "all moves" row is mostly mid flicker on wide Polymarket books, which Pascal's mirror rightly ignores.
+
+On clean moves, Pascal's mirror lags as the 11-27 smoke test showed (p50 ≈ 0.5 s): more than half of Pascal mids are still stale at 200 ms. But only about 9 times a day across all markets does Pascal's stale touch sit even 1¢ through the new Polymarket mid. That is before about 1¢ of combined fees and before the $25 depth check, which is why PX-A almost never triggers.
+
+### Disk
+
+- **Now:** 58 GB free at 15:11 UTC, up from 31 GB at 14:15; something on the box freed about 27 GB in between, and not me. This recorder writes 145–191 MB/day and has 569 MB on disk; the PX cache is 95 MB.
+- **Rate:** box-wide 7.3 GB/day net from 11-27 23:28 to 12-01 14:15 (deletions in between unknown), against about 12 GB/day measured on 11-27.
+- **Days left:** 3.2–5.2 days before the 20 GB floor, i.e. **about 12-04 to 12-06**. The PX holdout is no longer needed, so nothing in this study depends on it.
+
+**Recommendation:** stop `pascal_rec.py` (tmux `-L research`, window `pascal:rec`, Ctrl-C). It has nothing left to record for PX. I left it running because this run's instructions were to change nothing.
+
+### Deviations in this read
+
+1. **Cache memory.** The plan's `cache` command, run for all three days in one process, reached 1.43 GB RSS (limit 1.5 GB) and pushed box swap to 3.7 of 4 GB. I stopped it once 11-28's files were complete (26 min) and changed `build_cache` to keep rows in `array('d')` instead of Python lists, with nothing else changed. 11-29 and 11-30 then built one day at a time in 2.4 and 1.5 minutes. Rebuilding 11-28 with the new code gave byte-identical arrays and JSON (193 files, 0 differences). The change is in ad64947.
+2. **12-01 snapshots moved aside.** `run` loads every saved Pascal market snapshot ("latest wins"), and three of them were saved on 12-01. To keep the commands exactly as written without opening any 12-01 file, I moved those three snapshots aside during the dev and sensitivity runs and restored them afterwards (16 files present again).
+3. **Stale-quote measure.** I defined it at read time; it is descriptive and is not used for any pick.
