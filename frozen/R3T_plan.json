@@ -1,0 +1,67 @@
+{
+  "name": "R3T: exchange-triggered late tail (Parts 2 and 3 of brief 2026-11-30)",
+  "registered": "2026-12-01, after the Part 0 gate (file names and line counts only) and before Part 1; no ~/rd3-res CSV opened, no Part 3 code run",
+  "days": {
+    "counted": ["2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21",
+                "2026-11-22", "2026-11-23", "2026-11-25", "2026-11-26", "2026-11-27", "2026-11-28", "2026-11-29"],
+    "not_counted": {"2026-11-24": "recorder covered 14 h (< 23)"},
+    "halves": [["2026-11-15", "2026-11-21"], ["2026-11-22", "2026-11-29"]]
+  },
+  "common": {
+    "clusters": "window = BTC 5m epoch e; several entries per window allowed (as R-D3)",
+    "bootstrap": "90% percentile interval of sum(net)/n_fills, resampling windows with replacement, 4000 draws, seed 20261201",
+    "se": "window-cluster SE of mean net per share, floored at the binomial SE 100*sqrt(mean(p*(1-p))/n_fills) with p = paid price ($) of the fills",
+    "detectable": "2.5 * SE (Part 3)",
+    "roi": "sum(net c) / sum(paid c + fee c), per $ staked",
+    "days_positive": "days with >= 1 fill and net sum > 0, as 'k of n' (n = days with fills)",
+    "true_fee": "fee per share = rate * p * (1 - p); Part 2: rate 0.05 for matches at or after 2026-11-21 00:03:00 UTC, else 0.07 (fee_c * 5/7); Part 3: census rate by window from reports/dublin/fees_by_window.csv (btc 5m), 0.05 for windows after its last row",
+    "markout": "2 s: side mid at match + 2000 ms minus paid, minus fee (c/share)",
+    "bucket_rule": "lo <= x < hi; the last seconds-left and ask bucket of each grid includes its upper edge"
+  },
+  "part2": {
+    "source": "~/rd3-res/rd3-DAY.csv of the counted days, read once together with Part 1",
+    "rows": "src = fut, scn = dublin (tokyo shown beside each cell: same cell on scn = tokyo rows)",
+    "seconds_left_buckets": [[30, 60], [60, 120]],
+    "seen_ask_buckets_cents": [[10, 20], [20, 30], [30, 50], [50, 70], [70, 90]],
+    "tail_cells": [["30-60", "10-20"], ["30-60", "20-30"]],
+    "per_cell": ["attempts", "fills", "fill rate", "mean paid - seen ask", "net c/share at 0.07", "net c/share at true fee",
+                 "ROI per $ (true fee)", "90% window-cluster bootstrap interval (true fee)", "2 s markout (true fee)",
+                 "days positive (true fee)", "net in both halves (true fee)", "tokyo fills and net (true fee)"],
+    "status": "descriptive; picks nothing"
+  },
+  "part3": {
+    "code": "r3t/rd3_eval.py + r3t/dsim.py copied from ~/dublin-retest/frozen/rd3-code; changes limited to the list below",
+    "output": "~/r3t-out/r3t-DAY.csv (never ~/rd3-res)",
+    "signal": "Binance USD-M (src 1) BTCUSDT aggTrade, >= 2 bp vs last price at or before T - 500 ms, 2 s debounce (unchanged)",
+    "timing": "dublin: decide = box receipt + 1 ms; arrive = decide + day's probe send p50 (22 ms default); match = arrive + hold (unchanged except hold)",
+    "domain": {"seconds_left": [5, 120], "seen_ask_cents": [1, 90], "limit": "seen ask + 1c (seen price kept as is, 0.1c ticks under 4c)"},
+    "control_domain": {"seconds_left": [30, 300], "seen_ask_cents": [10, 90], "fee": 0.07, "hold_ms": 50,
+                       "must_match": "Part 1 dublin fills and net within 1%, else stop and diagnose"},
+    "holds_ms": [50, 150, 250],
+    "sensitivity_hold_ms": 320,
+    "fill": "dsim.taker at match: >= 5 shares at <= limit after same-ms other takers (unchanged)",
+    "pessimistic_fill": "filled AND at match + 100 ms (book in force, non-strict) the side's best ask <= limit with >= 5 shares shown",
+    "seconds_left_buckets": [[5, 20], [20, 40], [40, 60], [60, 120]],
+    "tail_ask_buckets_cents": [[1, 5], [5, 10], [10, 20], [20, 30]],
+    "context_row": "ask 30-90c, one row per seconds-left bucket",
+    "per_cell_and_hold": ["attempts", "fills", "fill rate", "pessimistic fill rate", "mean paid - seen ask", "net c/share (census fee)",
+                          "ROI per $", "90% window-cluster bootstrap interval", "SE (floored)", "net in both halves", "days positive",
+                          "smallest edge detectable at 2.5 SE", "net under pessimistic fill"],
+    "ohioai": "tail cells at hold 150: share of fills where wallet 0x129246beaac356e104c397f0985c11b7469be5a6 has a census BUY of the same token whose match time (tr print exchange ms by tx hash, else ts*1000) is within +-1 s of our match; net with / without. Census read filtered to that wallet only; no 11-30+ files read."
+  },
+  "freeze_rule": {
+    "max_cells": 2,
+    "candidates": "the 16 Part 3 tail cells at hold 150",
+    "all_of": ["fills >= 100", "net >= +2.0 c/share", "90% window-cluster bootstrap low > 0", "net > 0 at hold 250",
+               "net > 0 under the pessimistic fill (hold 150)", "net > 0 in both halves (hold 150)"],
+    "tie_break": "if more than 2 qualify: highest bootstrap low",
+    "output": "frozen/R3T_pick.json, pushed"
+  },
+  "holdout": {
+    "days": "the first 14 fully recorded days (>= 23 pm hour files) from 2026-11-30",
+    "read": "once, on or after 2026-12-14, same r3t code, hold 150 (with 250 and pessimistic)",
+    "pass": ["net >= +2.0 c/share", "90% window-cluster bootstrap low > 0", "fills >= 100", "net > 0 at hold 250", "net > 0 under the pessimistic fill"],
+    "consequence": "a pass justifies only a 5-share live probe from dublin 2, the operator's decision"
+  },
+  "not_for_live": "No simulated number here is a case for live trading (Tokyo live probe of R-D3: ~12% fills, -21.8c/share vs sim 74% / +3.7c)."
+}
