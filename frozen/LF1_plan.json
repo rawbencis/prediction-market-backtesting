@@ -1,0 +1,85 @@
+{
+  "test": "LF1 late favourite on Lighter BTC/ETH 15m binaries: buy a side whose Chainlink fair value is above its ask in the last 120 s, hold to settlement",
+  "frozen_at_utc": "2026-12-01T15:00Z",
+  "frozen_before": "any LF1 dev run and before Part 0 (CS1) reads the 5-50c calibration; no 15m record has been simulated for LF1 when this file is committed",
+  "brief": "Tokyo brief 2026-12-01 (LF1, CS1, HP1), operator",
+  "base_code": "research/lighter-trend-ladder @c0a33d2 (tl1/sim.py walk/fee/side_books, lp_arb/frozen_code/lighter_eval.py dtypes)",
+  "data": {
+    "lighter": "~/lighter-data/YYYY-MM-DD/{lb,lt,lc}-HH.bin, lighter_markets.csv, lighter_outcomes.csv (outcome 2 = Up, 1 = Down)",
+    "dev": ["2026-11-11", "2026-11-20"],
+    "second_look": {"days": ["2026-11-21", "2026-11-27"], "rule": "labelled second look only (its trades were already read in TL1 pooled tables); run after frozen/LF1_pick.json is pushed; never used to pick or to pass"},
+    "holdout": {
+      "days": "the first 14 full recorded days from 2026-12-05 (expected 2026-12-05..2026-12-18 if every day is full)",
+      "full_day": "all 24 lb, lt and lc hour files exist and no gap > 300 s between consecutive lb rows (any market, tf 15) or between consecutive lc rows of either asset across the UTC day, day boundaries included; a day that fails is skipped and the next day is taken",
+      "opened": "once, after (1) the operator confirms PF1's holdout has been read, (2) frozen/LF1_pick.json is pushed, (3) the 14th full day has ended; lf1/analyze.py hold refuses without --pf1-read-confirmed and the pick file"
+    },
+    "day_of_record": "UTC day of the window open (epoch); windows without an outcome or without the strike candle are dropped and counted",
+    "closed": "loaders refuse epochs >= 2026-11-28 00:00 UTC except in hold mode"
+  },
+  "fair_value": {
+    "formula": "p_up(t) = Phi(ln(S/K) / (sigma * sqrt(tau))); p_down = 1 - p_up",
+    "S": "close of the last Chainlink 1 s candle (lc) of the asset whose local receive time <= t",
+    "K": "close of the candle with ts = e (window start; TL1 V3: outcomes agree with candle ts = e and ts = e + 900 on 1,825/1,825 dev windows)",
+    "tau": "(e + 900) - ts_last seconds, ts_last = ts of the candle that gave S: the part of the settlement path not yet known at t (>= 1 s inside the window because candles arrive ~1.25 s after ts). Precisation of the brief's 'seconds left', registered here",
+    "sigma": "realised vol per sqrt(second) over the trailing W in {5, 30} min of candles received by t: candles with ts in (ts_last - 60W, ts_last]; r = log returns between consecutive candles present; sigma^2 = sum r^2 / (ts span covered by those returns); undefined (no trigger) with fewer than 0.5 * 60W returns or sigma = 0",
+    "tie": "S = K settles Up (Phi(0) = 0.5 inside the formula; the outcome rule is end >= start)",
+    "missing_K": "window dropped and counted"
+  },
+  "book": {
+    "one_book": "Up book; Up ask = k1..k3; Down ask = 1 - b1..b3 with Up bid sizes (tl1/sim.py side_books)",
+    "valid": "row valid only if Up b1 > 0 and k1 > 0",
+    "view_lag": "book at exchange time t = last row with local <= t + 2 ms (TL1)"
+  },
+  "events": "the trigger is evaluated at every local event time in [e + 780, e + 900): every lb row of the market and every lc receive of the asset (the union); at each event the book is the last row with local <= event time and the fair value uses candles received <= event time. Registered precisation of 'row': a candle that moves p without a book update is a row",
+  "triggers": {
+    "FV": {
+      "rule": "first event in the last 120 s where a side has p >= P and best ask <= p - X/100 (valid book)",
+      "P": [0.60, 0.80, 0.90],
+      "X_c": [2, 4, 6, 10],
+      "sigma_W_min": [5, 30],
+      "one_per": "(asset, window, side, P, X, W)",
+      "specs": 24
+    },
+    "CTRL": {
+      "rule": "first event in the last L s where a side's best ask >= A (valid book), no fair value",
+      "L_s": [120, 60, 30],
+      "A_c": [70, 80, 90],
+      "one_per": "(asset, window, side, L, A)",
+      "specs": 9
+    },
+    "seconds_left_bucket": "(e + 900 - t_trigger) in [120,60), [60,30), [30,10), [10,0) plus 'all'"
+  },
+  "entry": {
+    "order": "IOC buy of the side, limit = best ask seen at the trigger, sent at local t",
+    "D_ms": {"primary": 160, "beside": 300},
+    "Q": {"primary": 5, "beside": 30},
+    "match": "book at exchange t + D (last row with local <= t + D + 2 ms); walk the side's top 3 ask levels priced <= limit, up to Q, each level at its price; unknown/invalid book or t + D >= e + 900 = no fill",
+    "fee": "0.01 * p * (1 - p) per share at each fill price",
+    "plain_fill": "the walk above",
+    "pessimistic_fill_primary": "plain fill, and (a) the side's asks <= limit still show >= the filled quantity at exchange t + D + 100 ms (row local <= t + D + 102 ms; if t + D + 100 ms >= e + 900 the fill is dropped), and (b) no recorded taker trade (lt, deduped on trade id) with exchange time in (t - 2 ms, t + D] bought this side at a price <= limit (Up: buy = 1 and p <= limit; Down: buy = 0 and Up price >= 1 - limit); either failing drops the whole fill",
+    "exit": "hold to settlement: pnl = qty * 1{side wins} - cost - fee"
+  },
+  "metrics": {
+    "net": "100 * sum(pnl) / sum(filled shares), c/share",
+    "ci": "90% bootstrap, B = 2000, seed 20261201, resampling windows (epoch clusters: BTC and ETH of the same epoch together)",
+    "per_cell": ["triggers/day", "fill rate plain and pessimistic", "net c/share + 90% CI", "$/day at Q 5 and Q 30", "days positive / days with fills", "share of triggers where a recorded taker bought the same side at <= our limit in (t, t + D] (taker hit first)", "share of those takers among the top 3 15m taker accounts by dev shares"],
+    "scopes": ["pooled", "btc", "eth"],
+    "chance": "per eligible cell, null mean = -(mean fill price - mean side mid at the match row) - mean fee (calibrated at the mid) with the cell's bootstrap SE; expected number clearing +1.5c = sum over eligible cells of P(N(null, SE) >= 1.5)"
+  },
+  "pick_universe": {
+    "cells": "(24 FV specs + 9 CTRL specs) x 5 buckets ([120,60), [60,30), [30,10), [10,0), all) x 3 scopes = 495 cells, at D = 160, Q = 5, pessimistic fill; empty cells count",
+    "min_fills": 100,
+    "stop_early": "no cell with >= 100 pessimistic dev fills nets >= +1.5 c/share at D = 160 -> CLOSED (frozen/LF1_closed.json); holdout not opened",
+    "pick": "highest dev 90% lower bound among cells with >= 100 pessimistic fills; ties -> more fills -> frozen/LF1_pick.json with the code commit, pushed before any holdout data is read"
+  },
+  "holdout_rule": {
+    "PASS": "frozen pick on the 14 holdout days: net >= +1.5 c/share (pessimistic, D = 160, Q = 5), 90% lower bound > 0, >= 100 fills, positive net on >= 9 of 14 days",
+    "FAIL": "anything else",
+    "after_pass": "a minimum-size live probe with operator approval, not a strategy"
+  },
+  "validation_before_dev": {
+    "V1": "synthetic 1 s GBM price with a piecewise sigma schedule known to the book; book mid = true fair value (no lag), 2c spread, 10 sh per level; model sigma estimated from trailing candles as above; every cell's net at the true probability at match = -(half spread + fee) within 0.2c",
+    "V2": "same but the book quotes the fair value of 2 s earlier; FV cells positive at D = 160; gone (within noise of -cost) when D > 2 s (D = 2500, 3000)",
+    "V3": "recorded taker buys of the favourite (side price >= 0.55) in the last 2 minutes on dev days 11-11..11-20, net c/share with window-clustered CI, beside TL1's +2.8c [+0.7, +5.0]"
+  }
+}
