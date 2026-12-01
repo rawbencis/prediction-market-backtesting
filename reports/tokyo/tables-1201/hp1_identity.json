@@ -1,0 +1,29 @@
+{
+ "hours": 768,
+ "asset_hours": 1536,
+ "missing_1h": 34,
+ "missing_15m": 0,
+ "unsettled_or_no_price": 0,
+ "checked": 1502,
+ "same_settlement_price": 1502,
+ "same_feed": 1502,
+ "outcome_1h_consistent": 1502,
+ "outcome_15m_consistent": 1502,
+ "pair_pays_ge_1": 1502,
+ "pair_pays_2": 616,
+ "pair_pays_0": 0,
+ "between_share": 0.41011984021304926,
+ "strike_gap_bp_median": 22.869923911572055,
+ "strike_gap_bp_p90": 82.27144708891811,
+ "equal_strikes": 0,
+ "candle_crosscheck": {
+  "hours": 776,
+  "K1_max_bp": 0.0,
+  "K2_max_bp": 0.0,
+  "S_max_bp": 0.0,
+  "exact_K1": 776,
+  "exact_K2": 776,
+  "exact_S": 776
+ },
+ "exceptions": 0
+}
