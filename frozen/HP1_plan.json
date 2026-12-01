@@ -1,0 +1,69 @@
+{
+  "test": "HP1 hour-end pair on Lighter BTC/ETH: 1h window [T, T+60m) against the 15m window [T+45m, T+60m), both settled on the same Chainlink price at T+60m",
+  "frozen_at_utc": "2026-12-01T16:30Z",
+  "frozen_before": "any HP1 forward day exists (first dev day 2026-12-05); no 1h book has been read for P&L; data from 2026-11-28 on is closed and was not read",
+  "brief": "Tokyo brief 2026-12-01 Part B (operator)",
+  "code": "lf1/pair.py (simulate_hour, hedge_view, run_day, fullday), lf1/hp1_analyze.py, lf1/fullday.py on branch research/lighter-late-fav",
+  "identity_evidence": "lf1/hp1_identity.py, 2026-10-27..11-27: 1,502 asset-hours with both markets settled; same settlement price and feed 1,502/1,502; outcomes consistent with end >= start 1,502/1,502 (both); Up(lo) + Down(hi) paid >= $1 on 1,502/1,502 and $2 on 616 (41.0%); 0 exceptions; strikes and end prices equal the recorded candle closes (ts = T, T + 2700, T + 3600) on 776/776 hours with candles",
+  "structure": {
+    "strikes": "K1 = close of the recorded Chainlink candle ts = T (1h start), K2 = candle ts = T + 2700 (15m start) (= each market's start_price on 776/776 history hours); hour skipped if either candle or either outcome is missing",
+    "lo_hi": "lo = market with the lower strike, hi = the other; equal strikes -> 1h is lo",
+    "pair": "Up(lo) + Down(hi): pays $1, or $2 when lo <= S < hi (tie at a strike settles Up)",
+    "books": "1h: ~/lighter-data-1h lb (tf 60, epoch T); 15m: ~/lighter-data lb (tf 15, epoch T + 2700); Up ask = k1, Down ask = 1 - b1 with b1 size; trades lt of each market deduped on id"
+  },
+  "events": "every local time in [T + 2700, T + 3600) s that is a 1h lb row, a 15m lb row or an lc receive of the asset; book = last row with local <= event on each market",
+  "cells": {
+    "hard": "ask(Up, lo) + ask(Down, hi) + both fees <= 1 - X, X in {0, 1, 2} c, both top-level sizes >= 5",
+    "soft": "same cost <= 1 + P(between) - X, X in {3, 5, 8} c, both sizes >= 5",
+    "P_between": "Phi(ln(S/lo)/(sigma sqrt(tau))) - Phi(ln(S/hi)/(sigma sqrt(tau))), S = last candle received, tau = T + 3600 - ts_last; DEVIATION (registered): sigma is the horizon-matched estimate (overlapping 120 s returns of the 1 s candle grid over the trailing 30 min, fixed per hour at T + 45 min), NOT LF1's 1 s-return sigma. Reason, measured on dev 2026-11-15 before this plan: Chainlink 1 s candles are smoothed, sigma per sqrt(s) from 120 s returns is 5.8x the 1 s figure (BTC 1.17e-4 vs 2.03e-5; ETH 1.40e-4 vs 2.40e-5); with 1 s sigma LF1's p >= 0.99 triggers won 80%",
+    "list": ["hard_X0", "hard_X1", "hard_X2", "soft_X3", "soft_X5", "soft_X8"],
+    "scopes": ["pooled", "btc", "eth"],
+    "re_trigger": "after an attempt at t, the same cell re-triggers only at events >= t + 1 s and only if (ask lo, size lo, ask hi, size hi) differs from the last attempt's (a recorded quote we would have taken cannot be taken twice)"
+  },
+  "entry": {
+    "orders": "both IOCs sent together at the event's local time t: buy Up on lo at limit = its ask seen, buy Down on hi at limit = its ask seen",
+    "size": "Q = min(displayed top size lo, displayed top size hi, 30)",
+    "match": "each leg at exchange t + D on its own book, D = 160 ms primary (300 beside); walk its top 3 levels priced <= limit, up to Q",
+    "pessimistic_primary": "per leg as frozen/LF1_plan.json: dropped if its asks <= limit do not still show the filled quantity at t + D + 100 ms, or if a recorded taker bought that side at <= limit in (t - 2 ms, t + D]",
+    "plain": "reported beside",
+    "fee": "0.01 p (1 - p) per share per leg",
+    "lone_leg": "a leg that fills alone is held to settlement; its P&L is in the net"
+  },
+  "metrics": {
+    "net": "100 * sum(pnl of both legs incl. lone legs) / sum(Q) over attempts with >= 1 leg filled = c per pair-share",
+    "pairs": "attempts with both legs filled (>= 1 share each)",
+    "ci": "90% bootstrap, B = 2000, seed 20261201, resampling hours (BTC and ETH of one hour together)",
+    "usd_day": "sum(pnl) / 8 at the displayed size (capped 30)"
+  },
+  "hedge_view_descriptive": "for each LF1 position in the hour's last 15m window under the frozen LF1 rule FV_P80_X4_W30 (D = 160, Q = 5; LF1 itself is closed, this is the grid's central cell and selects nothing): whether a 1h side completing a pays->=$1 pair exists for that direction (15m Up needs the 15m strike to be lo; 15m Down needs it to be hi), that 1h side's ask and size at the trigger, and the combined cost with fees",
+  "days": {
+    "rule": "a day counts only if both recorders ran all 24 h: all 24 lb/lt/lc hour files exist in ~/lighter-data and ~/lighter-data-1h and no gap > 300 s between consecutive lb rows (tf 15 resp. 60) or lc rows of either asset across the UTC day (lf1/pair.py fullday; lf1/fullday.py)",
+    "dev": "the first 8 such days from 2026-12-05 (2026-12-05..12-12 if all are full)",
+    "holdout": "the next 8 such days (2026-12-13..12-20 if all are full)",
+    "note": "both inside TL1H's dev period (11-30..12-20), so TL1H's holdout (12-21..) stays closed; the 1h recorder's 200 MB/day book cap and its 20 GB free-disk exit both fail the day rule if they trigger"
+  },
+  "rules": {
+    "stop_early": "no dev cell (D = 160, pessimistic) with >= 20 pairs nets >= +1.5 c per pair-share -> CLOSED (frozen/HP1_closed.json), holdout not opened",
+    "pick": "otherwise the highest dev 90% lower bound among cells with >= 20 pairs (ties -> more pairs) -> frozen/HP1_pick.json with the code commit, pushed before any holdout day is read (rule as written in the brief: the pick need not itself clear +1.5 c)",
+    "PASS": "holdout: net >= +1.5 c per pair-share including lone legs, 90% lower bound > 0, >= 30 pairs, >= $2/day at displayed size",
+    "FAIL": "anything else"
+  },
+  "commands": {
+    "dev_after": "2026-12-13 00:30 UTC (later if a day fails the rule: lf1/fullday.py hp1-dev exits 2 until 8 full days exist)",
+    "dev": [
+      "cd ~/late-fav   # branch research/lighter-late-fav",
+      "C='systemd-run --user --scope -q -p MemoryMax=1500M -p CPUQuota=60% nice -n 19'",
+      "D=$(python3 lf1/fullday.py hp1-dev) || exit",
+      "for d in $D; do $C python3 lf1/pair.py run $d --mode dev; done",
+      "$C python3 lf1/hp1_analyze.py dev --days $D",
+      "git add frozen/HP1_pick.json frozen/HP1_closed.json 2>/dev/null; git commit -m 'HP1 dev pick' && git push   # before the holdout"
+    ],
+    "holdout_after": "2026-12-21 00:30 UTC (later if days fail), and only after frozen/HP1_pick.json is pushed",
+    "holdout": [
+      "cd ~/late-fav",
+      "H=$(python3 lf1/fullday.py hp1-hold) || exit",
+      "for d in $H; do $C python3 lf1/pair.py run $d --mode hold; done",
+      "$C python3 lf1/hp1_analyze.py hold --days $H"
+    ]
+  }
+}
