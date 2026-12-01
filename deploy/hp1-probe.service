@@ -1,0 +1,27 @@
+[Unit]
+Description=HP1 LIVE probe: Lighter hour-end pair (1h vs last 15m), BTC/ETH, 5-share clips; hard limits in hp1/probe.py
+Documentation=file:///home/ubuntu/hp1-probe-live/docs/hp1-probe.md
+After=network-online.target
+Wants=network-online.target
+# give up after 3 failed starts in 10 min (e.g. pinned Stat_Arb code changed, SSM unreachable)
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+User=ubuntu
+# detached worktree pinned to the reviewed commit (docs/hp1-probe.md, runbook step 2)
+WorkingDirectory=/home/ubuntu/hp1-probe-live
+Environment=PYTHONUNBUFFERED=1
+# venv = the lp-arb probe venv's lock (lighter-sdk 1.1.8 @56b3537) + numpy/scipy/pandas, which the frozen lf1/pair.py
+# imports (deploy/hp1-probe-requirements.lock); the lp-arb probe venv itself has no pandas/scipy and is left untouched
+ExecStart=/home/ubuntu/hp1-probe-venv/bin/python /home/ubuntu/hp1-probe-live/hp1/probe.py --mode live --out /home/ubuntu/hp1-probe
+Restart=on-failure
+RestartSec=30
+# SIGTERM: open nothing new, let an attempt in flight finish and log (<= 15 s), then exit
+TimeoutStopSec=30
+MemoryMax=300M
+CPUQuota=20%
+Nice=5
+
+[Install]
+WantedBy=multi-user.target
