@@ -11,7 +11,7 @@ the same books to pair.simulate_hour and to this file and asserts identical trig
 dry  (default) live market data, simulated IOCs against the live book 160 ms after sending; no credentials, no SSM
 live loads 3 SSM parameters at start, memory only, redacted from every log line, exception and std stream
 """
-import argparse, asyncio, collections, json, re, shutil, sys, time, traceback
+import argparse, asyncio, collections, json, re, shutil, signal, sys, time, traceback
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -431,6 +431,8 @@ class Probe:
     def gate(self, h, now, need):
         if self.stop_file.exists():
             return "stop_file"
+        if self.stop is not None and self.stop.is_set():
+            return "stopping"
         if self.blocked:
             return self.blocked
         if -self.led.realised_day(now) >= DAY_LOSS_CAP - 1e-9:
@@ -656,6 +658,8 @@ class Probe:
             m = await asyncio.to_thread(find_hour, a, T, self.http)
         except Exception as ex:  # noqa: BLE001
             self.log("error", where="find_hour", asset=a, T=T, err=repr(ex)[:300])
+            await asyncio.sleep(10)
+            self.hours.pop((a, T), None)     # the next tick tries again
             return
         if set(m) != {"1h", "15m"}:
             self.log("skip", asset=a, T=T, reason="markets_missing", have=sorted(m))
@@ -894,6 +898,10 @@ class Probe:
 
     async def run(self, stop_at=None):
         self.stop = asyncio.Event()
+        try:   # systemctl stop: open nothing new, let an attempt in flight finish and log (<= 15 s)
+            asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, self.stop.set)
+        except (NotImplementedError, RuntimeError, ValueError):
+            pass
         self.log("start", limits=dict(MAX_COST=MAX_COST, NEAR_COST=NEAR_COST, QTY=QTY, OPEN_COST_CAP=OPEN_COST_CAP, DAY_LOSS_CAP=DAY_LOSS_CAP,
                                       TOTAL_LOSS_CAP=TOTAL_LOSS_CAP, MAX_ATTEMPTS=MAX_ATTEMPTS, MAX_DAYS=MAX_DAYS, LAST_GUARD_S=LAST_GUARD_S),
                  ledger=dict(open=self.led.pos, attempts=self.led.attempts, realised_total=self.led.realised_total(), t_first=self.led.t_first),
@@ -904,6 +912,9 @@ class Probe:
         try:
             await asyncio.gather(self.socket(), self.ticks(stop_at))
         finally:
+            t_end = time.time() + 15
+            while self.inflight and time.time() < t_end:
+                await asyncio.sleep(0.1)
             for h in self.hours.values():
                 if h is not None and not h.closed:
                     if h.near is not None:
@@ -915,8 +926,11 @@ class Probe:
         while self.clock() < p["end"] + 60:
             await asyncio.sleep(min(30, max(1, p["end"] + 60 - self.clock())))
         while mid in self.led.pos and self.clock() < p["end"] + SETTLE_MAX_S:
-            st, o = await asyncio.to_thread(settled, mid, self.http)
-            if st == "settled":
+            try:
+                st, o = await asyncio.to_thread(settled, mid, self.http)
+            except Exception:  # noqa: BLE001
+                st = None
+            if st == "settled" and mid in self.led.pos:     # the hour's own settle may have booked it meanwhile
                 pay = payout(p["up"], o)
                 self.log("settle", mid=mid, outcome=o, up_qty=p["up"], payout=pay, cost=p["cost"], pnl=round(pay - p["cost"], 8), restart=True)
                 self.check_caps(self.clock())

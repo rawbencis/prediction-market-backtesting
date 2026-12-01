@@ -496,3 +496,90 @@ def test_identical_triggers_to_pair_py(tmp_path, lag, near, N):
         n_trig += len(want)
     if lag:
         assert n_trig > 0
+
+
+# ---------------- live batch path (fake signer; no network, no key) ----------------
+class FakeNM:
+    def __init__(self):
+        self.n, self.refreshed = 41, 0
+
+    def lock(self, k):
+        return asyncio.Lock()
+
+    async def async_next_nonce(self, k):
+        self.n += 1
+        return k, self.n
+
+    async def async_hard_refresh_nonce(self, k):
+        self.refreshed += 1
+
+
+class FakeSigner:
+    ORDER_TYPE_LIMIT, ORDER_TIME_IN_FORCE_IMMEDIATE_OR_CANCEL, DEFAULT_IOC_EXPIRY = 0, 0, 0
+
+    def __init__(self, batch=None):
+        self.nonce_manager, self.signed, self.batches, self.batch = FakeNM(), [], [], batch
+
+    def sign_create_order(self, **kw):
+        self.signed.append(kw)
+        return 14, json.dumps({"n": kw["nonce"]}), "h", None
+
+    async def send_tx_batch(self, types, infos):
+        self.batches.append((list(types), list(infos)))
+        if isinstance(self.batch, Exception):
+            raise self.batch
+        return self.batch or types_ns(code=200, message=None, tx_hash=["ha", "hb"])
+
+
+def types_ns(**kw):
+    return types.SimpleNamespace(**kw)
+
+
+def live_ex(signer, status):
+    ll = object.__new__(P.LiveLighter)
+    St = types_ns(FILLED="F", CANCELED="C")
+    ll.B = types_ns(OrderStatus=St)
+    ids = iter(range(1000, 2000))
+    ll.c = types_ns(_signer=signer, _config=types_ns(api_key_index=3), _id_gen=types_ns(next=lambda: next(ids)),
+                    _to_base_int=lambda m, s: int(round(s * 1e4)), _to_price_int=lambda m, p: int(round(p * 100)),
+                    _run=lambda coro: asyncio.run(coro), _query_order_status=lambda sym, coid: status(coid),
+                    order_raw=lambda coid: {"transaction_time": 1796168700123, "status": "filled"})
+    ll.mk = {1: types_ns(market_id=1), 2: types_ns(market_id=2)}
+    return ll
+
+
+ORDERS = [dict(leg="lo", mid=1, sym="a", is_ask=False, limit_up=0.40, size=5.0), dict(leg="hi", mid=2, sym="b", is_ask=True, limit_up=0.62, size=5.0)]
+
+
+def test_live_batch_consecutive_nonces_one_request():
+    sg = FakeSigner()
+    st = lambda coid: types_ns(status="F", filled_size=5.0, avg_fill_price=0.40 if coid == 1000 else 0.62)
+    rs = asyncio.run(live_ex(sg, st).send(ORDERS))
+    assert [k["nonce"] for k in sg.signed] == [42, 43] and len(sg.batches) == 1 and len(sg.batches[0][1]) == 2
+    assert [k["is_ask"] for k in sg.signed] == [False, True] and [k["price"] for k in sg.signed] == [40, 62]
+    assert all(k["order_expiry"] == 0 and k["time_in_force"] == 0 for k in sg.signed)       # IOC, nil expiry
+    assert [r["status"] for r in rs] == ["filled", "filled"] and rs[0]["t_send"] == rs[1]["t_send"]
+    assert rs[0]["tx"] == "ha" and rs[0]["exch"]["transaction_time"] == 1796168700123
+    assert all("tx_info" not in r and "info" not in r for r in rs)       # signed payloads never returned
+
+
+def test_live_batch_rejected_refreshes_nonce():
+    sg = FakeSigner(batch=types_ns(code=21120, message="not enough margin", tx_hash=[]))
+    rs = asyncio.run(live_ex(sg, lambda c: None).send(ORDERS))
+    assert [r["status"] for r in rs] == ["rejected", "rejected"] and sg.nonce_manager.refreshed == 1
+    assert all(r["filled"] == 0 and not r["local"] for r in rs)
+
+
+def test_live_batch_transport_error_is_ambiguous(monkeypatch):
+    monkeypatch.setattr(P, "L_FILL_TIMEOUT_S", 0.5)
+    monkeypatch.setattr(P, "L_POLL_S", 0.1)
+    sg = FakeSigner(batch=TimeoutError("read timeout"))
+    rs = asyncio.run(live_ex(sg, lambda c: None).send(ORDERS))     # never found -> ambiguous -> the probe halts
+    assert [r["status"] for r in rs] == ["ambiguous", "ambiguous"] and sg.nonce_manager.refreshed == 1
+
+
+def test_live_batch_transport_error_but_found():
+    sg = FakeSigner(batch=TimeoutError("read timeout"))
+    st = lambda coid: types_ns(status="C", filled_size=0.0, avg_fill_price=0.0)
+    rs = asyncio.run(live_ex(sg, st).send(ORDERS))
+    assert [r["status"] for r in rs] == ["nofill", "nofill"]
