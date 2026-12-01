@@ -19,10 +19,11 @@ CTRL_A = (70, 80, 90)
 DS = (160, 300)
 QS = (5, 30)
 LAST_S = 120
+SIG_MODE = "1s"
 SPECS = [f"FV_P{int(P*100)}_X{X}_W{W}" for P in PS for X in XS for W in WS] + [f"CTRL_L{L}_A{A}" for L in CTRL_L for A in CTRL_A]
 
 
-def simulate(Bw, Tw, cl, a, e, up_won, win_s=900, p_true=None, ds=DS, qs=QS):
+def simulate(Bw, Tw, cl, a, e, up_won, win_s=900, p_true=None, ds=DS, qs=QS, sig_mode="1s"):
     """Bw: lb rows of this market; Tw: lt rows (deduped, may be empty); cl: Chainlink; -> (records, status)."""
     K = cl.close_at(a, e)
     if K is None:
@@ -43,6 +44,8 @@ def simulate(Bw, Tw, cl, a, e, up_won, win_s=900, p_true=None, ds=DS, qs=QS):
     pu = {}
     for W in WS:
         sig, tsl, S = cl.sigma(a, ev, W * 60)
+        if sig_mode == "h120":   # post-hoc diagnostic only: horizon-matched sigma fixed at e + win_s - 120 s
+            sig = np.full(len(ev), cl.sigma_h(a, t0, W * 60, 120))
         tau = (e + win_s) - tsl
         pu[W] = p_up(S, K, sig, tau)          # nan where sigma undefined
     win = {"up": int(up_won), "down": int(not up_won)}
@@ -127,7 +130,7 @@ def day(d, res, allow_closed=False):
                 if ok is None:
                     st["no_outcome"] = st.get("no_outcome", 0) + 1
                     continue
-                rs, s = simulate(B[(B["a"] == a) & (B["e"] == e)], T[(T["a"] == a) & (T["e"] == e)], cl, a, e, ok)
+                rs, s = simulate(B[(B["a"] == a) & (B["e"] == e)], T[(T["a"] == a) & (T["e"] == e)], cl, a, e, ok, sig_mode=SIG_MODE)
                 st[s] = st.get(s, 0) + 1
                 recs += rs
         del B, T
@@ -142,7 +145,12 @@ if __name__ == "__main__":
     ap.add_argument("--hold", action="store_true")
     ap.add_argument("--pf1-read-confirmed", action="store_true")
     ap.add_argument("--out", default="records")
+    ap.add_argument("--sig-h120", action="store_true", help="post-hoc diagnostic (dev only, never picked): horizon-matched sigma; writes out/diag_h120/")
     A = ap.parse_args()
+    if A.sig_h120:
+        if A.hold or any(x >= "2026-11-21" for x in A.days):
+            raise SystemExit("diagnostic is dev-only")
+        SIG_MODE, A.out = "h120", "diag_h120"
     if A.hold:
         if not (ROOT / "frozen" / "LF1_pick.json").exists() or not A.pf1_read_confirmed:
             raise SystemExit("holdout needs frozen/LF1_pick.json pushed and --pf1-read-confirmed (operator: PF1 holdout read)")

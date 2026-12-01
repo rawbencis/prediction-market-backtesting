@@ -118,6 +118,26 @@ class Chainlink:
                 out_sig[i] = np.sqrt(v)
         return out_sig, ts_last, S
 
+    def sigma_h(self, a, t_us, W_s, h=120):
+        """post-hoc diagnostic (not the frozen rule): sigma per sqrt(s) from overlapping h-second returns of the 1 s
+        (forward-filled) candle grid over the trailing W_s seconds of candles received <= t_us; scalar t_us."""
+        s = self.s[a]
+        rec = s["l_s"] <= t_us
+        ts, lc = s["ts_s"][rec], np.log(np.asarray([s["by_ts"][int(x)] for x in s["ts_s"][rec][-(W_s + 5):]]))
+        ts = ts[-(W_s + 5):]
+        if len(ts) < 0.5 * W_s:
+            return np.nan
+        tl = int(ts[-1])
+        g = np.arange(tl - W_s, tl + 1)
+        k = np.searchsorted(ts, g, "right") - 1
+        if (k < 0).any():
+            g, k = g[k >= 0], k[k >= 0]
+        x = lc[k]
+        if len(x) <= h + 10:
+            return np.nan
+        r = x[h:] - x[:-h]
+        return float(np.sqrt(np.mean(r ** 2) / h))
+
 
 def p_up(S, K, sig, tau):
     with np.errstate(divide="ignore", invalid="ignore"):

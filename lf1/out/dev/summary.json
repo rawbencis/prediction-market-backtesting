@@ -1,0 +1,16 @@
+{
+ "cells": 495,
+ "cells_nonempty": 371,
+ "eligible": 186,
+ "clear_bar": 0,
+ "expected_by_chance": 0.1035244239800911,
+ "lb_pos": 0,
+ "top3": [
+  735029,
+  768546,
+  281474976509656
+ ],
+ "records": 28722,
+ "windows": 1017,
+ "verdict": "CLOSED: no cell with >= 100 pessimistic dev fills nets >= +1.5 c/share at D = 160"
+}

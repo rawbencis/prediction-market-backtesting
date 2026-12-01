@@ -1,0 +1,48 @@
+{
+ "test": "LF1",
+ "verdict": "CLOSED: no cell with >= 100 pessimistic dev fills nets >= +1.5 c/share at D = 160",
+ "code_commit": "539df3c",
+ "dev": {
+  "cells": 495,
+  "cells_nonempty": 371,
+  "eligible": 186,
+  "clear_bar": 0,
+  "expected_by_chance": 0.1035244239800911,
+  "lb_pos": 0,
+  "top3": [
+   735029,
+   768546,
+   281474976509656
+  ],
+  "records": 28722,
+  "windows": 1017,
+  "verdict": "CLOSED: no cell with >= 100 pessimistic dev fills nets >= +1.5 c/share at D = 160"
+ },
+ "best_lower_bound_cell": {
+  "spec": "FV_P60_X10_W30",
+  "bucket": "[120,60)",
+  "scope": "eth",
+  "triggers": 343,
+  "trig_day": 34.3,
+  "fill_plain": 0.6676384839650146,
+  "fill_pess": 0.5597667638483965,
+  "fills": 192,
+  "net": 0.8871791666666659,
+  "lo": -3.7058119879095393,
+  "hi": 5.385392697704081,
+  "se": 2.8029734582061976,
+  "net_plain": -0.8055087336244545,
+  "net_D300": 2.1217114130434784,
+  "net_q30": 0.8196051608213697,
+  "usd_day_q5": 0.8516919999999992,
+  "usd_day_q30": 4.510287199999998,
+  "days_pos": 5,
+  "days_fill": 10,
+  "mean_px_c": 74.46875,
+  "win": 0.7552083333333334,
+  "taker_hit_first": 0.011661807580174927,
+  "hit_top3_share": 0.14285714285714285,
+  "null": -7.292508333333335,
+  "p_clear_null": 0.0008538662791096607
+ }
+}
