@@ -1,0 +1,25 @@
+{
+  "name": "R3T frozen pick (freeze rule of frozen/R3T_plan.json, applied once to the 16 tail cells at hold 150)",
+  "frozen": "2026-12-01, after the dev run on the 14 counted days 2026-11-15..29 (11-24 excluded)",
+  "code": "r3t/rd3_eval.py (per day) + r3t/p3_report.py (aggregate) on branch research/rd3-tail; signal Binance USD-M >= 2 bp / 500 ms, 2 s debounce; dublin decide/send; FAK 5 shares at seen ask + 1c; census fee by window (0.05 after the fee table's last row)",
+  "cells": [
+    {"seconds_left": [60, 120], "seen_ask_cents": [20, 30], "rule": "60 <= left <= 120 s, 20 <= seen ask <= 30c",
+     "dev_hold150": {"fills": 403, "net_c": 12.30, "boot90": [6.80, 17.85], "hold250_net_c": 11.52, "pess_net_c": 11.81, "halves": [11.13, 13.73], "ex_top3_windows_c": 8.94}},
+    {"seconds_left": [60, 120], "seen_ask_cents": [10, 20], "rule": "60 <= left <= 120 s, 10 <= seen ask < 20c",
+     "dev_hold150": {"fills": 502, "net_c": 7.35, "boot90": [3.22, 11.72], "hold250_net_c": 7.02, "pess_net_c": 7.18, "halves": [5.71, 9.84], "ex_top3_windows_c": 5.23}}
+  ],
+  "holdout": {
+    "days": "the first 14 fully recorded days (>= 23 ~/shadow-rec/DAY/pm-HH.bin files) from 2026-11-30",
+    "read": "once, on or after 2026-12-14; each cell judged on its own",
+    "pass_per_cell": ["hold 150: net >= +2.0 c/share", "hold 150: 90% window-cluster bootstrap low > 0", "hold 150: fills >= 100",
+                      "hold 250: net > 0", "hold 150 pessimistic fills: net > 0"],
+    "winners": "r3t/rd3_eval.py reads only the cached ~/dublin-retest/winners.csv (filled nightly by rd3-eval); check its 'winners N/M' line is complete for every day before reading",
+    "command": "see 'Holdout command' in reports/dublin/2026-11-30-rd3-tail.md"
+  },
+  "consequence": "A holdout pass would justify only a 5-share live probe from dublin 2, which is the operator's decision. No simulated number here is a case for live trading.",
+  "warnings": [
+    "R-D3 itself: sim +3.7c/share vs the Tokyo live probe -21.8c and ~12% fills; the simulator's fill model has not been validated against live fills",
+    "net barely moves with the taker hold (50 -> 320 ms) and tokyo >= dublin in the registered read: the simulated edge is not a latency edge",
+    "selected from 16 cells on the same days it is measured on"
+  ]
+}
