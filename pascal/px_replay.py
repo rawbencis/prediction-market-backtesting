@@ -18,6 +18,7 @@ differ only by the two messages' timing).
 """
 
 import argparse
+from array import array
 import csv
 import gzip
 import json
@@ -67,8 +68,9 @@ def build_cache(day, rec=REC, cache=CACHE):
     """One streaming pass over the day's files. Day = UTC day of the receive hour files."""
     out = Path(cache) / day
     out.mkdir(parents=True, exist_ok=True)
-    P = defaultdict(list)  # symbol -> rows (t = st)
-    M = defaultdict(list)  # symbol -> rows (t = x), long token only
+    # rows are kept as flat float64 arrays (13 per row): same values as lists, ~5x less memory
+    P = defaultdict(lambda: array("d"))  # symbol -> rows (t = st)
+    M = defaultdict(lambda: array("d"))  # symbol -> rows (t = x), long token only
     T = defaultdict(list)  # symbol -> trades [ts, p, sz, taker_buy]
     wallets = defaultdict(list)  # symbol -> [(ts, maker, taker)]
     lagp, spec, hdr_syms = [], {}, {}
@@ -92,13 +94,13 @@ def build_cache(day, rec=REC, cache=CACHE):
                     if not o.get("st"):
                         continue
                     st = float(o["st"])
-                    P[o["s"]].append(row_of(st, o["b"], o["a"]))
+                    P[o["s"]].extend(row_of(st, o["b"], o["a"]))
                     if o.get("y") == "u":
                         lagp.append(o["r"] - st)
                 elif k == "mb":
                     s, leg = o["t"].rsplit("|", 1)
                     if leg == "L" and o.get("x"):
-                        M[s].append(row_of(float(o["x"]), o["b"], o["a"]))
+                        M[s].extend(row_of(float(o["x"]), o["b"], o["a"]))
                 elif k in ("pt", "pta"):
                     if o["id"] in seen_tid:
                         continue
@@ -110,7 +112,7 @@ def build_cache(day, rec=REC, cache=CACHE):
                     nanrow = [g] + [math.nan] * (W - 1)
                     tgt = P if o["src"] == "pas" else M
                     for s in list(hdr_syms):
-                        tgt[s].append(list(nanrow))
+                        tgt[s].extend(nanrow)
                 elif k == "hdr":
                     for s, lt, rt in o["s"]:
                         hdr_syms[s] = (lt, rt)
@@ -121,7 +123,7 @@ def build_cache(day, rec=REC, cache=CACHE):
     for s in meta["symbols"]:
         arrs = {}
         for name, src in (("P", P), ("M", M)):
-            a = np.array(src.get(s) or np.zeros((0, W)), dtype=np.float64).reshape(-1, W)
+            a = np.frombuffer(src[s], dtype=np.float64).reshape(-1, W).copy() if s in src else np.zeros((0, W))
             a = a[np.argsort(a[:, 0], kind="stable")] if len(a) else a
             arrs[name] = a
         tr = np.array(T.get(s) or np.zeros((0, 4)), dtype=np.float64).reshape(-1, 4)

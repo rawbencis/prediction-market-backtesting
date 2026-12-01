@@ -1,0 +1,182 @@
+{
+ "name": "PX_pick",
+ "written_utc": "2026-12-01T15:20Z",
+ "plan": "frozen/PX_plan.json (51f2bf5)",
+ "pick": null,
+ "verdict": "no pick: no cell has >= 10 attempts/day on dev (max 2.0/day, B_h1); per the plan PX is written up as closed on dev and the holdout is not run",
+ "dev_days": [
+  "2026-11-28",
+  "2026-11-29",
+  "2026-11-30"
+ ],
+ "dev_complete": "24/24 hour files per day; gaps = 6-hourly list refreshes and 4 Polymarket shard reconnects",
+ "command": "px_replay.py run 2026-11-28 2026-11-29 2026-11-30 --tag dev (pm_lat 430, set primary)",
+ "deviations": [
+  "cache built with the plan's command; the 11-28 build ran in the original code (26 min under swap, 1.43 GB RSS) and was stopped after its files were written; 11-29 and 11-30 were built with the same function storing rows in array('d') instead of lists (commit of this file); rebuilding 11-28 with it gave byte-identical arrays and json (193 files, 0 differences)",
+  "load_market_meta reads every saved market snapshot (latest wins); the three snapshots saved on 12-01 were moved aside during the runs so no file from 12-01 on was opened, and restored afterwards"
+ ],
+ "dev_cells": {
+  "A_X2_pascal_first": {
+   "attempts": 1,
+   "per_day": 0.3333333333333333,
+   "markets": 1,
+   "shares": 64,
+   "c_per_share": 0.0,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "A_X2_pm_first": {
+   "attempts": 1,
+   "per_day": 0.3333333333333333,
+   "markets": 1,
+   "shares": 64,
+   "c_per_share": 0.0,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "A_X2_together": {
+   "attempts": 1,
+   "per_day": 0.3333333333333333,
+   "markets": 1,
+   "shares": 64,
+   "c_per_share": 0.0,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "A_X3_pascal_first": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "A_X3_pm_first": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "A_X3_together": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "A_X4_pascal_first": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "A_X4_pm_first": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "A_X4_together": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "A_X6_pascal_first": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "A_X6_pm_first": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "A_X6_together": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "B_h1": {
+   "attempts": 6,
+   "per_day": 2.0,
+   "markets": 3,
+   "shares": 287.63327149041436,
+   "c_per_share": -0.9806195397793583,
+   "lb": -1.4490900109999987,
+   "usd_per_day": -0.9401960210472046
+  },
+  "B_h2": {
+   "attempts": 2,
+   "per_day": 0.6666666666666666,
+   "markets": 1,
+   "shares": 84.34969325153374,
+   "c_per_share": -0.5967826751036501,
+   "lb": null,
+   "usd_per_day": -0.16779478527607536
+  },
+  "B_h3": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "C_X1": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "C_X2": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  },
+  "C_X4": {
+   "attempts": 0,
+   "per_day": 0.0,
+   "markets": 0,
+   "shares": 0,
+   "c_per_share": null,
+   "lb": null,
+   "usd_per_day": 0.0
+  }
+ }
+}
