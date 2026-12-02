@@ -160,6 +160,7 @@ class AH:
         self.last_t, self.last_q = -1e18, None
         self.lone = False
         self.near = None
+        self.best = {}                             # per hour, log only: lowest cost seen with / without >= 5 shares both sides
         self.n = collections.Counter()
         self.skip_t = {}
         self.dead = None                           # hour-level skip reason
@@ -483,6 +484,10 @@ class Probe:
         q = quote(h.books, h.lo, h.hi)
         pa, za, pb, zb = q
         c = pair_cost(pa, pb) if pa > 0 and pb > 0 else None
+        if c is not None:
+            for k, ok in (("any", True), ("min5", za >= QMIN and zb >= QMIN)):
+                if ok and c < h.best.get(k, {}).get("cost", 9):
+                    h.best[k] = dict(cost=round(c, 6), q=q, sec_left=round(h.end - now, 1))
         # near episodes (log only)
         if c is not None and c <= NEAR_COST + 1e-9 and za >= QMIN and zb >= QMIN:
             if h.near is None:
@@ -708,7 +713,7 @@ class Probe:
     def close_hour(self, h):
         if h.near is not None:
             self.end_near(h, h.end)
-        self.log("hour_end", asset=h.a, T=h.T, lo=h.lo, dead=h.dead, counts=dict(h.n))
+        self.log("hour_end", asset=h.a, T=h.T, lo=h.lo, dead=h.dead, counts=dict(h.n), best=h.best)
         for tf, m in h.m.items():
             self.by_mid.pop(m["mid"], None)
         if self.mode == "dry":

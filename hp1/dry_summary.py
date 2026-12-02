@@ -40,6 +40,12 @@ for (a, T), rs in sorted(by.items(), key=lambda x: (x[0][1], x[0][0])):
     for k, v in sk_n.items():
         tot[f"skip_{k}"] += v
 print("\ntotals", dict(tot))
+print("\nlowest pair cost per asset-hour in T+45..T+60 (log only): with >= 5 sh both sides | any size")
+for (a, T), rs in sorted(by.items(), key=lambda x: (x[0][1], x[0][0])):
+    b = next((r.get("best") for r in rs if r["kind"] == "hour_end"), None)
+    if b is not None:
+        f = lambda x: f"{x['cost']:.4f} (asks {x['q'][0]}/{x['q'][2]}, sizes {x['q'][1]:g}/{x['q'][3]:g}, {x['sec_left']:.0f}s left)" if x else "-"
+        print(f"  {a} {hm(T)}  {f(b.get('min5'))} | {f(b.get('any'))}")
 nr = [r for r in R if r["kind"] == "near"]
 if nr:
     d = sorted(r["dur_s"] for r in nr)

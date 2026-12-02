@@ -275,6 +275,9 @@ def test_near_logged_not_traded(tmp_path):
     assert not sp
     n = kinds(tmp_path, "near")
     assert len(n) == 1 and abs(n[0]["dur_s"] - 0.7) < 1e-6 and n[0]["hard"] is False and 1.0 < n[0]["min_cost"] <= 1.02
+    p.close_hour(h)
+    b = kinds(tmp_path, "hour_end")[0]["best"]
+    assert b["min5"]["cost"] == n[0]["min_cost"] and b["any"]["cost"] <= b["min5"]["cost"]
 
 
 # ---------------- strikes ----------------
