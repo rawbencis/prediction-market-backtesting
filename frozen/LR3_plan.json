@@ -1,0 +1,75 @@
+{
+  "name": "LR3: R-D3 (Binance move -> taker buy of favoured side) on Lighter BTC 15m up/down",
+  "frozen_utc": "2026-12-03 (committed and pushed before any dev number is computed)",
+  "brief": "Tokyo brief 2026-12-03 (paper only; stop at the first kill)",
+  "code": "lr3/ (lr3.py engine + commands, tests in lr3/test_lr3.py)",
+  "data": {
+    "lighter": "~/lighter-data/DAY/lb-HH.bin, lt-HH.bin (tf 15, asset 0 = BTC); book = full top-3 snapshot rows; times: exchange ms (x, T); prices raw 1e-4 $ of Up",
+    "outcomes": "Lighter only (lighter_markets.csv + lighter_outcomes.csv, outcome 2 = Up, 1 = Down); windows without a Lighter outcome are dropped and counted",
+    "binance": "USD-M BTCUSDT aggTrades (shadow-rec bn-HH.bin, src == 1, a == 0), exchange trade time T (ms), one record per aggTrade; compacted per day to (T, p) under ~/lr3-data/bn/DAY.npz (tar extraction of bn-* only, scratch deleted after each day)",
+    "dev_days": ["2026-11-11", "2026-11-12", "2026-11-13", "2026-11-14", "2026-11-15", "2026-11-16", "2026-11-17", "2026-11-18", "2026-11-19", "2026-11-20"],
+    "holdout_days": ["2026-11-21", "2026-11-22", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26", "2026-11-27"],
+    "holdout_gate": "code refuses any day >= 2026-11-21 unless frozen/LR3_pick.json exists and is committed; refuses any day >= 2026-11-28 always",
+    "view_lags_ms": {"lighter": 2, "binance": 4},
+    "join": "exchange time"
+  },
+  "signal": {
+    "as_in": "~/rd3-repo/research/rd3_live/rd3_live.py Mover (ported, not imported)",
+    "rule": "on each aggTrade (T, p): reference = last trade with T_ref <= T - W; require W <= T - T_ref <= 1500 ms; ret = 1e4 ln(p / p_ref); signal if |ret| >= M and T - T_last_signal >= 2000 ms (debounce on all signals of that (M, W), before any eligibility filter)",
+    "seen_ms": "T + 4",
+    "favoured": "Up if ret > 0, Down if ret < 0",
+    "primary": {"M_bp": 2, "W_ms": 500}
+  },
+  "eligibility": {
+    "window": "the running Lighter BTC 15m window e with e*1000 <= seen < e*1000 + 900000; time_left_s = e + 900 - seen/1000",
+    "time_left_part1_s": [30, 900],
+    "book_seen": "last book row with x <= seen - 2 ms (view lag)",
+    "seen_price": "Up: k1 (size k1s); Down: 10000 - b1 (size b1s)",
+    "price_range_raw": [1000, 9000],
+    "min_size_shares": 5,
+    "spread_c": "(k1 - b1) / 100 at book_seen; buckets <=2, 3-4, >4 (integer cents; any > 4 incl. half-cent values above 4)",
+    "time_left_buckets_s": [[300, 900], [120, 300], [30, 120]]
+  },
+  "part1_persistence": {
+    "delays_ms": [50, 100, 160, 300, 500, 1000],
+    "still_offered": "book with x <= seen + delay: favoured-side ask levels with price <= seen_price sum to >= 5 shares",
+    "first_reprice_ms": "first book row after seen (x > seen - 2) whose favoured best ask price differs from seen_price, minus seen; NaN if none before window end",
+    "maker_on_top_proxy": "Lighter books carry no owners: maker account of the last recorded trade in this window before seen in which the favoured side's ask was hit (Up: taker buy, maker = ask account aa; Down: taker sell of Up, maker = bid account ba), classes 712772 / 763239 / other / none",
+    "tables": "share still offered by delay; first-reprice p10/p50/p90; split by maker class; signals/day; spread bucket; time-left bucket; beside the Polymarket R-D3 figures (91/74/51/29% at +100/+250/+500/+1000 ms)"
+  },
+  "part2_replay": {
+    "order": "IOC buy of the favoured side, Q shares, limit = seen_price + 100 raw (1c)",
+    "Q": {"primary": 5, "beside": 30},
+    "send_ms": "seen + 1",
+    "match_ms": "send + D",
+    "D_ms": {"primary": 160, "beside": 300, "upper_bound": 0, "validation_only": 500},
+    "match_book": "last book row with x <= match (exchange state, no view lag)",
+    "fill_plain": "walk favoured-side ask levels (top 3) with price <= limit, up to Q; partial fills allowed",
+    "fill_pessimistic": "qty = min(walk at match, walk at match + 100 ms) at the match-time prices; the fill is dropped entirely if any recorded taker trade on the favoured side (Up: buy == 1 at p <= limit; Down: buy == 0 at 10000 - p <= limit) has T in (send, match]",
+    "pnl_per_share": "1{favoured side wins on Lighter} - price - 0.01 price (1 - price), size-weighted over the walked levels",
+    "entry_cap": "at most 2 filled entries per window under the fill model being scored (primary); no cap beside; signals are processed in time order",
+    "primary_cell": {"M_bp": 2, "W_ms": 500, "time_left_s": [30, 300], "spread": "any", "D_ms": 160, "fill": "pessimistic", "Q": 5, "cap": 2},
+    "grid": {"M_bp": [2, 4, 8], "W_ms": [250, 500], "time_left_s": [[300, 900], [120, 300], [30, 120]], "spread": ["any", "<=2c"], "D_ms": 160, "fill": "pessimistic", "Q": 5, "cap": 2, "n_cells": 36},
+    "controls": {
+      "upper_bound": "primary cell at D = 0, plain fill",
+      "no_signal": "for each eligible primary signal: same day, same favoured side, same time left (to the ms), a uniformly random other BTC 15m window of that day; resample (up to 50 tries, seed 3) until no primary (M 2, W 500) Binance move occurred in the 2 s before the random seen time and the side's ask is in range with >= 5 shares; same order model (D 160, plain and pessimistic, cap 2); expected about -(half-spread + fee)"
+    }
+  },
+  "validation_before_dev": {
+    "V1": "synthetic: Poisson aggTrades (10/s) on a GBM (1 bp/sqrt(s)) plus Poisson jumps (0.05/s, +-3 bp); fair = Phi(ln(P/P_open) / (sigma_eff sqrt(tau))); book = fair +- 1c (sizes 100) updated at every Binance trade with no lag; outcome = terminal sign. Pass: every grid cell's mark-to-fair net (fair at match - price - fee) within 0.2c of -(half-spread + fee); settlement net reported beside with its CI",
+    "V2": "same synthetic, book = fair(t - 400 ms) +- 1c. Pass: primary-like cell mark-to-fair net > 0 at D 160 and within 0.2c of -(half-spread + fee) at D 500",
+    "V3": "dev: recorded taker trades on the favoured side within 500 ms after a primary signal (M 2, W 500, 30-900 s left): size-weighted c/share to Lighter settlement net of fee, beside Part 0's markout (L1-D: BTC move takers +3.96 / +5.57 / +4.84 c at 1 / 5 / 30 s vs Polymarket mid)"
+  },
+  "per_cell_stats": ["signals/day", "fill rate plain", "fill rate pessimistic", "net c/share with 90% CI (bootstrap by window, 2000 resamples, seed 7)", "win rate vs mean price paid", "$/day at 5 and 30 shares", "days positive", "share of plain fills where a recorded taker hit first (the pessimistic drop reason)"],
+  "kill_ladder": {
+    "K1": "upper bound (primary cell, D 0, plain) nets < +1.0c/share on dev -> closed, run nothing else",
+    "K2": "primary cell nets < +1.0c/share or has < 150 pessimistic fills, AND no grid cell with >= 150 pessimistic fills nets >= +1.0c/share -> closed",
+    "chance": "report cells looked at and the count expected to clear +1.0c by chance (cells whose null mean -(half-spread+fee) + 1.645 se would reach +1.0c, i.e. the one-sided 5% count, approx 0.05 x cells)"
+  },
+  "part3": {
+    "pick": "highest dev 90% lower bound among grid cells with >= 150 pessimistic fills (primary cell eligible as a candidate) -> frozen/LR3_pick.json, commit, push before reading 11-21..11-27",
+    "pass": "net >= +1.0c/share (pessimistic, D 160), lower bound > 0, >= 100 fills, >= 5 of 7 days positive",
+    "note": "L1 used 11-21..11-27 once for a maker rule; their trades appear in pooled tables",
+    "on_pass": "register a forward holdout on the first 14 full recorded days from 2026-12-05; then a minimum-size live probe only with operator approval"
+  }
+}
