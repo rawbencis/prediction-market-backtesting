@@ -3,7 +3,8 @@ import os, glob, csv, numpy as np
 ACT_DT = np.dtype([("l", "<i8"), ("x", "<i8"), ("ts", "<u4"), ("a", "u1"), ("tf", "u1"), ("e", "<u4"), ("tok", "u1"),
                    ("sd", "u1"), ("p", "<f4"), ("sz", "<f4"), ("fee", "<f4"), ("w", "S20"), ("tx", "S32")])
 REC = os.path.expanduser('~/shadow-rec')
-ws = [r['wallet'][2:] for r in csv.DictReader(open('scout/queue.csv'))]
+import sys
+ws = [r['wallet'][2:] for r in csv.DictReader(open('scout/queue.csv'))] if len(sys.argv) < 2 else sys.argv[1:]
 keys = {bytes.fromhex(w): w for w in ws}
 kv = np.array([np.void(k) for k in keys], dtype='V20')
 out = {w: [] for w in ws}
