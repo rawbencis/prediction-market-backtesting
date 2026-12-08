@@ -1,0 +1,13 @@
+## 6. Frozen files, cells looked at, data read
+
+| Plan | Committed before reading | Cells | Clear the bar | By chance (5% one-sided) | Data read |
+|---|---|---|---|---|---|
+| `frozen/D2P_plan.json` | yes (`D2P: freeze plan…`) | 24 × 2 cost models | 0 | ~1.2 per cost model | `~/shadow-rec` bn 11-14..29 (dev). Validation 11-30..12-05 not opened |
+| `frozen/D3F_plan.json` | yes | 24 | 0 | ~1.2 | Public funding history 2026-08-01..10-31 (dev). 11-01..12-07 fetched, not evaluated |
+| `frozen/W1_plan.json` | yes | 18 | 0 | ~0.9 | Snapshots BTC 5m 11-14..22 (dev). Validation 11-23..29 not opened |
+| `frozen/W3_plan.json` | yes | 24 | 0 | ~1.2 | Snapshots, all assets, 11-14..29 (dev). Validation 12-01..05 not opened |
+| `frozen/W5_plan.json`, `W5b_plan.json` | yes | 24 + 24 | 0 | ~2.4 | `tr` prints 11-14..29 (dev). Validation not opened |
+
+- **Descriptive reads (no rule):** census `act` 11-14..12-01; fill context for `0x7d211801` (pm, tr, bn, BTC 5m, 11-14..12-01: the wallet's own fills only); snapshot sampler `out/snap` built for 11-14..12-05 on all assets, **BTC 5m not sampled after 11-29** (rule 4).
+- **Not read:** `~/hourly-rec`, `~/rd3-res`, `~/mom-res`, `~/breakout-res`, anything `rd45`; no row of `0xc387c2a4` was looked at (it is in the census totals only).
+- The `frozen_utc` stamps inside W1, W3, W5 are a few minutes ahead of the clock (written from my estimate); the commit times are the reference.

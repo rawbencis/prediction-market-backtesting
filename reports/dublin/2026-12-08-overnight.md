@@ -1,23 +1,331 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: IN PROGRESS. Started 2026-12-08 23:05 UTC on `ip-172-31-25-97` (right box: no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`._
+_Status: IN PROGRESS (last update 2026-12-08 23:45 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
-## 0. First lines (updated as the night goes)
-- **Shadows running:** none yet.
-- **Deployable on Lighter now:** not yet assessed.
-- **Top 3 for 12-14:** not yet assessed.
-- **Operator, read this first: the recorders wrote nothing from 2026-12-05 evening to 2026-12-08 22:54 UTC, and the wallet census is still not writing.**
-  - `~/shadow-rec` and `~/feeds-rec` hold full days 11-14..12-04 and part of 12-05; 12-06 and 12-07 are empty (zero-byte hour files); 12-08 starts at 22:54 UTC, when `updown-rec` and `feeds-rec` were restarted. The root disk is now 145 GB with 88 GB free (the box doc says 58 GB), so I take it the disk was full and was enlarged tonight.
-  - `updown-act` (pid from 12-07 11:15) is connected and receives trades (`msgs=818k`) but logs `rows=0` every minute and has written no `act-*.bin` file on 12-08. Rule 3 forbids me to restart it. **Command for the operator: `sudo systemctl restart updown-act`, then check that `~/shadow-rec/$(date -u +%F)/act-*.bin` grows.**
-  - Consequence tonight: the validation span 12-01..12-07 has data only for 12-01..12-05 (12-05 partial).
+## 1. First lines
+- **Shadows running:** none yet (Part E starts after the wallet loop; with no rule at the bar so far, the slots will be `SUB-BAR`).
+- **Deployable on Lighter now: nothing.** Binaries: every family is closed by an existing result (§2). Perps: the two ideas Dublin could test with public data both fail at dev. The Binance-burst signal has +0.1 to +0.5 bp of continuation after a 1 s entry delay against 2–10 bp of cost (D2P, 0 of 24 cells). Funding carry with one leg on Lighter earns 0.4–3.7% a year gross per leg at dev and is negative after rebalancing costs (D3F, 0 of 24 cells).
+- **Top 3 for 12-14:** (1) R-D3 BTC 8 bp: keep the paper arm running through the cut-over, then a 5-share live test; (2) R-D3 BTC 4 bp, same procedure; (3) Lighter × Polymarket arb > 4¢ with the Polymarket leg re-measured. The engine switch is reported by news sites only; Polymarket's own pages confirm three small API changes for 12-14 and say nothing about the 150 ms taker delay (see `2026-12-08-nex-retest-list.md`).
+- **Operator, read this first: the recorders wrote nothing from 2026-12-05 14:00 UTC to 2026-12-08 22:54 UTC, and the wallet census has been off since 2026-12-01 20:00 UTC and is still not writing.**
+  - `~/shadow-rec` and `~/feeds-rec` hold 11-14..12-04 and 12-05 up to 13:59 UTC. 12-06 and 12-07 are empty. 12-08 starts at 22:54 UTC, when `updown-rec` and `feeds-rec` were restarted. The root disk is now 145 GB with 88 GB free (the box doc says 58 GB), so I take it the disk filled and was enlarged tonight.
+  - `feeds-rec` has recorded only `pmbook` since 11-30 14:00 UTC: no `twap60`, no `chainlink`. H1 (1h/4h) needs `twap60` for settlement; check the retention drop-in's flags.
+  - `updown-act`: last census file is 12-01 hour 19. The process (started 12-07 11:15) is connected and counts trades (`msgs=818k`) but logs `rows=0` every minute. Rule 3 forbids me to restart it. **Command: `sudo systemctl restart updown-act`, then check that `~/shadow-rec/$(date -u +%F)/act-*.bin` grows.**
+  - The R3T holdout (11-30..12-13) loses about 3.4 of its 14 days to the gap.
+
+## 2. Part A: can anything be deployed on Lighter?
+
+**Answer: no.** Binaries: no, and nothing new to test from Dublin. Perps: no on the two ideas tested tonight; three perp ideas need Tokyo data and have low priors.
+
+Lighter facts used (docs.lighter.xyz, fetched 12-08; API `orderBooks` checked from this box): standard account 0 maker / 0 taker fee with **300 ms taker latency and 300 ms cancel latency**; premium account taker 2.8 bp, maker 0.4 bp, taker latency 140 ms, cancels and post-only with no added latency. Hyperliquid base tier: taker 4.5 bp, maker 1.5 bp. Lighter binaries: 0.01·p(1−p).
+
+Cause codes: **S** speed (someone reacts faster than our order lands), **Q** queue position, **C** calibration (the price already contains the information), **F** fees/spread larger than the edge, **K** capacity. "Binaries" = Lighter 15m/1h up/down; "perps" = Lighter perpetuals.
+
+| # | Family (ledger) | Mechanism | Killed on Polymarket by | Same cause on Lighter binaries? | On Lighter perps? | Data that would settle it | Verdict |
+|---|---|---|---|---|---|---|---|
+| 1 | R-D3 Binance-burst taker (BTC 5m; 2/4/8 bp arms) | Buy the favoured side after a Binance move, before the quote moves | S: order processed ~1 s after send; live fills are the losing half (−4.3¢ vs paper +6.15¢) | Yes, worse: taker IOCs held ~160 ms while premium makers cancel in 0 ms. LR3 closed at K1 (upper bound −3.89¢ with no latency at all) | The signal itself tested tonight (D2P): continuation after 1 s is +0.1 to +0.5 bp gross, cost 2–10 bp | Done (LR3; D2P dev, 16 days) | **dead on Lighter** (binaries and perps) |
+| 2 | R3T late tail from R-D3 (60–120 s left, ask 10–30¢) | Same trigger, cheap side late | Open (holdout ≥ 12-14); same fill model that failed live | Lighter has no 5m; late 15m favourite/cheap side already closed (LF1, CS1) | n/a (no expiry) | — | **dead on Lighter** |
+| 3 | R-D1 momentum taker | Binance ≥ 2 bp / 5 s, follow | C + S (−0.96¢) | Yes: TL1 trend ladder, 0 of 1,020 cells | Momentum at 5 s–5 min on the perp: D2P says no (0 of 24 cells) | Done | **dead on Lighter** |
+| 4 | R-D2 late breakout | Last 60 s, first ask to X¢ | S (latency-bound) | Yes (taker hold) | n/a | — | **dead on Lighter** |
+| 5 | Lead-lag fair-value taker | Fair value from Binance, take stale quotes | S (+$440 → −$26 at 250 ms) | Yes: S5 stale-quote taker and LR3 closed; Lighter makers reprice before a held taker matches | Perp version = latency arb Binance → Lighter perp: a held taker against 0 ms cancels, by design unwinnable for a standard account | Lighter perp book + Binance at ms resolution (Tokyo only) | **dead on Lighter** binaries; perps **needs Tokyo** (expected dead) |
+| 6 | F3/F3i fast maker, join-maker with alt pull | Rest at the touch, pull on a move | Q + S: joined bids lose 1.1–1.4¢ in the first second | L1 fast-pull maker: dev +3.50¢, holdout −1.96¢ even with 0 ms cancels | Perp market making needs premium latency and inventory funding; not answerable from Dublin | Lighter perp book and trades, own-order latency (Tokyo, premium account) | binaries **dead**; perps **needs Tokyo** |
+| 7 | F7/F7i improve-maker with alt-book pulls (R-D4/R-D5) | Improve the bid, pull when the alts' books move | S + Q (live 0.00 markout, −1.4¢/share) | Lighter has BTC/ETH binaries only and thin books; L1 covers the pull logic | n/a | — | **dead on Lighter** |
+| 8 | F1 follow-on taker, F2 wallet front-running, F6 timed bursts, F5 imbalance, F4 15m after 5m print | React to prints / flow | S + C | No public wallet stream on Lighter beyond account ids; flow signals in LF1/TL1 grids added nothing | Order-flow imbalance on perps is a known HFT signal: speed-bound | Lighter perp trades with account ids (Tokyo) | **dead on Lighter** binaries; perps **needs Tokyo**, low prior |
+| 9 | Level map, final-minute favourites, late dump, M2 final-minute tail, OhioAI late tail | Price level / time-left calibration | C (win rate = ask within 1–2 pts) | Partly different: Lighter favourite is *over*priced at the ask (−1.3 to −5.4¢), 20–40¢ side slightly under (+2.3¢ snapshot) but the first-touch rule keeps +0.65¢ [−0.95, +2.36] (CS1, under the bar) | n/a | A longer CS1 sample (Tokyo recorder, ≥ 30 days) | **dead on Lighter** at current sample; CS1 is the only binary cell above zero and it is not significant |
+| 10 | Favourite ladder + take-profit (LT1), favourite flips, bids below the best bid, run-confirm | Resting ladders | Q + C (11,232 cells negative) | Yes (TL1, Lighter flip maker closed) | Grid/ladder on perps is short volatility with no edge source | — | **dead on Lighter** |
+| 11 | Same-token round trip, paired-token gap, martingale both sides, two-sided quoter | Capture the spread / pair < $1 | Q (pass only with queue-front fills) | Yes; Lighter spread 4¢ median but fills are adversely selected (hedged maker closed) | n/a | — | **dead on Lighter** |
+| 12 | Cross-asset pairs, sibling 15m/5m, two legs that never communicate, fav-hedge | Relative value between related binaries | C + F | Lighter analogue is HP1 (1h vs last 15m): identity holds 1,502/1,502 hours, but no pair under $1.02 in 10 dry-run asset-hours | n/a | HP1 forward dev (8 full days from 12-05, Tokyo) | **needs Tokyo** (HP1, already running there) |
+| 13 | Candle count, reversal dip, bet-again, BTC spot overlay, regime blocks, Coinbase/Deribit lead | Conditioning on history / other feeds | C | Yes, same underlying and same settlement logic | Perp analogue = short-horizon return predictability from public features: none at 5 s–5 min in D2P; nothing else tested | — | **dead on Lighter** |
+| 14 | Wallet copies (OhioAI, 0x239e, D1 list) | Copy a profitable wallet with our delay | S + Q (queue edge ~8 ms) | Lighter exposes account ids in trades; makers 712772 / 763239 are the fast ones, same problem | Copying perp accounts with delay: no data here | Lighter trades with account ids (Tokyo) | **dead on Lighter** binaries; perps not assessed (**needs Tokyo**) |
+| 15 | Lighter × Polymarket arb > 4¢, PF1 | Cross-venue pair | S: the Polymarket leg corrects 7.5–9¢ within the ~1 s processing | The Lighter leg worked (83–87% at 0 slippage). The Polymarket leg is the problem, so it is a Part B item, not a Lighter one | n/a | Re-test after 12-14 | **needs Tokyo + new Polymarket backend** (Part B) |
+| 16 | Pascal × Polymarket | Cross-venue | K (≤ 2 attempts/day) | n/a | n/a | — | dead (capacity) |
+| 17 | One-touch MM, 1h/4h TWAP series (H1), Lighter 1h (TL1H) | Open recorders | open | TL1H dev after 12-20 on Tokyo | n/a | Recorders running | **needs Tokyo** (TL1H), read dates unchanged |
+| 18 | Funding / basis carry (new, Part D3) | Collect funding differences between Lighter, Hyperliquid, Binance perps, delta-neutral | not tested before | n/a | Not latency-bound; public funding history decides it | Funding history of the three venues (public REST) | **test** → see D3 |
+
+**The numbers that decide it**
+- **Binaries:** LR3 upper bound −3.89¢/share with no latency and no competition (K1, Tokyo 12-03); L1 maker holdout −1.96¢ with 0 ms cancels; TL1 0 of 1,020 cells; CS1 +0.65¢ [−0.95, +2.36]. Nothing clears +1¢.
+- **Perps, burst continuation (D2P, dev 11-14..29, Binance USD-M as the price proxy, entry 1 s after the signal):** best cell with ≥ 150 signals: BTC 8 bp, 5 s hold, +0.49 bp gross [+0.20, +0.77]. Cost: about 2 bp on a Lighter standard account (spread only), 5.6 bp + spread on premium, 10 bp on Hyperliquid. 0 of 24 cells. Validation not opened.
+
+| asset | M bp | H s | n | sig/day | gross bp | 90% CI | win | net HL | net Lighter | days+ (Lighter) | clears HL / LT |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| btc | 4 | 5 | 14553 | 910 | +0.11 | [+0.03, +0.19] | 48.4% | -9.89 | -1.89 | 0% | no/no |
+| btc | 4 | 30 | 14553 | 910 | +0.11 | [-0.06, +0.27] | 48.1% | -9.89 | -1.89 | 0% | no/no |
+| btc | 4 | 60 | 14553 | 910 | +0.12 | [-0.14, +0.37] | 48.4% | -9.88 | -1.88 | 0% | no/no |
+| btc | 4 | 300 | 14548 | 909 | -0.16 | [-0.88, +0.59] | 48.1% | -10.16 | -2.16 | 6% | no/no |
+| btc | 8 | 5 | 2178 | 136 | +0.49 | [+0.20, +0.77] | 50.0% | -9.51 | -1.51 | 6% | no/no |
+| btc | 8 | 30 | 2178 | 136 | +0.07 | [-0.56, +0.66] | 47.4% | -9.93 | -1.93 | 12% | no/no |
+| btc | 8 | 60 | 2178 | 136 | -0.32 | [-1.25, +0.59] | 47.6% | -10.32 | -2.32 | 12% | no/no |
+| btc | 8 | 300 | 2176 | 136 | -0.82 | [-3.43, +1.75] | 45.4% | -10.82 | -2.82 | 12% | no/no |
+| btc | 16 | 5 | 276 | 17 | +0.26 | [-0.92, +1.35] | 49.6% | -9.74 | -1.74 | 25% | no/no |
+| btc | 16 | 30 | 276 | 17 | -2.99 | [-4.98, -1.03] | 42.8% | -12.99 | -4.99 | 19% | no/no |
+| btc | 16 | 60 | 276 | 17 | +0.17 | [-4.34, +5.07] | 45.3% | -9.83 | -1.83 | 19% | no/no |
+| btc | 16 | 300 | 276 | 17 | -1.71 | [-9.41, +6.79] | 45.3% | -11.71 | -3.71 | 31% | no/no |
+| eth | 4 | 5 | 24372 | 1523 | +0.10 | [+0.02, +0.18] | 48.5% | -9.90 | -1.90 | 0% | no/no |
+| eth | 4 | 30 | 24372 | 1523 | +0.24 | [+0.02, +0.45] | 48.6% | -9.76 | -1.76 | 0% | no/no |
+| eth | 4 | 60 | 24372 | 1523 | +0.11 | [-0.20, +0.38] | 48.5% | -9.89 | -1.89 | 0% | no/no |
+| eth | 4 | 300 | 24357 | 1522 | +0.15 | [-0.70, +0.99] | 47.9% | -9.85 | -1.85 | 19% | no/no |
+| eth | 8 | 5 | 4091 | 256 | +0.18 | [-0.11, +0.48] | 47.7% | -9.82 | -1.82 | 0% | no/no |
+| eth | 8 | 30 | 4091 | 256 | -0.09 | [-0.59, +0.41] | 46.9% | -10.09 | -2.09 | 6% | no/no |
+| eth | 8 | 60 | 4091 | 256 | -0.23 | [-0.89, +0.41] | 46.8% | -10.23 | -2.23 | 6% | no/no |
+| eth | 8 | 300 | 4090 | 256 | +0.44 | [-2.73, +3.75] | 46.2% | -9.56 | -1.56 | 19% | no/no |
+| eth | 16 | 5 | 611 | 38 | +0.19 | [-0.97, +1.33] | 47.8% | -9.81 | -1.81 | 25% | no/no |
+| eth | 16 | 30 | 611 | 38 | +0.28 | [-1.73, +2.48] | 45.2% | -9.72 | -1.72 | 19% | no/no |
+| eth | 16 | 60 | 611 | 38 | +3.21 | [-0.66, +7.54] | 47.6% | -6.79 | +1.21 | 31% | no/no |
+| eth | 16 | 300 | 611 | 38 | +4.07 | [-6.09, +15.29] | 45.7% | -5.93 | +2.07 | 38% | no/no |
+
+- **Perps, funding carry (D3F, dev 2026-08-01..10-31, hourly funding from the three venues' public APIs):** mean funding was Lighter +5.6 to +7.9% a year, Hyperliquid +7.6 to +8.6%, Binance +4.0 to +5.9%. The differentials flip sign too often to harvest: the best cell that is in position ≥ 30 days nets +0.5% a year on gross notional (BTC, Lighter vs Binance, 168 h look-back). 0 of 24 cells. Validation not opened.
+
+levels (mean APR over the split):
+  BTC {'lt': '+7.9%', 'hl': '+8.6%', 'bn': '+5.9%'} hours {'lt': 2202, 'hl': 2208, 'bn': 2208}
+  ETH {'lt': '+6.9%', 'hl': '+8.5%', 'bn': '+4.6%'} hours {'lt': 2202, 'hl': 2208, 'bn': 2208}
+  SOL {'lt': '+5.6%', 'hl': '+7.6%', 'bn': '+4.0%'} hours {'lt': 2202, 'hl': 2208, 'bn': 2208}
+
+| asset | pair | L h | T APR | days in position | flips | gross APR per leg-$ | net APR per leg-$ | net APR on $2 gross | daily 90% CI lower (bp/day) | days+ | clears |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| BTC | Lighter-hl | 24 | 0% | 91 | 75 | +1.5% | -16.7% | -8.3% | -5.82 | 54% | no |
+| BTC | Lighter-hl | 24 | 10% | 3 | 4 | +0.3% | -87.3% | -43.7% | -6.03 | 0% | no |
+| BTC | Lighter-hl | 168 | 0% | 85 | 25 | +0.4% | -6.1% | -3.0% | -2.47 | 51% | no |
+| BTC | Lighter-hl | 168 | 10% | 0 | 0 | – | – | – | – | – | no |
+| BTC | Lighter-bn | 24 | 0% | 91 | 75 | +2.3% | -17.4% | -8.7% | -6.13 | 55% | no |
+| BTC | Lighter-bn | 24 | 10% | 5 | 6 | +6.3% | -41.2% | -20.6% | -8.49 | 0% | no |
+| BTC | Lighter-bn | 168 | 0% | 85 | 5 | +2.3% | +0.9% | +0.5% | -0.25 | 75% | no |
+| BTC | Lighter-bn | 168 | 10% | 0 | 0 | – | – | – | – | – | no |
+| ETH | Lighter-hl | 24 | 0% | 91 | 55 | +2.2% | -11.1% | -5.6% | -4.06 | 62% | no |
+| ETH | Lighter-hl | 24 | 10% | 6 | 10 | +5.8% | -59.9% | -30.0% | -8.07 | 0% | no |
+| ETH | Lighter-hl | 168 | 0% | 85 | 21 | +1.7% | -3.7% | -1.9% | -1.78 | 64% | no |
+| ETH | Lighter-hl | 168 | 10% | 0 | 0 | – | – | – | – | – | no |
+| ETH | Lighter-bn | 24 | 0% | 91 | 77 | +2.2% | -17.9% | -9.0% | -6.40 | 62% | no |
+| ETH | Lighter-bn | 24 | 10% | 0 | 0 | – | – | – | – | – | no |
+| ETH | Lighter-bn | 168 | 0% | 85 | 13 | +2.0% | -1.7% | -0.8% | -1.16 | 69% | no |
+| ETH | Lighter-bn | 168 | 10% | 0 | 0 | – | – | – | – | – | no |
+| SOL | Lighter-hl | 24 | 0% | 91 | 85 | +3.7% | -16.9% | -8.4% | -5.98 | 51% | no |
+| SOL | Lighter-hl | 24 | 10% | 9 | 8 | +25.5% | -2.1% | -1.1% | -5.22 | 44% | no |
+| SOL | Lighter-hl | 168 | 0% | 85 | 17 | +2.5% | -1.9% | -0.9% | -1.41 | 56% | no |
+| SOL | Lighter-hl | 168 | 10% | 8 | 2 | +9.5% | +3.5% | +1.8% | -0.64 | 25% | no |
+| SOL | Lighter-bn | 24 | 0% | 91 | 81 | +3.4% | -17.8% | -8.9% | -6.45 | 59% | no |
+| SOL | Lighter-bn | 24 | 10% | 13 | 15 | +19.1% | -27.6% | -13.8% | -7.37 | 31% | no |
+| SOL | Lighter-bn | 168 | 0% | 85 | 13 | +3.4% | -0.2% | -0.1% | -0.90 | 65% | no |
+| SOL | Lighter-bn | 168 | 10% | 7 | 2 | +4.0% | -3.5% | -1.8% | -2.47 | 29% | no |
+
+**Tokyo briefs:** none written. Rows 5, 6, 8 and 14 need Lighter perp books and trades at millisecond resolution, which `~/lighter-data` does not hold (it records the binaries), so each would start with a new recorder rather than a test; given a 300 ms (standard) or 140 ms (premium) taker hold against 0 ms maker cancels, I rate all three below the 12-14 re-tests and did not spend a brief on them. HP1 and TL1H already have frozen plans on Tokyo.
+
+## 3. Part B: re-test list for the new backend
+
+Full list, sources and the day-0 checklist: **`reports/dublin/2026-12-08-nex-retest-list.md`**.
+
+- **What is confirmed for 12-14** (Polymarket changelog, 11-11): `associate_trades` deprecated on order and trade responses; `GET /data/orders` needs `market` with `asset_id`; `GET /orders` loses the `asset_id` / `token_id` filters.
+- **What is reported but not confirmed by Polymarket:** the "Nex" engine goes live 12-14 06:00–08:00 UTC with a 2 h trading pause; sandbox p99 order latency 1,392 ms → 6.8 ms, cancel 716 ms → 3.9 ms. Polymarket "will evaluate" whether to keep the taker delay.
+- **The taker delay is 150 ms today** (changelog 09-04) and no source says it changes. Our ~1 s send→ack at signal time is therefore mostly engine queueing, which is what Nex is reported to remove. Faster cancels help makers pull inside the 150 ms hold, so the net effect on a taker is open.
+- **Order of re-tests:** R-D3 BTC 8 bp, R-D3 BTC 4 bp, Lighter × Polymarket arb, R3T holdout read, PF1, lead-lag taker, R-D2, M2 tail, F7i, join-maker, one-touch MM. Calibration deaths are listed separately there.
+
+## 4. Part C: wallet scout
+
+**Census.** Local `updown-act` rows 11-14 09:22 → 12-01 19:59 UTC (the recorder stopped there): 28.3M participant rows, 36,684 wallets, 5m and 15m up/down on BTC, ETH, SOL, XRP, DOGE. Winners for all 39,865 recorded markets from Gamma. P&L per row = (win − price)·size for buys, (price − win)·size for sells, minus the fee the stream reports for the taker. All wallets together: −$2.27M, equal to the $2.28M of fees. 1h/4h, daily and weekly markets are not in the local census; the public v2 leaderboard (`/v2/leaderboard?category=crypto`) ranks equity change and is led by low-volume directional accounts, so it was cached but not used for the queue.
+
+**Filter:** ≥ 300 trades, ≥ 10 active days, ≥ 60% of days positive, P&L > 0, largest single market ≤ 20% of P&L. 543 wallets qualify. Already dissected wallets removed (OhioAI, `0x239e726f`, `0xc387c2a4`, `13c621`, the D1 list). Queue: `scout/queue.csv`.
+
+wallets 36684 with pnl>0 9509 total pnl all wallets -2271289 fees 2275858
+qualify 543
+| rank | wallet | P&L $ | trades | $ traded | ¢/$ | taker share | taker P&L $ | days | days + | top market share | best day share | segments (share of $ / P&L) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0x7d211801a1… | 67,206 | 2,001 | 864,735 | +7.77 | 100% | 67,206 | 17 | 65% | 18% | 58% | btc5:93%/+65406 |
+| 2 | 0x3725d52f3c… | 44,795 | 74,726 | 2,341,781 | +1.91 | 2% | 6,848 | 18 | 67% | 3% | 23% | btc5:77%/+35512 btc15:22%/+7018 |
+| 3 | 0x0dbd0e1d59… | 37,842 | 47,839 | 1,247,138 | +3.03 | 42% | 24,113 | 18 | 72% | 4% | 31% | btc15:36%/+13416 btc5:22%/+7351 eth15:16%/+3971 eth5:11%/+1234 |
+| 4 | 0x32ed2e546b… | 34,283 | 76,909 | 2,413,792 | +1.42 | 2% | 2,508 | 18 | 78% | 4% | 27% | btc5:77%/+33257 btc15:22%/-459 |
+| 5 | 0xc2ad03f79c… | 25,167 | 77,550 | 2,420,720 | +1.04 | 2% | -936 | 18 | 61% | 4% | 36% | btc5:79%/+19586 btc15:20%/+3417 |
+| 6 | 0xc53375ff94… | 24,487 | 405,069 | 3,275,374 | +0.75 | 42% | -3,824 | 18 | 89% | 2% | 17% | btc5:100%/+24487 |
+| 7 | 0xa7349eac18… | 21,907 | 56,197 | 814,126 | +2.69 | 0% | 0 | 18 | 67% | 4% | 42% | btc5:100%/+21907 |
+| 8 | 0x949ff46ebb… | 20,770 | 431,860 | 2,220,962 | +0.94 | 0% | 0 | 18 | 72% | 4% | 32% | btc5:100%/+20770 |
+| 9 | 0x56f609c609… | 19,530 | 127,479 | 947,283 | +2.06 | 0% | 0 | 18 | 78% | 4% | 27% | btc5:100%/+19530 |
+| 10 | 0x0ca4e9d27f… | 17,927 | 187,527 | 1,553,222 | +1.15 | 37% | -3,465 | 18 | 72% | 2% | 21% | btc5:100%/+17927 |
+| 11 | 0xe29042f5d9… | 17,457 | 242,138 | 1,572,043 | +1.11 | 4% | -4,282 | 18 | 89% | 8% | 19% | btc5:76%/+13680 btc15:24%/+3777 |
+| 12 | 0x28703e7ea9… | 16,788 | 187,735 | 1,470,932 | +1.14 | 0% | 0 | 13 | 69% | 3% | 47% | btc5:100%/+16788 |
+| 13 | 0x484e5213d4… | 15,404 | 23,319 | 306,164 | +5.03 | 0% | 0 | 18 | 78% | 7% | 49% | btc5:100%/+15404 |
+| 14 | 0x280e296e5f… | 14,836 | 40,829 | 472,622 | +3.14 | 0% | 0 | 18 | 89% | 7% | 20% | btc5:100%/+14836 |
+| 15 | 0x855e484854… | 13,887 | 40,668 | 481,507 | +2.88 | 0% | 0 | 18 | 78% | 7% | 17% | btc5:100%/+13887 |
+| 16 | 0x576b0696fd… | 12,525 | 84,846 | 1,708,817 | +0.73 | 82% | 8,874 | 18 | 78% | 8% | 36% | btc15:60%/+1944 btc5:24%/+8048 eth5:16%/+2533 |
+| 17 | 0xd84403efd5… | 11,881 | 103,378 | 886,591 | +1.34 | 42% | 3,706 | 18 | 67% | 3% | 24% | btc5:88%/+11515 eth5:12%/+366 |
+| 18 | 0x29efa7c259… | 11,142 | 76,782 | 1,159,133 | +0.96 | 0% | 0 | 18 | 89% | 8% | 27% | btc5:100%/+11142 |
+| 19 | 0x764fd57b0b… | 10,873 | 124,897 | 1,246,388 | +0.87 | 22% | -19,938 | 18 | 67% | 19% | 28% | btc5:100%/+10873 |
+| 20 | 0xf3326d8fc3… | 10,856 | 40,418 | 480,174 | +2.26 | 0% | 0 | 18 | 67% | 7% | 29% | btc5:100%/+10856 |
+| 21 | 0x3048d65321… | 10,420 | 72,651 | 530,289 | +1.96 | 22% | 1,267 | 18 | 83% | 3% | 22% | btc5:100%/+10420 |
+| 22 | 0x80eff2fa78… | 10,373 | 118,134 | 803,313 | +1.29 | 0% | 0 | 18 | 94% | 3% | 13% | btc15:58%/+4852 eth5:42%/+5521 |
+| 23 | 0xe1e556d1de… | 10,200 | 95,222 | 469,994 | +2.17 | 0% | 0 | 18 | 100% | 1% | 14% | eth15:26%/+3774 xrp5:25%/+1643 sol5:24%/+2534 xrp15:13%/+619 sol15:12%/+1630 |
+| 24 | 0x18c18e0c8c… | 10,125 | 292,746 | 2,525,078 | +0.40 | 1% | -873 | 18 | 72% | 4% | 35% | btc5:85%/+7160 btc15:15%/+2966 |
+| 25 | 0x2011550a8f… | 10,122 | 36,680 | 377,220 | +2.68 | 0% | 0 | 18 | 83% | 3% | 17% | btc5:100%/+10122 |
+| 26 | 0x409add9d9f… | 9,072 | 1,413 | 168,496 | +5.38 | 54% | 9,877 | 18 | 78% | 5% | 33% | btc5:83%/+7735 eth5:14%/+1978 |
+| 27 | 0xdfb24e971c… | 8,731 | 8,833 | 71,304 | +12.24 | 22% | 8,868 | 18 | 89% | 13% | 31% | btc5:38%/+2798 eth5:23%/+325 btc15:16%/+1863 sol5:10%/+1281 |
+| 28 | 0x8277535072… | 8,684 | 129,922 | 690,439 | +1.26 | 1% | -162 | 14 | 79% | 9% | 34% | btc5:92%/+8892 btc15:8%/-208 |
+| 29 | 0xcd4a405712… | 8,584 | 121,003 | 802,546 | +1.07 | 0% | 0 | 18 | 100% | 2% | 13% | btc15:36%/+2047 eth15:34%/+2663 btc5:30%/+3874 |
+| 30 | 0xe4a4ca44f6… | 8,532 | 66,135 | 679,073 | +1.26 | 35% | 769 | 18 | 72% | 3% | 30% | btc5:100%/+8532 |
+
+skipped (already dissected) in the top 60: ['129246be', '239e726f']
+
+**What the top 30 are.** 20 are pure or near-pure makers on BTC 5m that trade both sides of the same market (sellers of minted pairs or buyers of both sides). Five have a real taker leg. Per wallet:
+
+| # | Wallet (rank) | Profile | Hypothesis | Verdict |
+|---|---|---|---|---|
+| 1 | `0x7d211801` (1) | 100% taker, BTC 5m (93%), 18 markets/day, $2.5k per market in 2–6 clips, 100–290 s before the end, paid 26–94¢, held to settlement. Active 19:00–10:00 UTC. No Binance move in the 0.5–10 s before its fills; 60% of first entries are against the move since the open. Its buying moves the ask +1.5¢ within a second; 35% of its quotes are still there at +1 s. P&L +7.8¢/$, market-bootstrap 90% CI [−0.1, +19.5]; 99 of 247 markets and 2/3 of the P&L on 11-17 | Wins come from entries that agree with the move since the open (0–10 bp, paid 61–72¢, won 73–89% of 88 markets) → W1 | **W1 fails at dev** (0 of 18). The wallet's own P&L is not distinguishable from luck |
+| 2 | `0x409add9d` (26) | Same hours, market, timing and clip pattern as #1 at a fifth of the size; 54% taker, the maker fills lose 11¢/$ | Same as #1 | Covered by W1 |
+| 3 | `0xdfb24e97` (27) | Taker P&L +$8.9k on $45k: $41k of it bought with 0–10 s left at up to 97¢, +19¢/$. Small maker clips elsewhere, flat | Buys the decided side in the last seconds from quotes not yet pulled | **Speed edge, skip** (final-seconds race; M2 covered the final minute at our speed) |
+| 4 | `0x0dbd0e1d` (3) | All 5 assets, both timeframes, 746 markets/day, 5–6 share clips, 94% buys, 42% taker. Below 10¢: +55¢/$ on $18k; 10–25¢: +28¢/$ on $47k. Negative on 4 of the last 7 days | Buy cheap sides with ≥ 120 s left → W3 | **W3 fails at dev** (0 of 24; the blind rule loses 1–3¢/share). The wallet selects which cheap sides to buy; no public feature found for it yet |
+| 5 | `0x576b0696` (16) | 82% taker, BTC 15m (60%), buys both sides in 54% of markets, 58% of shares paired, +0.6¢/$ on $1.45M of taker volume | Completes pairs under $1 when the two asks allow it | **Speed edge, skip**: a two-leg taker at 0.6¢/$ gross has no room for a 1 s delay on either leg (two-legs and paired-gap families closed) |
+| 6 | `0x3725d52f`, `0x32ed2e54`, `0xc2ad03f7` (2, 4, 5) | Three accounts with the same footprint: 75–78k fills, $2.3–2.4M, 98% maker, BTC 5m 77% / 15m 22%, both sides in 65% of markets, 61% paired, +1.0 to +1.9¢/$ | Two-sided maker buying both sides below $1 → W5 | **W5/W5b fail at dev**; edge is quote management: queue/speed, skip |
+| 7 | `0xa7349eac`, `0x949ff46e`, `0x484e5213`, `0xe1e556d1` (7, 8, 13, 23) | 100% maker, sells only (minted pairs), both sides in 49–99% of markets, 3–90 fills per market at all levels, +0.9 to +5.0¢/$; best on the cheap levels (sold below 25¢: +7 to +35¢/$) | Same ladder seen from the sell side → W5 | Same verdict |
+| 8 | `0x80eff2fa` (22), `0xc53375ff` (6) | Buy both sides in 98–99% of markets, 85–88% paired; `0xc533` adds a taker leg that loses 0.2¢/$ while its maker leg earns 2.0¢/$ | Pair builder: maker on one side, completes on the other | Same verdict; the taker leg confirms that crossing to complete a pair costs money |
+
+**Rule tests so far** (fills valued at the book 1,000 ms after the signal, both books ≤ 2 s old, limit = seen ask + 1¢, ≥ 5 shares shown; bootstrap by window):
+
+### W1: leader continuation, BTC 5m (from `0x7d211801`, `0x409add9d`): fails at dev, 0 of 18 cells
+Dev 11-14..22. The one cell with a lower bound above zero has 44 fills.
+
+| cell | signals | fills | still fillable at +1 s | ¢/share at the seen ask (all signals) | net ¢/share at +1 s | 90% CI | win | mean paid | days + | clears |
+|---|---|---|---|---|---|---|---|---|---|---|
+| L240 r(0,3] ask[0.45,0.60) | 332 | 239 | 72% | -3.68 | -6.71 | [-11.89, -1.46] | 46.4% | 0.516 | 33% of 9 | no |
+| L240 r(0,3] ask[0.60,0.75) | 259 | 214 | 83% | -6.26 | -6.19 | [-11.71, -0.69] | 60.3% | 0.650 | 33% of 9 | no |
+| L240 r(0,3] ask[0.75,0.90) | 53 | 44 | 83% | +4.72 | +2.03 | [-7.66, +10.91] | 81.8% | 0.787 | 67% of 9 | no |
+| L240 r(3,10] ask[0.45,0.60) | 218 | 169 | 78% | +1.94 | +1.91 | [-4.12, +8.40] | 56.2% | 0.527 | 56% of 9 | no |
+| L240 r(3,10] ask[0.60,0.75) | 495 | 374 | 76% | -0.11 | -1.94 | [-5.78, +2.04] | 66.6% | 0.671 | 22% of 9 | no |
+| L240 r(3,10] ask[0.75,0.90) | 373 | 303 | 81% | +0.13 | -0.72 | [-4.39, +2.81] | 80.5% | 0.802 | 44% of 9 | no |
+| L240 r(10,inf] ask[0.45,0.60) | 18 | 10 | 56% | +6.24 | +7.41 | [-19.00, +29.87] | 60.0% | 0.510 | 50% of 6 | no |
+| L240 r(10,inf] ask[0.60,0.75) | 117 | 76 | 65% | +0.49 | -1.70 | [-11.32, +7.07] | 67.1% | 0.673 | 33% of 9 | no |
+| L240 r(10,inf] ask[0.75,0.90) | 252 | 214 | 85% | +0.17 | +0.46 | [-3.85, +4.66] | 83.6% | 0.823 | 44% of 9 | no |
+| L180 r(0,3] ask[0.45,0.60) | 189 | 142 | 75% | -6.52 | -4.91 | [-11.39, +1.92] | 47.2% | 0.505 | 44% of 9 | no |
+| L180 r(0,3] ask[0.60,0.75) | 188 | 143 | 76% | -1.32 | -1.04 | [-7.56, +5.30] | 65.7% | 0.653 | 44% of 9 | no |
+| L180 r(0,3] ask[0.75,0.90) | 82 | 62 | 76% | +7.08 | +6.89 | [-0.14, +13.19] | 87.1% | 0.791 | 89% of 9 | no |
+| L180 r(3,10] ask[0.45,0.60) | 129 | 98 | 76% | -5.52 | -3.37 | [-11.64, +4.70] | 51.0% | 0.528 | 33% of 9 | no |
+| L180 r(3,10] ask[0.60,0.75) | 310 | 214 | 69% | -1.67 | -3.19 | [-8.50, +1.97] | 65.0% | 0.667 | 33% of 9 | no |
+| L180 r(3,10] ask[0.75,0.90) | 428 | 335 | 78% | -0.71 | -0.21 | [-3.83, +3.14] | 82.1% | 0.813 | 44% of 9 | no |
+| L180 r(10,inf] ask[0.45,0.60) | 14 | 8 | 57% | +1.28 | -3.54 | [-29.24, +22.02] | 50.0% | 0.519 | 40% of 5 | no |
+| L180 r(10,inf] ask[0.60,0.75) | 75 | 44 | 59% | +4.05 | +10.08 | [+0.65, +19.68] | 79.5% | 0.680 | 62% of 8 | no |
+| L180 r(10,inf] ask[0.75,0.90) | 233 | 178 | 76% | +0.97 | +0.40 | [-3.92, +4.44] | 84.8% | 0.835 | 67% of 9 | no |
+
+### W3: buy the cheap side, all assets (from `0x0dbd0e1d`): fails at dev, 0 of 24 cells
+Dev 11-14..29. The cheap side is overpriced by 1–3¢ at every time and on every asset group; 83–93% of the quotes are still there after a second, because nobody wants them.
+
+| cell | signals | fills | still fillable at +1 s | ¢/share at the seen ask (all signals) | net ¢/share at +1 s | 90% CI | win | mean paid | days + | clears |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 5m L240 ask(0.00,0.10] btc+eth | 450 | 399 | 89% | -2.67 | -2.58 | [-4.17, -0.88] | 4.3% | 0.065 | 12% of 16 | no |
+| 5m L240 ask(0.00,0.10] alts | 642 | 534 | 83% | -2.35 | -1.93 | [-3.41, -0.37] | 4.9% | 0.066 | 25% of 16 | no |
+| 5m L240 ask(0.10,0.25] btc+eth | 2379 | 1970 | 83% | -2.67 | -3.03 | [-4.36, -1.62] | 15.6% | 0.179 | 19% of 16 | no |
+| 5m L240 ask(0.10,0.25] alts | 3550 | 2775 | 78% | -2.06 | -1.96 | [-3.13, -0.78] | 16.3% | 0.177 | 31% of 16 | no |
+| 5m L180 ask(0.00,0.10] btc+eth | 1920 | 1754 | 91% | -1.11 | -0.68 | [-1.49, +0.12] | 4.6% | 0.050 | 50% of 16 | no |
+| 5m L180 ask(0.00,0.10] alts | 2680 | 2273 | 85% | -1.36 | -1.63 | [-2.33, -0.94] | 3.9% | 0.054 | 25% of 16 | no |
+| 5m L180 ask(0.10,0.25] btc+eth | 2828 | 2286 | 81% | -1.39 | -1.25 | [-2.55, +0.00] | 16.0% | 0.166 | 50% of 16 | no |
+| 5m L180 ask(0.10,0.25] alts | 4348 | 3260 | 75% | -2.24 | -2.14 | [-3.15, -1.14] | 14.6% | 0.163 | 31% of 16 | no |
+| 5m L120 ask(0.00,0.10] btc+eth | 3772 | 3508 | 93% | -1.15 | -1.13 | [-1.51, -0.68] | 2.5% | 0.035 | 19% of 16 | no |
+| 5m L120 ask(0.00,0.10] alts | 5247 | 4612 | 88% | -1.62 | -1.50 | [-1.88, -1.13] | 2.6% | 0.039 | 6% of 16 | no |
+| 5m L120 ask(0.10,0.25] btc+eth | 2289 | 1776 | 78% | -2.18 | -2.11 | [-3.48, -0.77] | 14.4% | 0.158 | 19% of 16 | no |
+| 5m L120 ask(0.10,0.25] alts | 3442 | 2582 | 75% | -2.41 | -2.09 | [-3.13, -1.02] | 13.9% | 0.156 | 19% of 16 | no |
+| 15m L720 ask(0.00,0.10] btc+eth | 67 | 67 | 100% | +1.04 | +1.16 | [-4.35, +6.92] | 9.0% | 0.075 | 33% of 15 | no |
+| 15m L720 ask(0.00,0.10] alts | 110 | 99 | 90% | +0.53 | +0.50 | [-3.68, +5.25] | 8.1% | 0.073 | 33% of 15 | no |
+| 15m L720 ask(0.10,0.25] btc+eth | 668 | 595 | 89% | -0.70 | -1.59 | [-4.07, +1.00] | 17.6% | 0.185 | 44% of 16 | no |
+| 15m L720 ask(0.10,0.25] alts | 1059 | 898 | 85% | -0.03 | -1.23 | [-3.28, +0.98] | 18.0% | 0.187 | 50% of 16 | no |
+| 15m L480 ask(0.00,0.10] btc+eth | 541 | 521 | 96% | -0.78 | -1.05 | [-2.55, +0.51] | 4.8% | 0.056 | 38% of 16 | no |
+| 15m L480 ask(0.00,0.10] alts | 802 | 734 | 92% | -1.23 | -0.96 | [-2.28, +0.39] | 5.0% | 0.058 | 31% of 16 | no |
+| 15m L480 ask(0.10,0.25] btc+eth | 946 | 810 | 86% | -2.72 | -2.86 | [-4.87, -0.77] | 15.6% | 0.177 | 25% of 16 | no |
+| 15m L480 ask(0.10,0.25] alts | 1419 | 1161 | 82% | -1.63 | -2.12 | [-3.90, -0.45] | 15.3% | 0.170 | 25% of 16 | no |
+| 15m L240 ask(0.00,0.10] btc+eth | 1252 | 1153 | 92% | -0.65 | -0.52 | [-1.33, +0.34] | 3.3% | 0.036 | 50% of 16 | no |
+| 15m L240 ask(0.00,0.10] alts | 1850 | 1696 | 92% | -0.87 | -0.88 | [-1.53, -0.19] | 3.1% | 0.038 | 31% of 16 | no |
+| 15m L240 ask(0.10,0.25] btc+eth | 747 | 610 | 82% | -1.85 | -1.91 | [-4.15, +0.55] | 15.1% | 0.164 | 31% of 16 | no |
+| 15m L240 ask(0.10,0.25] alts | 1068 | 802 | 75% | -2.05 | -2.40 | [-4.40, -0.30] | 14.5% | 0.164 | 38% of 16 | no |
+
+### W5 / W5b: static two-sided ladder (from the maker group): fails at dev, 0 of 48 cells
+Strict fills (a print strictly through the level) and the queue-front upper bound (a print at the level) are both negative, with or without cancelling before the end. BTC 5m trades beyond 20¢ / 80¢ with more than 120 s left in 92% of windows, so a resting level is almost always reached, and it is reached when it is wrong. The makers' edge is therefore in when they cancel and re-quote, not in where they rest: a speed and queue edge.
+
+| cell | windows | strict fills | pairs completed (strict) | strict net ¢/share | 90% CI | days + | touch fills | touch net ¢/share | clears (before markout) |
+|---|---|---|---|---|---|---|---|---|---|
+| 5m btc B=0.10 | 4388 | 4730 | 361 | -2.37 | [-2.93, -1.78] | 12% | 4794 | -1.13 | no |
+| 5m btc B=0.20 | 4388 | 5315 | 945 | -2.22 | [-2.94, -1.52] | 12% | 5379 | -1.24 | no |
+| 5m btc B=0.30 | 4388 | 6031 | 1660 | -2.46 | [-3.11, -1.82] | 6% | 6135 | -1.23 | no |
+| 5m btc B=0.40 | 4388 | 6981 | 2606 | -2.64 | [-3.13, -2.18] | 0% | 7109 | -1.53 | no |
+| 5m eth B=0.10 | 4385 | 4700 | 335 | -2.87 | [-3.45, -2.30] | 6% | 4745 | -1.99 | no |
+| 5m eth B=0.20 | 4385 | 5247 | 881 | -3.19 | [-3.87, -2.49] | 6% | 5331 | -1.88 | no |
+| 5m eth B=0.30 | 4385 | 5945 | 1577 | -3.44 | [-4.14, -2.81] | 6% | 6042 | -2.26 | no |
+| 5m eth B=0.40 | 4385 | 6839 | 2468 | -3.85 | [-4.34, -3.34] | 6% | 6944 | -2.92 | no |
+| 5m alts B=0.10 | 13130 | 13708 | 821 | -3.79 | [-4.10, -3.48] | 0% | 13853 | -2.97 | no |
+| 5m alts B=0.20 | 13130 | 15244 | 2212 | -5.32 | [-5.73, -4.92] | 0% | 15400 | -4.48 | no |
+| 5m alts B=0.30 | 13130 | 17087 | 4013 | -6.37 | [-6.75, -6.00] | 0% | 17285 | -5.50 | no |
+| 5m alts B=0.40 | 13130 | 19388 | 6292 | -7.46 | [-7.79, -7.13] | 0% | 19710 | -6.37 | no |
+| 15m btc B=0.10 | 1475 | 1596 | 139 | -1.29 | [-2.30, -0.17] | 44% | 1612 | -0.38 | no |
+| 15m btc B=0.20 | 1475 | 1785 | 328 | -1.62 | [-2.82, -0.45] | 31% | 1818 | -0.14 | no |
+| 15m btc B=0.30 | 1475 | 2034 | 576 | -1.63 | [-2.73, -0.60] | 19% | 2065 | -0.56 | no |
+| 15m btc B=0.40 | 1475 | 2357 | 898 | -1.82 | [-2.63, -1.01] | 6% | 2393 | -0.89 | no |
+| 15m eth B=0.10 | 1473 | 1587 | 131 | -1.75 | [-2.79, -0.71] | 44% | 1607 | -0.60 | no |
+| 15m eth B=0.20 | 1473 | 1775 | 318 | -2.03 | [-3.21, -0.87] | 19% | 1803 | -0.75 | no |
+| 15m eth B=0.30 | 1473 | 2026 | 569 | -1.87 | [-2.98, -0.80] | 25% | 2067 | -0.44 | no |
+| 15m eth B=0.40 | 1473 | 2343 | 886 | -2.14 | [-2.94, -1.35] | 12% | 2377 | -1.25 | no |
+| 15m alts B=0.10 | 4392 | 4516 | 277 | -3.53 | [-4.10, -2.97] | 0% | 4589 | -2.48 | no |
+| 15m alts B=0.20 | 4392 | 5081 | 745 | -4.83 | [-5.53, -4.13] | 0% | 5164 | -3.58 | no |
+| 15m alts B=0.30 | 4392 | 5855 | 1488 | -4.23 | [-4.88, -3.56] | 12% | 5933 | -3.27 | no |
+| 15m alts B=0.40 | 4392 | 6633 | 2265 | -5.75 | [-6.31, -5.23] | 0% | 6719 | -4.95 | no |
+
+| cell | windows | strict fills | pairs completed (strict) | strict net ¢/share | 90% CI | days + | touch fills | touch net ¢/share | clears (before markout) |
+|---|---|---|---|---|---|---|---|---|---|
+| 5m btc B=0.20 C=120 | 4381 | 3988 | 151 | -1.82 | [-2.84, -0.90] | 25% | 4128 | -0.89 | no |
+| 5m btc B=0.30 C=120 | 4381 | 5244 | 907 | -1.83 | [-2.67, -1.02] | 19% | 5403 | -0.65 | no |
+| 5m btc B=0.40 C=120 | 4381 | 6572 | 2204 | -2.40 | [-3.00, -1.84] | 12% | 6749 | -1.27 | no |
+| 5m btc B=0.20 C=60 | 4385 | 4894 | 573 | -2.04 | [-2.83, -1.27] | 19% | 4984 | -1.00 | no |
+| 5m btc B=0.30 C=60 | 4385 | 5804 | 1436 | -2.21 | [-2.90, -1.52] | 6% | 5918 | -0.97 | no |
+| 5m btc B=0.40 C=60 | 4385 | 6871 | 2499 | -2.57 | [-3.08, -2.08] | 0% | 7014 | -1.46 | no |
+| 5m eth B=0.20 C=120 | 4381 | 3839 | 126 | -3.33 | [-4.27, -2.38] | 12% | 3986 | -1.99 | no |
+| 5m eth B=0.30 C=120 | 4381 | 5101 | 788 | -3.57 | [-4.35, -2.77] | 12% | 5241 | -2.30 | no |
+| 5m eth B=0.40 C=120 | 4381 | 6398 | 2031 | -3.80 | [-4.39, -3.22] | 6% | 6544 | -2.85 | no |
+| 5m eth B=0.20 C=60 | 4385 | 4786 | 503 | -2.97 | [-3.72, -2.17] | 12% | 4897 | -1.74 | no |
+| 5m eth B=0.30 C=60 | 4385 | 5695 | 1329 | -3.31 | [-3.99, -2.60] | 6% | 5803 | -2.08 | no |
+| 5m eth B=0.40 C=60 | 4385 | 6724 | 2353 | -3.86 | [-4.38, -3.34] | 6% | 6840 | -2.91 | no |
+| 15m btc B=0.20 C=120 | 1474 | 1571 | 163 | -1.92 | [-3.37, -0.56] | 25% | 1631 | -0.50 | no |
+| 15m btc B=0.30 C=120 | 1474 | 1922 | 465 | -1.80 | [-3.03, -0.55] | 25% | 1962 | -0.69 | no |
+| 15m btc B=0.40 C=120 | 1474 | 2309 | 851 | -1.84 | [-2.70, -1.04] | 6% | 2351 | -0.91 | no |
+| 15m btc B=0.20 C=60 | 1474 | 1705 | 258 | -1.52 | [-2.81, -0.33] | 31% | 1750 | +0.00 | no |
+| 15m btc B=0.30 C=60 | 1474 | 1997 | 540 | -1.56 | [-2.68, -0.42] | 25% | 2029 | -0.48 | no |
+| 15m btc B=0.40 C=60 | 1474 | 2345 | 887 | -1.66 | [-2.49, -0.85] | 6% | 2381 | -0.73 | no |
+| 15m eth B=0.20 C=120 | 1473 | 1588 | 175 | -2.18 | [-3.62, -0.82] | 31% | 1624 | -0.85 | no |
+| 15m eth B=0.30 C=120 | 1473 | 1927 | 472 | -1.82 | [-3.07, -0.63] | 31% | 1974 | -0.47 | no |
+| 15m eth B=0.40 C=120 | 1473 | 2294 | 837 | -2.21 | [-3.11, -1.34] | 25% | 2333 | -1.34 | no |
+| 15m eth B=0.20 C=60 | 1473 | 1705 | 252 | -2.05 | [-3.29, -0.79] | 25% | 1739 | -0.74 | no |
+| 15m eth B=0.30 C=60 | 1473 | 1994 | 537 | -1.77 | [-2.86, -0.64] | 38% | 2038 | -0.41 | no |
+| 15m eth B=0.40 C=60 | 1473 | 2330 | 873 | -2.10 | [-2.95, -1.32] | 25% | 2365 | -1.23 | no |
+
+## 5. Part D: own ideas
+
+| # | Idea | Plan | Result |
+|---|---|---|---|
+| D2 | Perp continuation after the R-D3 burst | `frozen/D2P_plan.json` | **Closed at dev, 0 of 24 cells** (§2). The burst is fully in the Binance price one second later; whatever R-D3 earns on paper is a Polymarket quote that has not moved, not a forecast |
+| D3 | Funding carry with a Lighter leg | `frozen/D3F_plan.json` | **Closed at dev, 0 of 24 cells** (§2) |
+| D1 | Deribit-implied probability vs Polymarket daily strike markets | in progress | — |
+| D4 | 1h/4h TWAP series model | not started | — |
+
+## 6. Frozen files, cells looked at, data read
+
+| Plan | Committed before reading | Cells | Clear the bar | By chance (5% one-sided) | Data read |
+|---|---|---|---|---|---|
+| `frozen/D2P_plan.json` | yes (`D2P: freeze plan…`) | 24 × 2 cost models | 0 | ~1.2 per cost model | `~/shadow-rec` bn 11-14..29 (dev). Validation 11-30..12-05 not opened |
+| `frozen/D3F_plan.json` | yes | 24 | 0 | ~1.2 | Public funding history 2026-08-01..10-31 (dev). 11-01..12-07 fetched, not evaluated |
+| `frozen/W1_plan.json` | yes | 18 | 0 | ~0.9 | Snapshots BTC 5m 11-14..22 (dev). Validation 11-23..29 not opened |
+| `frozen/W3_plan.json` | yes | 24 | 0 | ~1.2 | Snapshots, all assets, 11-14..29 (dev). Validation 12-01..05 not opened |
+| `frozen/W5_plan.json`, `W5b_plan.json` | yes | 24 + 24 | 0 | ~2.4 | `tr` prints 11-14..29 (dev). Validation not opened |
+
+- **Descriptive reads (no rule):** census `act` 11-14..12-01; fill context for `0x7d211801` (pm, tr, bn, BTC 5m, 11-14..12-01: the wallet's own fills only); snapshot sampler `out/snap` built for 11-14..12-05 on all assets, **BTC 5m not sampled after 11-29** (rule 4).
+- **Not read:** `~/hourly-rec`, `~/rd3-res`, `~/mom-res`, `~/breakout-res`, anything `rd45`; no row of `0xc387c2a4` was looked at (it is in the census totals only).
+- The `frozen_utc` stamps inside W1, W3, W5 are a few minutes ahead of the clock (written from my estimate); the commit times are the reference.
 
 ## 7. Disk, load, deviations, operator decisions
+
 ### Disk and load
-- Start 2026-12-08 23:05 UTC: 88 GB free of 145 GB (40% used); RAM 3.8 GB, 2.4 GB available; load 0.21. `Linger=no`, so shadows will run in `tmux -L research`, session `shadows` (a reboot stops them).
+- Start 2026-12-08 23:05 UTC: 88 GB free of 145 GB; RAM 3.8 GB (2.4 GB available); load 0.21. `Linger=no`, so shadows will run in `tmux -L research`, session `shadows` (a reboot stops them).
+- Heavy jobs ran one at a time inside `systemd-run --user --scope -p MemoryMax=800M -p CPUQuota=80% nice -n 19`.
 
 ### Deviations from the brief
-- The brief file was not on the box at the start. Before it arrived (and before I had read its rules) I looked for it with a filename search and one `grep -i brief ~/.bash_history`, which returned no lines; no history content was shown or read. I also ran `git -C <repo>` commands with `~` as the working directory. Neither was repeated after reading rules 1 and 7.
-- Worktree base: the local clone only tracks `origin/research/shadow-trades`, so `origin/research/dublin-1125` did not exist as a ref. I branched from commit `998ae82`, which `git ls-remote` confirms is the remote tip of `research/dublin-1125`.
+1. The brief was not on the box at the start. Before it arrived I searched for it by filename and ran one `grep -i brief ~/.bash_history`, which returned no lines; nothing from the history was shown. I also ran `git -C <repo>` with `~` as the working directory. Neither was repeated after reading rules 1 and 7.
+2. Worktree base: `origin/research/dublin-1125` is not a ref in this clone, so I branched from commit `998ae82`, which `git ls-remote` shows is that branch's remote tip.
+3. Part C started at 23:20 UTC instead of 02:00, because Parts A and B finished early.
+4. `docs/box-dublin.md` gives the `act` record as 106 bytes; `ACT_REC` is 92 bytes. Used 92.
+5. Validation span: the brief says 12-01..12-07. Recorded data ends 12-05 13:59 UTC, and BTC 5m is closed after 11-29 for Binance-conditioned rules. W1 uses dev 11-14..22 and validation 11-23..29; the other plans use 12-01..12-05.
+6. Part B web research was done by a subagent restricted to web search and fetch.
 
 ### Operator decisions (questions I could not ask; conservative option taken)
-1. **Restart `updown-act`?** Not done (rule 3). The census has a gap from 12-05 onward until someone restarts it.
+1. **Restart `updown-act`?** Not done (rule 3). The census is missing from 12-01 20:00 UTC until someone restarts it.
+2. **Does rule 4 bar a price-level rule (no Binance input) on BTC 5m books after 11-29?** Read strictly it bars only Binance-triggered rules. I sampled no BTC 5m book after 11-29 for any rule.
+3. **W1 split moved inside the open days** (see deviation 5) rather than reading closed days or skipping validation.
+4. **`0xc387c2a4` registered read (due ≥ 12-08):** not run; it is a registered read for the operator, and its census rows stop at 12-01 anyway.
+

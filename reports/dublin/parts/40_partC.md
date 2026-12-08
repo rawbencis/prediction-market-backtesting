@@ -1,0 +1,30 @@
+## 4. Part C: wallet scout
+
+**Census.** Local `updown-act` rows 11-14 09:22 → 12-01 19:59 UTC (the recorder stopped there): 28.3M participant rows, 36,684 wallets, 5m and 15m up/down on BTC, ETH, SOL, XRP, DOGE. Winners for all 39,865 recorded markets from Gamma. P&L per row = (win − price)·size for buys, (price − win)·size for sells, minus the fee the stream reports for the taker. All wallets together: −$2.27M, equal to the $2.28M of fees. 1h/4h, daily and weekly markets are not in the local census; the public v2 leaderboard (`/v2/leaderboard?category=crypto`) ranks equity change and is led by low-volume directional accounts, so it was cached but not used for the queue.
+
+**Filter:** ≥ 300 trades, ≥ 10 active days, ≥ 60% of days positive, P&L > 0, largest single market ≤ 20% of P&L. 543 wallets qualify. Already dissected wallets removed (OhioAI, `0x239e726f`, `0xc387c2a4`, `13c621`, the D1 list). Queue: `scout/queue.csv`.
+
+@@table c_top30
+
+**What the top 30 are.** 20 are pure or near-pure makers on BTC 5m that trade both sides of the same market (sellers of minted pairs or buyers of both sides). Five have a real taker leg. Per wallet:
+
+@@table c_wallets
+
+**Rule tests so far** (fills valued at the book 1,000 ms after the signal, both books ≤ 2 s old, limit = seen ask + 1¢, ≥ 5 shares shown; bootstrap by window):
+
+### W1: leader continuation, BTC 5m (from `0x7d211801`, `0x409add9d`): fails at dev, 0 of 18 cells
+Dev 11-14..22. The one cell with a lower bound above zero has 44 fills.
+
+@@table w1_dev
+
+### W3: buy the cheap side, all assets (from `0x0dbd0e1d`): fails at dev, 0 of 24 cells
+Dev 11-14..29. The cheap side is overpriced by 1–3¢ at every time and on every asset group; 83–93% of the quotes are still there after a second, because nobody wants them.
+
+@@table w3_dev
+
+### W5 / W5b: static two-sided ladder (from the maker group): fails at dev, 0 of 48 cells
+Strict fills (a print strictly through the level) and the queue-front upper bound (a print at the level) are both negative, with or without cancelling before the end. BTC 5m trades beyond 20¢ / 80¢ with more than 120 s left in 92% of windows, so a resting level is almost always reached, and it is reached when it is wrong. The makers' edge is therefore in when they cancel and re-quote, not in where they rest: a speed and queue edge.
+
+@@table w5_dev
+
+@@table w5b_dev
