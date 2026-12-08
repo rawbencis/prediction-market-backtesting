@@ -1,0 +1,11 @@
+{
+  "id": "W6", "frozen_utc": "2026-12-08T23:44Z",
+  "wallets": ["0x4343e9a7 (taker list 4): BTC 5m, $84k of $85k bought at 48-57c before the window opens (300-600 s left), +6.3c/$", "0x630f2f2f (taker list 6): BTC 15m, 1,142 buys at 50-58c with more than 600 s left (median 925 s: 25 s before the open), +13.6c/$", "0x22b36065 (taker list 24): 5m, $2-8 clips 4-14 s after the open at 35-58c, positive on 15 of 16 days, +17c/$"],
+  "mechanism": "The strike (priceToBeat) is the Chainlink 60 s TWAP at the window start, i.e. the average price of the minute before the open. If the price moved during that minute, spot at the open is already away from the strike: the side in the direction of the move has a head start that is known seconds before the open, while the book is still quoted around 50c. Not a millisecond edge: the information builds over a minute.",
+  "rule": "At decision time t = start + d: head start h (bp) = 1e4*ln(S_t / K_est), S_t = last Binance USD-M price, K_est = mean of the per-second Binance last prices over [start-60 s, start] using what is known at t (for t < start the remaining seconds are filled with S_t). If h >= theta buy Up, if h <= -theta buy Down, provided the favoured side's seen ask <= 0.60 (book no older than 2 s). Limit = seen ask + 1c. Fill model: book 1,000 ms later (no older than 2 s), fills at that ask if <= limit and shown size >= 5. Hold to settlement. Fee 0.07*p*(1-p) before 2026-11-21, then 0.05 BTC / 0.01 others.",
+  "grid": {"d_s": [-10, 5], "theta_bp": [1, 2, 4], "group": ["btc 5m", "btc 15m", "eth 5m+15m", "sol+xrp+doge 5m+15m"]},
+  "cells": 24,
+  "data": {"source": "out/snapo (d/snap_open.py from ~/shadow-rec pm + bn; the recorder opens each market's socket 45 s before the window)", "dev": "2026-11-14..2026-11-29, except btc 5m: 2026-11-14..2026-11-22", "validation": "2026-12-01..2026-12-05, except btc 5m: 2026-11-23..2026-11-29 (BTC 5m books after 11-29 are closed by rule 4 and are not sampled)"},
+  "bar": "dev net >= +1.0c/share, 90% CI lower bound > 0 (bootstrap by window, 2000 draws), >= 150 fills, >= 60% of days positive; then validation once for the dev cell with the highest lower bound: same sign and >= half the dev edge.",
+  "chance": "24 cells; about 1.2 by chance."
+}
