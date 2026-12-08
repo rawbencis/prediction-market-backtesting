@@ -1,0 +1,13 @@
+{
+  "id": "W5", "frozen_utc": "2026-12-08T23:40Z",
+  "wallets": ["0x949ff46ebb (rank 8)", "0xa7349eac18 (7)", "0x484e5213d4 (13)", "0xe1e556d1de (23)", "0x80eff2fa78 (22)", "0x3725d52f3c / 0x32ed2e546b / 0xc2ad03f79c (2, 4, 5: three accounts with the same footprint)"],
+  "profile_basis": "100% (or 98%) maker, never cancel-driven as far as the census shows: 10-160 small fills per market at every price level, on both sides of the same market in 81-99% of markets, 44-88% of shares paired; sellers of both sides (minted pairs) or buyers of both sides. +0.9 to +5c/$. Earn most on the cheap levels (sold below 25c: +7 to +35c/$). Hypothesis: a static two-sided ladder resting from the open, whose value is time priority in the queue.",
+  "rule": "At the window open rest a 5-share buy on Up at B and a 5-share buy on Down at B (same as selling the other side at 1-B from a minted pair). Never cancel. Hold to settlement; a filled pair pays $1.",
+  "fill_models": {"strict (counts)": "an order at B on a side fills at B the first time any print trades at a side-equivalent price strictly below B (Up print price p, or Down print price 1-p for the Up side; mirrored for Down). The level was then consumed whatever our queue position.", "touch (upper bound, queue-front)": "fills the first time a print trades at a side-equivalent price <= B."},
+  "grid": {"tf": ["5m", "15m"], "assets": ["btc", "eth", "sol+xrp+doge"], "B": [0.10, 0.20, 0.30, 0.40]},
+  "cells": 24,
+  "fees": "maker: 0; rebates ignored (at most ~0.2c/share)",
+  "data": {"source": "~/shadow-rec tr prints + Gamma winners", "dev": "2026-11-14..2026-11-29", "validation": "2026-12-01..2026-12-05 (BTC 5m not read after 11-29)"},
+  "bar": "maker bar of the brief on the STRICT model: dev net >= +0.5c/share with positive 1 s markout (mid 1 s after the fill minus B; computed only for cells that clear the rest), 90% CI lower bound > 0 (bootstrap by window), >= 150 fills, >= 60% of days positive; validation once: same sign, >= half the dev edge.",
+  "chance": "24 cells, about 1.2 by chance. The touch column is reported to size the value of queue priority; it is not a candidate."
+}

@@ -30,12 +30,14 @@ for w8 in sys.argv[1:]:
     per = mk.agg(n=('pnl', 'size'), usd=('usd', 'sum'), pnl=('pnl', 'sum'))
     b = d[d.sd == 0].groupby(['a', 'tf', 'e', 'tok']).sz.sum().unstack(fill_value=0)
     sl = d[d.sd == 1].groupby(['a', 'tf', 'e', 'tok']).sz.sum().unstack(fill_value=0)
-    both = ((b.get(0, 0) > 0) & (b.get(1, 0) > 0)).mean() if len(b) else 0
     sold_share = d[d.sd == 1].sz.sum() / max(d[d.sd == 0].sz.sum(), 1)
+    for t_ in (0, 1):
+        if t_ not in b.columns: b[t_] = 0.0
+        if t_ not in sl.columns: sl[t_] = 0.0
     nb = b.reindex(per.index, fill_value=0); ns = sl.reindex(per.index, fill_value=0)
-    net0 = nb.get(0, 0) - (ns.get(0, 0) if 0 in ns else 0); net1 = nb.get(1, 0) - (ns.get(1, 0) if 1 in ns else 0)
-    paired = np.minimum(nb.get(0, 0), nb.get(1, 0)).sum() / max((nb.get(0, 0) + nb.get(1, 0)).sum() / 2, 1)
-    print(f"  markets {len(per)} ({len(per)/d.day.nunique():.0f}/day), rows/market {q(per.n)}, $/market {q(per.usd)}, market win rate {(per.pnl>0).mean():.0%}, bought both sides in {both:.0%} of markets, paired share of bought shares {paired:.0%}, sold/bought shares {sold_share:.0%}")
+    both = ((nb[0] > 0) & (nb[1] > 0)).mean(); sboth = ((ns[0] > 0) & (ns[1] > 0)).mean()
+    paired = np.minimum(nb[0], nb[1]).sum() / max((nb[0] + nb[1]).sum() / 2, 1); spaired = np.minimum(ns[0], ns[1]).sum() / max((ns[0] + ns[1]).sum() / 2, 1)
+    print(f"  markets {len(per)} ({len(per)/d.day.nunique():.0f}/day), rows/market {q(per.n)}, $/market {q(per.usd)}, market win rate {(per.pnl>0).mean():.0%}, bought both sides in {both:.0%} of markets, paired share of bought shares {paired:.0%}, sold/bought shares {sold_share:.0%}, sold both sides in {sboth:.0%}, paired share of sold shares {spaired:.0%}")
     print(tab(d, 'left', [-1e9, 0, 10, 30, 60, 120, 300, 600, 1e9], 'time left s'))
     print(tab(d, 'p', [0, .1, .25, .4, .6, .75, .9, .97, 1.01], 'price'))
     dd = d.groupby('day').pnl.sum()
