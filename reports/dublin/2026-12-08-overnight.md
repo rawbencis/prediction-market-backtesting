@@ -172,6 +172,10 @@ skipped (already dissected) in the top 60: ['129246be', '239e726f']
 | 6 | `0x3725d52f`, `0x32ed2e54`, `0xc2ad03f7` (2, 4, 5) | Three accounts with the same footprint: 75–78k fills, $2.3–2.4M, 98% maker, BTC 5m 77% / 15m 22%, both sides in 65% of markets, 61% paired, +1.0 to +1.9¢/$ | Two-sided maker buying both sides below $1 → W5 | **W5/W5b fail at dev**; edge is quote management: queue/speed, skip |
 | 7 | `0xa7349eac`, `0x949ff46e`, `0x484e5213`, `0xe1e556d1` (7, 8, 13, 23) | 100% maker, sells only (minted pairs), both sides in 49–99% of markets, 3–90 fills per market at all levels, +0.9 to +5.0¢/$; best on the cheap levels (sold below 25¢: +7 to +35¢/$) | Same ladder seen from the sell side → W5 | Same verdict |
 | 8 | `0x80eff2fa` (22), `0xc53375ff` (6) | Buy both sides in 98–99% of markets, 85–88% paired; `0xc533` adds a taker leg that loses 0.2¢/$ while its maker leg earns 2.0¢/$ | Pair builder: maker on one side, completes on the other | Same verdict; the taker leg confirms that crossing to complete a pair costs money |
+| 9 | `0x4343e9a7`, `0x630f2f2f`, `0x22b36065` (taker-led list 4, 6, 24) | Takers that buy near 50¢ around the open. `0x4343`: BTC 5m, $84k of $85k bought before the window opens, +6.3¢/$. `0x630f`: BTC 15m, 1,142 buys at 50–58¢ about 25 s before the open, +13.6¢/$. `0x22b3`: 5m, $2–8 clips 4–14 s after the open, positive on 15 of 16 days, +17¢/$ on $7k | The strike is the 60 s TWAP at the start, so a move in the last minute before the open gives one side a head start → W6 | **W6: 1 of 24 dev cells cleared (BTC 15m, 10 s before the open, ≥ 2 bp: +4.52¢ [+0.25, +8.64], 364 fills); validation 12-01..05: −7.73¢ [−13.67, −1.76], 191 fills. Failed.** The book already charges for the head start (mean paid 55¢) |
+| 10 | `0x2277c18f` (taker-led 5) | $2.4M bought at 99¢+ in the last 30 s, 99% of markets won, +0.2¢/$; one day of −$2.9k wipes five average days | Late favourite at 99¢ | **Closed family (late dump), skip**: 0.2¢/$ before any delay, tail risk |
+| 11 | `0x815c5881` (taker-led 7) | 480-share clips at 1¢ with 30–120 s left, $5 a market; +64¢/$ on $6k below 10¢ | Lottery tickets at 1¢ | **Skip**: W3 shows asks ≤ 10¢ with 120 s left lose 1.1¢/share (won 2.5%, paid 3.5¢); about 21 wins against 13 expected is within chance for one wallet picked from thousands |
+| 12 | `0xa716193f`, `0x19b38230` (taker-led 8, 3) | Favourite buyers at 90–98¢ on BTC 15m / 5m, +0.4 to +0.9¢/$ | Favourites late | **Closed family (final-minute favourites), skip** |
 
 **Rule tests so far** (fills valued at the book 1,000 ms after the signal, both books ≤ 2 s old, limit = seen ask + 1¢, ≥ 5 shares shown; bootstrap by window):
 
@@ -286,6 +290,42 @@ Strict fills (a print strictly through the level) and the queue-front upper boun
 | 15m eth B=0.30 C=60 | 1473 | 1994 | 537 | -1.77 | [-2.86, -0.64] | 38% | 2038 | -0.41 | no |
 | 15m eth B=0.40 C=60 | 1473 | 2330 | 873 | -2.10 | [-2.95, -1.32] | 25% | 2365 | -1.23 | no |
 
+### W6: head start against the TWAP strike at the open (from `0x4343e9a7`, `0x630f2f2f`, `0x22b36065`): passes dev in one cell, fails validation
+Taker-led list: the same filter with taker share ≥ 80% gives 191 wallets; their P&L is small ($1–6k after the first two), which is what selection from 36,684 wallets produces by chance.
+
+| cell | signals | fills | still fillable at +1 s | ¢/share at the seen ask (all signals) | net ¢/share at +1 s | 90% CI | win | mean paid | days + | clears |
+|---|---|---|---|---|---|---|---|---|---|---|
+| btc 5m d=-10s theta=1bp | 1171 | 950 | 81% | -1.09 | -0.66 | [-3.28, +1.82] | 56.0% | 0.551 | 44% of 9 | no |
+| btc 5m d=-10s theta=2bp | 557 | 441 | 79% | -1.66 | -1.07 | [-4.74, +2.89] | 56.5% | 0.559 | 56% of 9 | no |
+| btc 5m d=-10s theta=4bp | 146 | 105 | 72% | -2.73 | -5.22 | [-13.18, +3.04] | 52.4% | 0.560 | 44% of 9 | no |
+| btc 5m d=+5s theta=1bp | 906 | 685 | 76% | +0.31 | -1.77 | [-4.84, +1.23] | 55.8% | 0.559 | 33% of 9 | no |
+| btc 5m d=+5s theta=2bp | 492 | 352 | 72% | +1.29 | -1.61 | [-5.83, +2.88] | 56.8% | 0.568 | 44% of 9 | no |
+| btc 5m d=+5s theta=4bp | 118 | 72 | 61% | +5.28 | +3.24 | [-5.50, +12.83] | 62.5% | 0.577 | 67% of 9 | no |
+| btc 15m d=-10s theta=1bp | 770 | 655 | 85% | +1.57 | +1.94 | [-1.34, +5.04] | 57.6% | 0.541 | 69% of 16 | no |
+| btc 15m d=-10s theta=2bp | 433 | 364 | 84% | +3.54 | +4.52 | [+0.25, +8.64] | 61.0% | 0.550 | 69% of 16 | YES |
+| btc 15m d=-10s theta=4bp | 124 | 102 | 82% | +3.89 | +2.45 | [-5.53, +10.48] | 59.8% | 0.559 | 53% of 15 | no |
+| btc 15m d=+5s theta=1bp | 906 | 771 | 85% | -0.34 | -1.75 | [-4.83, +1.39] | 54.9% | 0.552 | 31% of 16 | no |
+| btc 15m d=+5s theta=2bp | 621 | 517 | 83% | -1.43 | -3.44 | [-7.02, +0.02] | 54.2% | 0.561 | 31% of 16 | no |
+| btc 15m d=+5s theta=4bp | 238 | 189 | 79% | +1.98 | -1.10 | [-7.12, +4.85] | 57.7% | 0.573 | 44% of 16 | no |
+| eth 5m+15m d=-10s theta=1bp | 2511 | 2009 | 80% | -2.10 | -2.16 | [-3.91, -0.38] | 53.9% | 0.550 | 38% of 16 | no |
+| eth 5m+15m d=-10s theta=2bp | 1331 | 1065 | 80% | -2.35 | -2.21 | [-4.71, +0.24] | 54.5% | 0.557 | 56% of 16 | no |
+| eth 5m+15m d=-10s theta=4bp | 380 | 298 | 78% | -0.63 | -0.09 | [-4.87, +4.41] | 57.0% | 0.561 | 56% of 16 | no |
+| eth 5m+15m d=+5s theta=1bp | 2502 | 1882 | 75% | -1.23 | -2.02 | [-3.92, -0.15] | 53.9% | 0.550 | 25% of 16 | no |
+| eth 5m+15m d=+5s theta=2bp | 1579 | 1184 | 75% | -0.81 | -1.44 | [-3.83, +0.97] | 55.2% | 0.557 | 44% of 16 | no |
+| eth 5m+15m d=+5s theta=4bp | 563 | 414 | 74% | -1.95 | -4.03 | [-7.84, +0.15] | 53.4% | 0.564 | 31% of 16 | no |
+| alts 5m+15m d=-10s theta=1bp | 6405 | 4936 | 77% | -2.43 | -2.42 | [-3.56, -1.27] | 54.2% | 0.556 | 19% of 16 | no |
+| alts 5m+15m d=-10s theta=2bp | 3590 | 2730 | 76% | -1.77 | -2.00 | [-3.58, -0.47] | 55.5% | 0.564 | 38% of 16 | no |
+| alts 5m+15m d=-10s theta=4bp | 989 | 735 | 74% | -1.91 | -1.17 | [-4.07, +1.67] | 57.0% | 0.570 | 56% of 16 | no |
+| alts 5m+15m d=+5s theta=1bp | 6539 | 5045 | 77% | -2.97 | -3.56 | [-4.69, -2.40] | 52.5% | 0.551 | 6% of 16 | no |
+| alts 5m+15m d=+5s theta=2bp | 4286 | 3289 | 77% | -3.31 | -4.11 | [-5.52, -2.64] | 52.8% | 0.559 | 12% of 16 | no |
+| alts 5m+15m d=+5s theta=4bp | 1589 | 1211 | 76% | -3.99 | -5.25 | [-7.65, -2.91] | 52.4% | 0.566 | 31% of 16 | no |
+
+Validation, read once for the cell with the highest dev lower bound:
+
+| cell | signals | fills | still fillable at +1 s | ¢/share at the seen ask (all signals) | net ¢/share at +1 s | 90% CI | win | mean paid | days + | clears |
+|---|---|---|---|---|---|---|---|---|---|---|
+| btc 15m d=-10s theta=2bp | 207 | 191 | 92% | -6.76 | -7.73 | [-13.67, -1.76] | 46.6% | 0.531 | 20% of 5 | no |
+
 ## 5. Part D: own ideas
 
 | # | Idea | Plan | Result |
@@ -304,6 +344,7 @@ Strict fills (a print strictly through the level) and the queue-front upper boun
 | `frozen/W1_plan.json` | yes | 18 | 0 | ~0.9 | Snapshots BTC 5m 11-14..22 (dev). Validation 11-23..29 not opened |
 | `frozen/W3_plan.json` | yes | 24 | 0 | ~1.2 | Snapshots, all assets, 11-14..29 (dev). Validation 12-01..05 not opened |
 | `frozen/W5_plan.json`, `W5b_plan.json` | yes | 24 + 24 | 0 | ~2.4 | `tr` prints 11-14..29 (dev). Validation not opened |
+| `frozen/W6_plan.json` | yes | 24 | 1 at dev, 0 after validation | ~1.2 | Open-time snapshots, all assets, 11-14..29 (dev; BTC 5m 11-14..22); validation read once for one cell: BTC 15m 12-01..05 |
 
 - **Descriptive reads (no rule):** census `act` 11-14..12-01; fill context for `0x7d211801` (pm, tr, bn, BTC 5m, 11-14..12-01: the wallet's own fills only); snapshot sampler `out/snap` built for 11-14..12-05 on all assets, **BTC 5m not sampled after 11-29** (rule 4).
 - **Not read:** `~/hourly-rec`, `~/rd3-res`, `~/mom-res`, `~/breakout-res`, anything `rd45`; no row of `0xc387c2a4` was looked at (it is in the census totals only).

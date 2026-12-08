@@ -7,6 +7,7 @@
 | `frozen/W1_plan.json` | yes | 18 | 0 | ~0.9 | Snapshots BTC 5m 11-14..22 (dev). Validation 11-23..29 not opened |
 | `frozen/W3_plan.json` | yes | 24 | 0 | ~1.2 | Snapshots, all assets, 11-14..29 (dev). Validation 12-01..05 not opened |
 | `frozen/W5_plan.json`, `W5b_plan.json` | yes | 24 + 24 | 0 | ~2.4 | `tr` prints 11-14..29 (dev). Validation not opened |
+| `frozen/W6_plan.json` | yes | 24 | 1 at dev, 0 after validation | ~1.2 | Open-time snapshots, all assets, 11-14..29 (dev; BTC 5m 11-14..22); validation read once for one cell: BTC 15m 12-01..05 |
 
 - **Descriptive reads (no rule):** census `act` 11-14..12-01; fill context for `0x7d211801` (pm, tr, bn, BTC 5m, 11-14..12-01: the wallet's own fills only); snapshot sampler `out/snap` built for 11-14..12-05 on all assets, **BTC 5m not sampled after 11-29** (rule 4).
 - **Not read:** `~/hourly-rec`, `~/rd3-res`, `~/mom-res`, `~/breakout-res`, anything `rd45`; no row of `0xc387c2a4` was looked at (it is in the census totals only).

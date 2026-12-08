@@ -28,3 +28,12 @@ Strict fills (a print strictly through the level) and the queue-front upper boun
 @@table w5_dev
 
 @@table w5b_dev
+
+### W6: head start against the TWAP strike at the open (from `0x4343e9a7`, `0x630f2f2f`, `0x22b36065`): passes dev in one cell, fails validation
+Taker-led list: the same filter with taker share ≥ 80% gives 191 wallets; their P&L is small ($1–6k after the first two), which is what selection from 36,684 wallets produces by chance.
+
+@@table w6_dev
+
+Validation, read once for the cell with the highest dev lower bound:
+
+@@table w6_val
