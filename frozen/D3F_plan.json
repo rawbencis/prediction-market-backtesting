@@ -1,0 +1,12 @@
+{
+  "id": "D3F",
+  "title": "Funding carry, delta-neutral, one leg on Lighter (Part D idea 3; Part A row 18)",
+  "frozen_utc": "2026-12-08T23:14Z",
+  "rule": "For asset A and venue pair (Lighter, X): every 8 h (00/08/16 UTC) compute the mean hourly-equivalent funding differential f_Lighter - f_X over the trailing L hours. If |annualised differential| >= T, hold $1 short on the venue with the higher funding and $1 long on the other until the next decision; otherwise flat. P&L per hour = funding received minus funding paid on $1 per leg. A change of position pays the cost below on each leg traded. Price basis moves between the two perps are ignored (both track the same index; reported as a caveat, with the mark-price basis volatility from Hyperliquid premium as an indication).",
+  "grid": {"asset": ["BTC", "ETH", "SOL"], "pair": ["Lighter-Hyperliquid", "Lighter-Binance"], "L_hours": [24, 168], "T_apr": [0.0, 0.10]},
+  "cells": 24,
+  "costs_bp_per_leg_traded": {"Lighter": 1.0, "Hyperliquid": 5.0, "Binance": 5.5, "note": "Lighter standard account: API reports taker_fee 0, so 1 bp is spread/slippage. HL 4.5 bp taker + 0.5. Binance USD-M 5 bp taker + 0.5. Frozen before any number."},
+  "data": {"source": "public REST funding history of the three venues, cached under cache/funding/", "dev": "2026-08-01..2026-10-31", "validation": "2026-11-01..2026-12-07"},
+  "bar": "dev: net carry >= 10% APR on the $2 gross notional (i.e. >= 20% APR on $1 per leg), 90% CI lower bound of the mean daily net P&L > 0 (bootstrap by day, 2000 draws), >= 60% of days positive while in position, >= 30 days in position; then validation once: same sign and >= half the dev APR.",
+  "chance": "24 cells; about 1.2 clear a one-sided 5% test by chance. Funding is autocorrelated, so the day bootstrap understates the uncertainty; noted."
+}
