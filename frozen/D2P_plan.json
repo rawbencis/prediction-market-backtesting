@@ -1,0 +1,13 @@
+{
+  "id": "D2P",
+  "title": "Perp continuation after a Binance USD-M burst (Part D idea 2; also Part A's perp test for the R-D3 signal)",
+  "frozen_utc": "2026-12-08T23:25Z",
+  "rule": "On Binance USD-M aggTrades of the asset (shadow-rec bn, src=1): ret = 1e4*ln(P_t/P_ref), P_ref = last trade at or before t-500 ms and no older than 1500 ms before that. Signal when |ret| >= M, debounce 2 s. Enter in the direction of the move at the last Binance USD-M price received by signal+1000 ms; exit at the last price received by entry+H. All times are this box's receive times. Gross = signed return in bp.",
+  "proxy_caveat": "Binance USD-M price stands in for the Hyperliquid / Lighter perp price; no book of either venue is used. Costs are charged as constants below.",
+  "grid": {"asset": ["btc", "eth"], "M_bp": [4, 8, 16], "H_s": [5, 30, 60, 300]},
+  "cells": 24,
+  "costs_round_trip_bp": {"hyperliquid_taker": 10.0, "lighter_standard_taker": 2.0, "note": "HL: 4.5 bp/side base taker + 0.5 bp/side slippage. Lighter standard account: 0 fee assumed + 1 bp/side spread and slippage. Both frozen before any number; venue docs checked separately and any difference reported, not re-fitted."},
+  "data": {"dev": "2026-11-14..2026-11-29", "validation": "2026-11-30..2026-12-05 (12-05 ends 13:59 UTC; recorder gap after)", "files": "~/shadow-rec/DAY/bn-HH.bin only; no Polymarket book is read, so rule 4's BTC 5m book restriction is not touched"},
+  "bar": "dev: mean gross - cost >= +1.0 bp per trade for the venue cost, 90% CI lower bound (bootstrap by UTC hour block, 2000 draws) > 0, >= 150 signals, >= 60% of days positive; then validation once: same sign and >= half the dev net.",
+  "chance": "24 cells x 2 cost models; with a one-sided 5% test about 1.2 cells per cost model clear the CI by chance."
+}
