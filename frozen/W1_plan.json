@@ -1,0 +1,11 @@
+{
+  "id": "W1", "frozen_utc": "2026-12-08T23:36Z",
+  "wallets": ["0x7d211801a1 (rank 1)", "0x409add9d9f (rank 26, same hours and pattern)"],
+  "profile_basis": "Pure taker, BTC 5m, buys 100-290 s before the end, $2.5k per market, no reaction to Binance in the last 0.5-10 s. Wins when the side bought agrees with the Binance move since the window opened (r_open 0-10 bp, paid 61-72c, won 73-89% on 88 markets); roughly fair when contrarian. Wallet P&L itself: +7.8c/$ on 247 markets, market-bootstrap 90% CI [-0.1, +19.5], 2/3 of it on 11-17.",
+  "rule": "BTC 5m. At L seconds before the end, r_open = Binance USD-M return since the window opened (bp). Favoured side = Up if r_open > 0 else Down. If |r_open| is in the band and the favoured side's ask seen at the decision time is in the ask band (book no older than 2 s), send a taker buy with limit = seen ask + 1c. Fill model: the order meets the book 1,000 ms later (book no older than 2 s then); it fills at that ask if ask <= limit and the shown size >= 5 shares; otherwise no fill. Hold to settlement. Fee 0.07*p*(1-p) before 2026-11-21, 0.05 after.",
+  "grid": {"L_s": [240, 180], "abs_r_open_bp": ["(0,3]", "(3,10]", "(10,inf)"], "seen_ask": ["[0.45,0.60)", "[0.60,0.75)", "[0.75,0.90)"]},
+  "cells": 18,
+  "data": {"source": "out/snap (d/snap.py from ~/shadow-rec pm + bn)", "dev": "2026-11-14..2026-11-22", "validation": "2026-11-23..2026-11-29", "note": "The brief's validation span 12-01..12-07 is closed for this rule: it conditions on Binance and trades BTC 5m books, which rule 4 bars for 11-30..12-13. The split was moved inside the open days before any rule number was computed. Logged as an operator decision."},
+  "bar": "dev net >= +1.0c/share, 90% CI lower bound > 0 (bootstrap by window, 2000 draws), >= 150 fills, >= 60% of days positive; then validation once for the dev cell with the highest lower bound: same sign and >= half the dev edge.",
+  "chance": "18 cells; about 0.9 would clear a one-sided 5% bound by chance."
+}

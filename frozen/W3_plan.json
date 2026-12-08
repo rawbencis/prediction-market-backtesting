@@ -1,0 +1,11 @@
+{
+  "id": "W3", "frozen_utc": "2026-12-08T23:36Z",
+  "wallets": ["0x0dbd0e1d59 (rank 3)"],
+  "profile_basis": "All five assets, 5m and 15m, 746 markets a day, 5-6 share clips, 94% buys held to settlement. Maker and taker both positive. Buys below 10c returned +55c/$ on $18k and 10-25c returned +28c/$ on $47k, 120 s or more before the end; the large 90c+ buys are flat. Daily P&L positive on 13 of 18 days, negative after 11-29.",
+  "rule": "Any asset, 5m or 15m. At L seconds before the end, for each side (Up, Down) whose ask seen at the decision time is in the band (book no older than 2 s): taker buy, limit = seen ask + 1c. Fill model: the order meets the book 1,000 ms later (book no older than 2 s); fills at that ask if <= limit and shown size >= 5 shares. Hold to settlement. Fee 0.07*p*(1-p) before 2026-11-21; after: 0.05 on BTC, 0.01 on the other assets.",
+  "grid": {"tf_and_L_s": {"5m": [240, 180, 120], "15m": [720, 480, 240]}, "seen_ask": ["(0,0.10]", "(0.10,0.25]"], "assets": ["btc+eth", "sol+xrp+doge"]},
+  "cells": 24,
+  "data": {"source": "out/snap", "dev": "2026-11-14..2026-11-29", "validation": "2026-12-01..2026-12-05 (12-05 ends 13:59 UTC; 12-06, 12-07 not recorded). BTC 5m is not sampled after 11-29 (rule 4, applied conservatively although this rule does not use Binance)."},
+  "bar": "dev net >= +1.0c/share, 90% CI lower bound > 0 (bootstrap by window, 2000 draws), >= 150 fills, >= 60% of days positive; then validation once for the dev cell with the highest lower bound: same sign and >= half the dev edge.",
+  "chance": "24 cells; about 1.2 would clear a one-sided 5% bound by chance. Cheap sides have skewed payoffs, so the bootstrap bound is loose."
+}

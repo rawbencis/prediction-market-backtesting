@@ -5,7 +5,7 @@ import sys, os, csv, glob
 import numpy as np, pandas as pd
 ACT_DT = np.dtype([("l", "<i8"), ("x", "<i8"), ("ts", "<u4"), ("a", "u1"), ("tf", "u1"), ("e", "<u4"), ("tok", "u1"),
                    ("sd", "u1"), ("p", "<f4"), ("sz", "<f4"), ("fee", "<f4"), ("w", "S20"), ("tx", "S32")])
-assert ACT_DT.itemsize == 106
+assert ACT_DT.itemsize == 92
 REC = os.path.expanduser('~/shadow-rec'); OUT = 'out/census'
 ASSETS = ("btc", "eth", "sol", "xrp", "doge")
 win = {}
@@ -16,7 +16,7 @@ os.makedirs(OUT, exist_ok=True)
 for day in sys.argv[1:]:
     parts = []
     for f in sorted(glob.glob(f'{REC}/{day}/act-*.bin')):
-        n = os.path.getsize(f) // 106
+        n = os.path.getsize(f) // 92
         if not n: continue
         a = np.fromfile(f, dtype=ACT_DT, count=n)
         d = pd.DataFrame({'a': a['a'], 'tf': a['tf'], 'e': a['e'], 'tok': a['tok'],
