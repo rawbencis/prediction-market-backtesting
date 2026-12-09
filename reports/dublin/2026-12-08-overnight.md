@@ -176,6 +176,8 @@ skipped (already dissected) in the top 60: ['129246be', '239e726f']
 | 10 | `0x2277c18f` (taker-led 5) | $2.4M bought at 99¢+ in the last 30 s, 99% of markets won, +0.2¢/$; one day of −$2.9k wipes five average days | Late favourite at 99¢ | **Closed family (late dump), skip**: 0.2¢/$ before any delay, tail risk |
 | 11 | `0x815c5881` (taker-led 7) | 480-share clips at 1¢ with 30–120 s left, $5 a market; +64¢/$ on $6k below 10¢ | Lottery tickets at 1¢ | **Skip**: W3 shows asks ≤ 10¢ with 120 s left lose 1.1¢/share (won 2.5%, paid 3.5¢); about 21 wins against 13 expected is within chance for one wallet picked from thousands |
 | 12 | `0xa716193f`, `0x19b38230` (taker-led 8, 3) | Favourite buyers at 90–98¢ on BTC 15m / 5m, +0.4 to +0.9¢/$ | Favourites late | **Closed family (final-minute favourites), skip** |
+| 13 | `0x0ca4e9d2`, `0xd84403ef` (10, 17) | BTC 5m pair builders in 30-share clips: both sides in 82–96% of markets, 77–84% of shares paired. Maker fills +2.1 to +2.9¢/$, taker fills −0.4 to +0.8¢/$ | Buy each side when it dips, hold the pair | Same as W5b (a level at 40¢ on both sides, cancelled 60–120 s before the end: strict −2.4¢, queue-front −1.3¢): **maker edge, skip** |
+| 14 | `0xba62d681`, `0x5178541f` (taker-led 10, 18) | Small takers ($13–16k in 18 days), +13 to +16¢/$, 10–38 markets a day, no fixed time or price pattern; `0xba62` made everything in 8 days and stopped | none found | **No rule**; sample too small to tell from luck |
 
 **Rule tests so far** (fills valued at the book 1,000 ms after the signal, both books ≤ 2 s old, limit = seen ask + 1¢, ≥ 5 shares shown; bootstrap by window):
 
@@ -326,14 +328,110 @@ Validation, read once for the cell with the highest dev lower bound:
 |---|---|---|---|---|---|---|---|---|---|---|
 | btc 15m d=-10s theta=2bp | 207 | 191 | 92% | -6.76 | -7.73 | [-13.67, -1.76] | 46.6% | 0.531 | 20% of 5 | no |
 
+### Validation reads used to fill the shadow slots (each read once)
+No rule reached the bar, so by the brief the slots go to the rules with the highest validation lower bound. For each plan I read validation once, for the dev cell with the highest lower bound:
+
+| Rule, cell | Dev net ¢/share [90% CI], fills | Validation net ¢/share [90% CI], fills | Validation lower bound | Slot |
+|---|---|---|---|---|
+| DV1, gap ≥ 5¢ at 3 h | +13.13 [+3.23, +22.45], 44 | +10.23 [−2.09, +22.29], 21 | −2.09 | **shadow `dv1-SUB-BAR`** |
+| W3, 15m, 240 s left, ask ≤ 10¢, BTC+ETH | −0.52 [−1.33, +0.34], 1,153 | −1.88 [−2.93, −0.72], 374 | −2.93 | **shadow `w3-SUB-BAR`** |
+| W1, 180 s left, move > 10 bp, ask 60–75¢ | +10.08 [+0.65, +19.68], 44 | +4.60 [−11.96, +20.35], 19 | −11.96 | not started: BTC 5m with a Binance condition is closed until 12-14 (rule 4) |
+| W6, BTC 15m, 10 s before the open, ≥ 2 bp | +4.52 [+0.25, +8.64], 364 | −7.73 [−13.67, −1.76], 191 | −13.67 | **shadow `w6-SUB-BAR`** (takes W1's place) |
+| W5 / W5b ladders | all cells negative | not read | — | not eligible: maker rules need a queue model a paper shadow cannot give |
+
+W3 ranks second only because its loss is small and tightly measured. It is a rule that loses; its shadow is worth having for one thing, the survival of 1–10¢ quotes on a feed with stall detection.
+
+| cell | signals | fills | still fillable at +1 s | ¢/share at the seen ask (all signals) | net ¢/share at +1 s | 90% CI | win | mean paid | days + | clears |
+|---|---|---|---|---|---|---|---|---|---|---|
+| L180 r(10,inf] ask[0.60,0.75) | 26 | 19 | 73% | +4.30 | +4.60 | [-11.96, +20.35] | 73.7% | 0.680 | 67% of 6 | no |
+
+| cell | signals | fills | still fillable at +1 s | ¢/share at the seen ask (all signals) | net ¢/share at +1 s | 90% CI | win | mean paid | days + | clears |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 15m L240 ask(0.00,0.10] btc+eth | 408 | 374 | 92% | -1.70 | -1.88 | [-2.93, -0.72] | 1.9% | 0.036 | 0% of 5 | no |
+
+## 4b. Part E: the three shadows
+
+(filled in after the 20-minute tests)
+
+- **Code and docs:** `shadow/` (framework copied from `rd3_live.py`: book, Gamma lookups, websocket loops; no order code), `docs/shadows.md` (what each tests, plan, fill model, first read ≥ 2026-12-17, bar, how to stop), `deploy/shadow-*-SUB-BAR.service` (for the operator; not installed), `tests/test_overnight_1208.py` (9 tests, all pass).
+- **Fill model:** hypothetical 5-share taker buy, limit = seen ask + 1¢, filled at the ask shown 1,000 ms later if ≤ limit with ≥ 5 shares, and never on a feed that has been silent for 2 s (a PING goes out every second, so a silent socket is detected). The book at +250, +500 and +2,000 ms is logged beside it.
+- **`Linger=no`:** they run in `tmux -L research`, session `shadows`. A reboot or killing that tmux server stops them; nothing restarts them.
+
 ## 5. Part D: own ideas
 
 | # | Idea | Plan | Result |
 |---|---|---|---|
-| D2 | Perp continuation after the R-D3 burst | `frozen/D2P_plan.json` | **Closed at dev, 0 of 24 cells** (§2). The burst is fully in the Binance price one second later; whatever R-D3 earns on paper is a Polymarket quote that has not moved, not a forecast |
-| D3 | Funding carry with a Lighter leg | `frozen/D3F_plan.json` | **Closed at dev, 0 of 24 cells** (§2) |
-| D1 | Deribit-implied probability vs Polymarket daily strike markets | in progress | — |
-| D4 | 1h/4h TWAP series model | not started | — |
+| D1 | Deribit-implied probability vs Polymarket daily strike markets (DV1) | `frozen/DV1_plan.json` | **Not passed; best lead of the night, now a `SUB-BAR` shadow.** Details below |
+| D2 | Perp continuation after the R-D3 burst (D2P) | `frozen/D2P_plan.json` | **Closed at dev, 0 of 24 cells** (§2). The burst is fully in Binance's price one second later: what R-D3 earns on paper is a Polymarket quote that has not moved, not a forecast |
+| D3 | Funding carry with a Lighter leg (D3F) | `frozen/D3F_plan.json` | **Closed at dev, 0 of 24 cells** (§2) |
+| D4 | 1h/4h TWAP series | model written only (`~/hourly-rec` not read) | See below |
+| D5 | Head start against the TWAP strike before the open | `frozen/W6_plan.json` | Came out of the wallet scout; **failed validation** (§4) |
+
+### D1 / DV1: daily "Bitcoin above K" and "Ethereum above K" markets against Deribit
+- **Why here:** these markets resolve once a day (17:00 UTC, Binance 1m close), trade $0.1–1.8M per event, charge 0.01·p(1−p), and are priced over hours, not milliseconds. The live quotes seen tonight are 1–2¢ wide near the money.
+- **Data:** 836 markets resolving 11-01..12-08 (Gamma), Polymarket price history at 10-minute steps, 627k Deribit option trades (public history), Binance 1m candles. 599 samples at 24 / 12 / 6 / 3 / 1 h before resolution with the Polymarket price between 5¢ and 95¢. Dev = events to 11-24 (368 samples, 48 event-days), validation = 11-25..12-08 (231 samples, 27 event-days).
+- **Model:** N(d2) with the implied vol of recent Deribit trades near the strike, total variance interpolated between the two expiries around 17:00 UTC. No smile-slope term.
+- **Forecast test (the bar for a forecasting model): not passed.** On validation the blend of model and market has a log-loss 0.0153 lower than the market's, 90% CI [−0.0509, +0.0221]. The model alone is better than the market at 24 h and 12 h and worse at 6 h and 3 h.
+- **Rule test: no cell reaches 150 trades.** Dev cell with the highest lower bound (gap ≥ 5¢, 3 h before): +13.13¢/share [+3.23, +22.45] on 44 trades. Validation, read once: +10.23¢ [−2.09, +22.29] on 21 trades.
+- **The catch:** BTC fell from about $67k to $47k over the sample. Buying No on every sample made +8.46¢ (dev) and +6.17¢ (validation) a share. 68–70% of the rule's trades are No buys, and its Yes buys lost 7.3¢ on dev (and made 10.8¢ on validation, 39 trades). Most of the measured edge is the trend, not the model.
+- **Also assumed, not measured:** a 1¢ half-spread, and that the history's price is a mid one can trade around.
+- **Next:** shadow `dv1-SUB-BAR` logs the real bid/ask every minute and takes the rule's trades on paper at the real ask (docs/shadows.md). A rising week is what separates the model from the trend.
+
+dev: samples 368, event-days 48, blend coefficients fitted on dev a=-0.574 b=+0.864 c=+0.446
+mean |p_model - p_pm| = 0.046; corr = 0.977; mean (p_model - p_pm) = -0.012; mean y - p_pm = -0.096
+
+| horizon h | samples | log-loss PM | log-loss model | log-loss blend | blend − PM | 90% CI (event-day bootstrap) |
+|---|---|---|---|---|---|---|
+| all | 368 | 0.5120 | 0.5072 | 0.4716 | -0.0404 | [-0.0822, +0.0010] |
+| 24 | 114 | 0.5277 | 0.5070 | 0.4817 | -0.0460 | [-0.1005, +0.0078] |
+| 12 | 85 | 0.5594 | 0.5471 | 0.5330 | -0.0264 | [-0.0833, +0.0275] |
+| 6 | 70 | 0.5112 | 0.5365 | 0.4820 | -0.0292 | [-0.0790, +0.0214] |
+| 3 | 61 | 0.5538 | 0.5839 | 0.4665 | -0.0873 | [-0.1448, -0.0329] |
+| 1 | 38 | 0.2929 | 0.2418 | 0.2930 | +0.0001 | [-0.0517, +0.0553] |
+
+| theta | h | trades | net ¢/share | 90% CI | win | mean paid | event-days + | clears |
+|---|---|---|---|---|---|---|---|---|
+| 0.03 | 24 | 42 | +11.83 | [+1.61, +23.00] | 45.2% | 0.332 | 42% of 31 | no |
+| 0.03 | 12 | 34 | +13.56 | [-0.70, +27.11] | 67.6% | 0.539 | 68% of 28 | no |
+| 0.03 | 6 | 42 | -1.61 | [-10.34, +7.86] | 71.4% | 0.729 | 59% of 29 | no |
+| 0.03 | 3 | 51 | +8.68 | [-1.04, +18.43] | 82.4% | 0.735 | 76% of 37 | no |
+| 0.03 | 1 | 32 | +7.43 | [+0.00, +14.65] | 81.2% | 0.737 | 81% of 32 | no |
+| 0.05 | 24 | 13 | +22.40 | [+1.22, +44.17] | 53.8% | 0.313 | 50% of 10 | no |
+| 0.05 | 12 | 8 | +5.64 | [-20.83, +31.64] | 62.5% | 0.567 | 62% of 8 | no |
+| 0.05 | 6 | 17 | +10.38 | [-3.08, +24.54] | 82.4% | 0.718 | 79% of 14 | no |
+| 0.05 | 3 | 44 | +13.13 | [+3.23, +22.45] | 86.4% | 0.731 | 82% of 34 | no |
+| 0.05 | 1 | 30 | +5.00 | [-2.64, +11.98] | 80.0% | 0.749 | 80% of 30 | no |
+| 0.08 | 24 | 3 | – | – | – | – | – | no |
+| 0.08 | 12 | 3 | – | – | – | – | – | no |
+| 0.08 | 6 | 3 | – | – | – | – | – | no |
+| 0.08 | 3 | 25 | +6.19 | [-11.10, +22.44] | 76.0% | 0.696 | 75% of 24 | no |
+| 0.08 | 1 | 17 | +11.95 | [+2.60, +20.59] | 82.4% | 0.703 | 82% of 17 | no |
+
+Validation (cell read once):
+
+val: samples 231, event-days 27, blend coefficients fitted on dev a=-0.574 b=+0.864 c=+0.446
+mean |p_model - p_pm| = 0.042; corr = 0.989; mean (p_model - p_pm) = -0.016; mean y - p_pm = -0.073
+
+| horizon h | samples | log-loss PM | log-loss model | log-loss blend | blend − PM | 90% CI (event-day bootstrap) |
+|---|---|---|---|---|---|---|
+| all | 231 | 0.4044 | 0.3977 | 0.3892 | -0.0153 | [-0.0509, +0.0221] |
+| 24 | 70 | 0.4430 | 0.4073 | 0.4143 | -0.0287 | [-0.0834, +0.0263] |
+| 12 | 53 | 0.3797 | 0.3593 | 0.3298 | -0.0499 | [-0.0992, -0.0064] |
+| 6 | 47 | 0.3949 | 0.4154 | 0.3995 | +0.0046 | [-0.0583, +0.0671] |
+| 3 | 39 | 0.4637 | 0.4960 | 0.4682 | +0.0045 | [-0.0752, +0.0734] |
+| 1 | 22 | 0.2568 | 0.2477 | 0.2902 | +0.0333 | [-0.0205, +0.0892] |
+
+| theta | h | trades | net ¢/share | 90% CI | win | mean paid | event-days + | clears |
+|---|---|---|---|---|---|---|---|---|
+| 0.05 | 3 | 21 | +10.23 | [-2.09, +22.29] | 90.5% | 0.801 | 87% of 15 | no |
+
+### D4: the model to fit at the H1 dev read (~12-16), written without reading `~/hourly-rec`
+- **Settlement:** Up if TWAP60(end) ≥ TWAP60(start), where TWAP60 is the mean price of the preceding 60 s.
+- **State at time t in the window:** S_t (Binance or Chainlink spot), K = TWAP60 at the start (known from `feeds-rec` `twap60`), τ = time to the end.
+- **Fair value:** for τ > 60 s, P(Up) = Φ(ln(S_t / K) / (σ √(τ − c))). The final print is the average of the last 60 s; the average of a random walk over 60 s has the variance of a point price 40 s before the end ((τ − 60) + 60/3 = τ − 40), so c ≈ 40 s; fit c in [30, 50]. Inside the last 60 s, use the running average with the unknown remainder set to S_t, and the remaining variance of that average.
+- **σ:** realised vol from 120 s Binance returns over the previous 2 h, scaled by an hour-of-day factor. Never from 1 s Chainlink returns (they are smoothed ×5.8).
+- **Head start:** S at the open differs from K whenever the price moved in the minute before; it is already inside ln(S_t / K), so no drift term is added.
+- **Test at the read:** log-loss of the model against the book mid on the dev days, by time left (first quarter, middle, last 5 min, last 60 s). A taker cell is selectable only where the model beats the mid on log-loss with the 90% CI excluding 0. W6 tonight says the 15m book already prices the head start at the open; the expectation for 1h/4h is the same.
 
 ## 6. Frozen files, cells looked at, data read
 

@@ -237,6 +237,9 @@ class DV1:
                 self.n["quotes"] += 1
                 self.log("quote", slug=m["slug"], K=m["K"], hrs=round(hrs, 3), S=S, sig=round(sig, 4), p_model=round(p, 4),
                          yes_bid=yb, yes_ask=ya, yes_bid_sz=ybs, yes_ask_sz=yas, no_bid=nb, no_ask=na, no_bid_sz=nbs, no_ask_sz=nas, fresh=fresh)
+                if self.a.selftest and (m["slug"], 0) not in self.done:   # test only: one forced decision per market, labelled h=0
+                    self.done.add((m["slug"], 0))
+                    asyncio.create_task(self.decide(m, 0, p, S, sig, fresh))
                 for h in HS:
                     if (m["slug"], h) in self.done or not (h - 2 / 60 <= hrs <= h):
                         continue
@@ -329,6 +332,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default=str(Path.home() / "shadows" / "dv1"))
     ap.add_argument("--min-free-gb", type=float, default=12.0)
+    ap.add_argument("--selftest", action="store_true", help="force one decision per market at the first cycle (h=0); for testing the signal path only")
     asyncio.run(DV1(ap.parse_args()).run())
 
 
