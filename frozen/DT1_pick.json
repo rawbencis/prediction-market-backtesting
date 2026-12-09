@@ -1,0 +1,8 @@
+{
+  "id": "DT1_pick", "frozen_utc": "2026-12-09T00:54Z",
+  "dev_result": "18 of 18 cells positive (+1.5 to +46.6 c/share), none with >= 150 trades (largest 113). Forecast blend on dev: -0.0369 [-0.0727, -0.0049] (in sample).",
+  "deviation_from_plan": "The plan says to validate the dev cell with the highest lower bound. Read literally that is theta=0.08, h=2 with 5 trades. Decided before any validation number: the pick is restricted to cells with >= 50 dev trades.",
+  "pick": {"theta": 0.05, "h": 20, "dev": "+21.13 c/share [+7.92, +33.74], 52 trades"},
+  "validation": "events ending 2026-11-26..2026-12-08 (ET days 11-25..12-07), read once: the forecast test (all horizons) and this one rule cell.",
+  "benchmarks_to_report": "always buy No; the rule's Yes buys and No buys separately; mean(y - p_pm)"
+}
