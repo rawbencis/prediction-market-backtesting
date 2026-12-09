@@ -1,6 +1,6 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: IN PROGRESS (last update 2026-12-09 06:07 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
+_Status: IN PROGRESS (last update 2026-12-09 07:10 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
 ## 1. First lines
 - **Shadows running, all three `SUB-BAR` (no rule passed its bar):** `dt1-SUB-BAR` (Deribit-implied touch probability vs Polymarket daily touch markets; since 12-09 01:14 UTC), `dv1-SUB-BAR` (the same for the daily "above K" markets; since 00:30), `w3-SUB-BAR` (cheap side ≤ 10¢, BTC/ETH 15m; since 00:30). They run in `tmux -L research`, session `shadows`, one window each; a reboot stops them. First read on or after 12-17. See §4b and `docs/shadows.md`.
@@ -680,13 +680,13 @@ Real quotes from the shadows' minute rows, 2026-12-09 00:30 → 06:07 UTC (two-s
 - **Above-K markets:** the median spread is 0.7–1.0¢, so the backtests' 1¢ half-spread was about twice the real cost near the money.
 - **Touch markets:** median 1–2¢ but a quarter of the quotes are 3–4¢ wide and a tenth 4–7¢. A 1¢ half-spread is right at the median and too kind in the tail; DT1's +3.9¢ on the flat months does not survive a 2¢ half-spread on a third of its trades. Five and a half hours of one night; the 12-17 read has the full week.
 
-Shadow status at 2026-12-09 06:07 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
+Shadow status at 2026-12-09 07:10 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
 
 | shadow | running | decisions | signals | fills at +1 s | settled | errors or stale | market sockets opened | MB/hour | free GiB |
 |---|---|---|---|---|---|---|---|---|---|
-| `dt1-SUB-BAR` | yes | 0 | 0 | 0 | 2 | 0 | 1 | 0.613 | 85.2 |
-| `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 0 | 1 | 0.448 | 85.2 |
-| `w3-SUB-BAR` | yes | 42 | 22 | 22 | 22 | 0 | 45 | 0.027 | 85.2 |
+| `dt1-SUB-BAR` | yes | 0 | 0 | 0 | 2 | 1 | 2 | 0.612 | 85.3 |
+| `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 1 | 2 | 0.448 | 85.3 |
+| `w3-SUB-BAR` | yes | 50 | 26 | 26 | 26 | 0 | 54 | 0.027 | 85.3 |
 
 ## 5. Part D: own ideas
 
