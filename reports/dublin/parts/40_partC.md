@@ -41,3 +41,11 @@ Taker-led list: the same filter with taker share ≥ 80% gives 191 wallets; thei
 Validation, read once for the cell with the highest dev lower bound:
 
 @@table w6_val
+
+### Public leaderboard (Data API v2): not usable for ranking, and why
+`/v2/leaderboard?category=crypto&time_period=month&sort_by=PNL` was fetched (top 200), and the trades of its top 40 wallets with ≥ $50k volume for 11-14..12-07 (`/v2/trades?user=…&taker_only=false`, up to 15,000 rows each).
+- **About 18 of the top 44 are one fleet of sell-only accounts on BTC 5m** (0% buys, 8–13k fills each, $110–190k sold each, active every day). The leaderboard credits each with a profit about equal to what it sold ($110–197k), because selling minted pairs shows up as proceeds with no cost. In the local census the same wallets made −$3.8k to +$4.5k each over 11-14..12-01, +0.9¢/$ on $2.2M together. They are the two-sided maker type of the table above.
+- **The other leaders trade touch markets** ("what price will Bitcoin hit"), 50–100% of their dollars, plus the daily above-K markets (7–34%). Few trade 5m/15m at all. That is the same place DV1 points to: slower markets priced off the options surface.
+- **Excluded by the brief's filter but large in the census:** `0x82aad706` made +$73.6k (+27¢/$, 90% maker, 3,763 fills) in 9 days, 11-14..11-23, then stopped; 8 of 9 days positive. It fails only the 10-day rule. Looked at next.
+
+@@table c_lb
