@@ -7,13 +7,24 @@
 ### Deviations from the brief
 1. The brief was not on the box at the start. Before it arrived I searched for it by filename and ran one `grep -i brief ~/.bash_history`, which returned no lines; nothing from the history was shown. I also ran `git -C <repo>` with `~` as the working directory. Neither was repeated after reading rules 1 and 7.
 2. Worktree base: `origin/research/dublin-1125` is not a ref in this clone, so I branched from commit `998ae82`, which `git ls-remote` shows is that branch's remote tip.
-3. Part C started at 23:20 UTC instead of 02:00, because Parts A and B finished early.
+3. Timing: Parts A and B were done by 23:15 UTC and Part C started at 23:20 instead of 02:00. The three shadows started at 00:30 (deadline 06:00). The loop then continued with more wallets and with DT1/DV1.
 4. `docs/box-dublin.md` gives the `act` record as 106 bytes; `ACT_REC` is 92 bytes. Used 92.
-5. Validation span: the brief says 12-01..12-07. Recorded data ends 12-05 13:59 UTC, and BTC 5m is closed after 11-29 for Binance-conditioned rules. W1 uses dev 11-14..22 and validation 11-23..29; the other plans use 12-01..12-05.
-6. Part B web research was done by a subagent restricted to web search and fetch.
+5. Validation span: the brief says 12-01..12-07. Recorded data ends 12-05 13:59 UTC, the census ends 12-01, and BTC 5m is closed after 11-29 for Binance-conditioned rules. W1 and W7 use dev 11-14..22 and validation 11-23..29; the other up/down plans use 12-01..12-05.
+6. Part B's web research was done by a subagent restricted to web search and fetch. Its quotes came through a page summariser.
+7. W5 was mis-specified (orders left to the end); W5b is the corrected rule, frozen separately and counted as 24 more cells.
+8. DT1: the plan's pick rule ("highest dev lower bound") would have chosen a cell with 5 trades. Before reading validation I restricted the pick to cells with ≥ 50 dev trades (`frozen/DT1_pick.json`).
+9. DT1 and DV1 as frozen compare a Polymarket price up to 20 minutes old with a current spot price. Found after the DT1 validation read; the post-hoc synchronised version is reported beside the frozen one, and DT1b / DV1b use the synchronised version by registration.
+10. Shadow tests ran in tmux windows, not in my foreground. Two of my own test processes outlived their tmux windows for a few minutes and wrote into a test directory; both were killed by PID. They never touched `~/shadows`.
+11. Heavy-job rule: the two-day maker-markout job (M1) and the census passes ran inside the capped scope; network fetches and the shadow tests ran outside it (light). Nothing reading recordings ran between 00:12 and 01:10 UTC.
+12. Part A: one Tokyo brief was written (`briefs/tokyo-lp1.md`, Lighter perps), not one per row; HP1 and TL1H already have frozen plans on Tokyo.
 
 ### Operator decisions (questions I could not ask; conservative option taken)
 1. **Restart `updown-act`?** Not done (rule 3). The census is missing from 12-01 20:00 UTC until someone restarts it.
 2. **Does rule 4 bar a price-level rule (no Binance input) on BTC 5m books after 11-29?** Read strictly it bars only Binance-triggered rules. I sampled no BTC 5m book after 11-29 for any rule.
 3. **W1 split moved inside the open days** (see deviation 5) rather than reading closed days or skipping validation.
 4. **`0xc387c2a4` registered read (due ≥ 12-08):** not run; it is a registered read for the operator, and its census rows stop at 12-01 anyway.
+5. **Third shadow slot.** The brief gives the slots to the highest validation lower bounds. That puts W3 (a rule that loses, tightly measured) ahead of W1 and W6, and DT1 ahead of all. I followed the rule literally: `dt1`, `dv1`, `w3`. If you would rather watch W6 or W1 than W3, the commands are in `docs/shadows.md` (W1 only from 12-14).
+6. **W1 on BTC 5m before 12-14.** A live paper shadow of a Binance-conditioned BTC 5m taker rule during 11-30..12-13 is "evaluating" in the sense of rule 4. Not started.
+7. **A fourth shadow.** Not started; the brief says three.
+8. **DV1 shadow after DV1b.** The out-of-regime read says the DV1 model has no edge. I left its shadow running because it records the real bid/ask of the "above K" markets, which the D7 forward benchmark needs. Stop it if you only want candidates: `tmux -L research kill-window -t shadows:dv1-SUB-BAR`.
+9. **Data API use.** I fetched public trades of 40 leaderboard wallets (up to 15,000 rows each) and price histories of about 5,100 markets, all cached under `cache/` (0.2 GB, not committed).
