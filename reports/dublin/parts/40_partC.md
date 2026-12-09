@@ -6,7 +6,7 @@
 
 @@table c_top30
 
-**What the top wallets are.** Of the 84 wallets extracted (queue ranks 1–58, nine from the taker-led list, three that fail only the 10-day rule, 14 from an ETH/alt-only ranking), about 50 are two-sided makers or maker-led pair builders, almost all on BTC 5m: they trade both sides of the same market, and their taker fills, where they have any, earn less than their maker fills or lose. Seven are directional takers, nine are pair or final-seconds takers, the rest one-sided makers or mixed. Footprint of each:
+**What the top wallets are.** Of the 97 wallets extracted (queue ranks 1–58, 22 from the taker-led list, three that fail only the 10-day rule, 14 from an ETH/alt-only ranking), about 50 are two-sided makers or maker-led pair builders, almost all on BTC 5m: they trade both sides of the same market, and their taker fills, where they have any, earn less than their maker fills or lose. Nineteen are directional takers (all small), ten are pair or final-seconds takers, the rest one-sided makers or mixed. Footprint of each:
 
 @@table c_class
 

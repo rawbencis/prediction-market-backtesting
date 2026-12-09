@@ -80,7 +80,20 @@
 | `0x33352c02` | taker list | 2,621 | 48% | +16.81 | +6.89 | 100% / 0% | 0% | 0% | 357 | mixed |
 | `0xba62d681` | taker list | 2,521 | 83% | +30.42 | +13.72 | 100% / 0% | 45% | 39% | 164 | pair taker (speed edge) |
 | `0x5916ce25` | taker list | 2,519 | 100% | – | +0.35 | 0% / 100% | 62% | 58% | 170 | pair taker (speed edge) |
+| `0x3d1e9bf2` | taker list | 2,454 | 99% | +0.11 | +2.09 | 92% / 8% | 13% | 3% | 181 | directional taker |
 | `0x6f7b59fb` | taker list | 2,393 | 100% | – | +3.38 | 100% / 0% | 0% | 0% | 34 | final-seconds taker (speed edge) |
 | `0x42338f0d` | taker list | 2,363 | 2% | +1.36 | -1.05 | 100% / 0% | 46% | 48% | 154 | two-sided maker (queue edge) |
+| `0x5e2b9261` | taker list | 2,319 | 100% | – | +1.30 | 74% / 26% | 42% | 51% | 112 | pair taker (speed edge) |
+| `0x5d4aba8a` | taker list | 2,156 | 100% | – | +1.46 | 100% / 0% | 40% | 46% | 98 | directional taker |
+| `0xdc6fd6e6` | taker list | 1,981 | 100% | – | +3.70 | 100% / 0% | 36% | 38% | 158 | directional taker |
+| `0x4d0f7b8e` | taker list | 1,969 | 100% | – | +7.09 | 100% / 0% | 0% | 0% | 595 | directional taker |
+| `0x9de2748e` | taker list | 1,952 | 100% | – | +1.97 | 100% / 0% | 0% | 0% | 172 | directional taker |
+| `0x4228048e` | taker list | 1,839 | 99% | -33.83 | +6.85 | 31% / 69% | 33% | 36% | 140 | directional taker |
 | `0x5178541f` | taker list | 1,759 | 100% | -100.00 | +13.52 | 100% / 0% | 5% | 7% | 232 | directional taker |
+| `0xc7681a3b` | taker list | 1,428 | 100% | – | +0.45 | 92% / 8% | 0% | 0% | 108 | directional taker |
+| `0x7cb6b8ed` | taker list | 1,424 | 86% | -0.53 | +2.37 | 75% / 25% | 2% | 2% | nan | directional taker |
+| `0x89133ded` | taker list | 1,339 | 100% | – | +3.80 | 100% / 0% | 0% | 0% | 49 | directional taker |
+| `0x9464cffa` | taker list | 1,312 | 100% | – | +1.22 | 100% / 0% | 0% | 0% | 226 | directional taker |
+| `0x937d3ca8` | taker list | 1,247 | 100% | – | +10.79 | 100% / 0% | 5% | 3% | 58 | directional taker |
 | `0x22b36065` | taker list | 1,237 | 100% | – | +17.18 | 100% / 0% | 0% | 1% | 295 | directional taker |
+| `0xd7c4533e` | taker list | 1,225 | 100% | – | +12.06 | 100% / 0% | 0% | 0% | nan | directional taker |
