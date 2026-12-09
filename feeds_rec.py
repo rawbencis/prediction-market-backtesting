@@ -3,6 +3,8 @@ Hourly gzip JSONL under OUT/YYYY-MM-DD/<feed>-HH.jsonl.gz. Row: {"r": local ns, 
 Usage: python feeds_rec.py --out ~/feeds-rec [--keep-days 30] [--no-coinbase] [--no-deribit] [--no-pmbook] [--polybolt-creds FILE]
   --polybolt-creds FILE  JSON {"apiKey","secret","passphrase","chainlink_api_key"} (CLOB L2 API creds + Chainlink API key,
       never a private key, chmod 600). provider=chainlink is set on both channels, as PolyBolt requires.
+      Without chainlink_api_key (Chainlink Data Streams is paid, from $150/month per feed): Pyth spot only, written as
+      feed "pyth" (pyth-HH.jsonl.gz); no twap60. Settlement values come from Gamma after resolution.
       Legacy RTDS crypto_prices_chainlink / twap_sixty stopped delivering on 2026-11-30; reference prices now come from
       PolyBolt (wss://ws-live-v2.polymarket.com/ws, auth required). With the file, chainlink/twap60 rows come from PolyBolt
       (same row format, plus "src":"pb"); without it the legacy RTDS job runs as before.
@@ -111,10 +113,10 @@ def pb_sym(s):
     return s[:-3] if s.endswith("usd") and s[:-3] + "/usd" in SYMS else None
 
 
-def pb_rows(m, r):
+def pb_rows(m, r, spot="chainlink"):
     """PolyBolt frame -> [(feed, row)]. Accepts the v1 envelope (channel/snapshot/payload) and the SDK form (topic/type)."""
     ch = m.get("channel") or m.get("topic") or ""
-    feed = "twap60" if ch.endswith("twap") else "chainlink" if ch in ("price.crypto", "prices.crypto") else None
+    feed = "twap60" if ch.endswith("twap") else spot if ch in ("price.crypto", "prices.crypto") else None
     p = m.get("payload")
     if not feed or not isinstance(p, dict):
         return []
@@ -128,12 +130,14 @@ def pb_rows(m, r):
                     "ts": m.get("ts") or m.get("timestamp"), "seq": m.get("seq"), "src": "pb"})]
 
 
-def pb_subs():
+def pb_subs(chainlink=True):
+    """With a Chainlink key: Chainlink spot + 60 s TWAP. Without: Pyth spot only (CLOB creds suffice; TWAP is Chainlink-only)."""
     out = []
     for sym in sorted(SYMS):
         s = sym.replace("/", "")
-        out.append({"channel": "price.crypto", "filter": {"symbol": s, "provider": "chainlink"}})
-        out.append({"channel": "price.crypto.twap", "filter": {"symbol": s, "window_seconds": 60, "provider": "chainlink"}})
+        out.append({"channel": "price.crypto", "filter": {"symbol": s, "provider": "chainlink" if chainlink else "pyth"}})
+        if chainlink:
+            out.append({"channel": "price.crypto.twap", "filter": {"symbol": s, "window_seconds": 60, "provider": "chainlink"}})
     return out
 
 
@@ -154,7 +158,9 @@ async def polybolt(out, creds, probe=False):
                 break
             if m.get("op") == "error" or m.get("error"):
                 raise RuntimeError("polybolt auth failed: " + str(m.get("error") or m)[:200])
-        await ws.send(json.dumps({"op": "subscribe", "rid": "s1", "subscriptions": pb_subs()}))
+        cl = bool(c.get("chainlink_api_key"))
+        spot = "chainlink" if cl else "pyth"
+        await ws.send(json.dumps({"op": "subscribe", "rid": "s1", "subscriptions": pb_subs(cl)}))
         last, stop = time.time(), time.time() + 30
         while True:
             try:
@@ -181,7 +187,7 @@ async def polybolt(out, creds, probe=False):
             if m.get("op") == "error" or m.get("error"):  # e.g. chainlink_key_required 4010, provider_required 4011
                 log("polybolt error", str(m)[:200])
                 STATS["pb_errors"] = STATS.get("pb_errors", 0) + 1
-            for feed, row in pb_rows(m, r):
+            for feed, row in pb_rows(m, r, spot):
                 last = r / 1e9
                 out.add(feed, row)
 
