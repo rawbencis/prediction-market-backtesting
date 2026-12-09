@@ -1,6 +1,6 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: IN PROGRESS (last update 2026-12-09 03:22 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
+_Status: IN PROGRESS (last update 2026-12-09 03:42 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
 ## 1. First lines
 - **Shadows running, all three `SUB-BAR` (no rule passed its bar):** `dt1-SUB-BAR` (Deribit-implied touch probability vs Polymarket daily touch markets; since 12-09 01:14 UTC), `dv1-SUB-BAR` (the same for the daily "above K" markets; since 00:30), `w3-SUB-BAR` (cheap side ≤ 10¢, BTC/ETH 15m; since 00:30). They run in `tmux -L research`, session `shadows`, one window each; a reboot stops them. First read on or after 12-17. See §4b and `docs/shadows.md`.
@@ -162,7 +162,7 @@ qualify 543
 
 skipped (already dissected) in the top 60: ['129246be', '239e726f']
 
-**What the top wallets are.** Of the 97 wallets extracted (queue ranks 1–58, 22 from the taker-led list, three that fail only the 10-day rule, 14 from an ETH/alt-only ranking), about 50 are two-sided makers or maker-led pair builders, almost all on BTC 5m: they trade both sides of the same market, and their taker fills, where they have any, earn less than their maker fills or lose. Nineteen are directional takers (all small), ten are pair or final-seconds takers, the rest one-sided makers or mixed. Footprint of each:
+**What the top wallets are.** Of the 147 wallets extracted (queue ranks 1–110, 22 from the taker-led list, three that fail only the 10-day rule, 14 from an ETH/alt-only ranking), about 70 are two-sided makers or maker-led pair builders, almost all on BTC 5m: they trade both sides of the same market, and their taker fills, where they have any, earn less than their maker fills or lose. Twenty are directional takers (all small), eleven are pair or final-seconds takers, the rest one-sided makers or mixed. Footprint of each:
 
 | wallet | rank | P&L $ | taker share | maker ¢/$ | taker ¢/$ | buys / sells | both sides in | paired | median time left s (5m) | class |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -232,25 +232,75 @@ skipped (already dissected) in the top 60: ['129246be', '239e726f']
 | `0x48ac40fc` | taker list | 5,278 | 21% | +0.19 | +0.62 | 100% / 0% | 16% | 6% | 109 | mixed |
 | `0x4343e9a7` | taker list | 5,171 | 100% | – | +6.09 | 100% / 0% | 6% | 0% | 357 | directional taker |
 | `0x2277c18f` | taker list | 5,123 | 100% | +0.89 | +0.21 | 100% / 0% | 0% | 0% | 23 | final-seconds taker (speed edge) |
+| `0x57b86844` | 64 | 5,107 | 10% | +1.09 | +2.66 | 100% / 0% | 96% | 92% | 166 | two-sided maker (queue edge) |
+| `0x02824266` | 65 | 5,080 | 0% | +1.95 | – | 100% / 0% | 60% | 49% | 190 | two-sided maker (queue edge) |
 | `0x0220c836` | taker list | 4,952 | 0% | +1.43 | – | 100% / 0% | 48% | 50% | 153 | two-sided maker (queue edge) |
+| `0x605b2f9d` | 67 | 4,839 | 0% | +1.87 | – | 83% / 17% | 37% | 43% | 190 | one-sided maker |
+| `0x3dcbd952` | 68 | 4,778 | 0% | +1.26 | – | 100% / 0% | 73% | 56% | 186 | two-sided maker (queue edge) |
+| `0xb543fd77` | 69 | 4,711 | 0% | +2.09 | – | 100% / 0% | 67% | 52% | 188 | two-sided maker (queue edge) |
+| `0xbd050887` | 70 | 4,688 | 57% | +2.82 | +0.15 | 0% / 100% | 91% | 81% | 145 | pair builder, maker-led (queue edge) |
 | `0x630f2f2f` | taker list | 4,604 | 91% | +31.84 | +8.35 | 99% / 1% | 0% | 1% | 322 | directional taker |
+| `0x6d2a5dec` | 72 | 4,473 | 0% | +2.12 | -43.66 | 100% / 0% | 23% | 13% | 197 | one-sided maker |
+| `0xcc39a528` | 73 | 4,453 | 0% | +3.24 | – | 0% / 100% | 17% | 19% | 214 | one-sided maker |
+| `0xbfa0ed0c` | 74 | 4,431 | 0% | +1.96 | – | 0% / 100% | 75% | 78% | 191 | two-sided maker (queue edge) |
+| `0xbb2068ed` | 75 | 4,369 | 49% | +1.17 | +1.10 | 100% / 0% | 50% | 49% | 163 | mixed |
+| `0xbdac960a` | 76 | 4,326 | 0% | +0.90 | -6.80 | 58% / 42% | 62% | 48% | nan | two-sided maker (queue edge) |
+| `0x118ddab2` | 77 | 4,263 | 0% | +1.74 | – | 84% / 16% | 36% | 42% | 191 | one-sided maker |
+| `0x5e6f00ff` | 78 | 4,185 | 0% | +4.36 | – | 100% / 0% | 48% | 40% | 145 | two-sided maker (queue edge) |
 | `0x097080e9` | taker list | 4,130 | 66% | +1.54 | +1.07 | 49% / 51% | 52% | 50% | 165 | pair taker (speed edge) |
+| `0x920e3ccc` | 80 | 4,110 | 4% | +12.99 | -27.51 | 100% / 0% | 32% | 49% | 243 | one-sided maker |
 | `0x6fcd89fc` | taker list | 4,006 | 0% | +1.50 | – | 83% / 17% | 37% | 43% | 192 | one-sided maker |
+| `0x6ac3d218` | 82 | 3,916 | 0% | +6.03 | – | 0% / 100% | 17% | 19% | 119 | one-sided maker |
+| `0xacdab0b2` | 83 | 3,818 | 0% | +1.44 | – | 0% / 100% | 46% | 40% | 203 | two-sided maker (queue edge) |
 | `0x815c5881` | taker list | 3,776 | 100% | – | +50.11 | 100% / 0% | 9% | 1% | 63 | directional taker |
+| `0x3387ac61` | 85 | 3,763 | 0% | +1.57 | – | 100% / 0% | 95% | 80% | 179 | two-sided maker (queue edge) |
+| `0xb755a02e` | 86 | 3,708 | 37% | +3.94 | +0.40 | 100% / 0% | 49% | 46% | 176 | mixed |
+| `0xf9b7876b` | 87 | 3,626 | 0% | +0.80 | – | 100% / 0% | 85% | 65% | 185 | two-sided maker (queue edge) |
+| `0xed6dac45` | 88 | 3,577 | 0% | +1.45 | – | 83% / 17% | 37% | 43% | 191 | one-sided maker |
 | `0x92d16f94` | taker list | 3,423 | 2% | +1.80 | +4.27 | 100% / 0% | 45% | 47% | 152 | two-sided maker (queue edge) |
+| `0xa5e90726` | 90 | 3,385 | 13% | +0.38 | +1.31 | 100% / 0% | 0% | 0% | 41 | mixed |
+| `0xcfdf4287` | 91 | 3,383 | 40% | +10.67 | +2.89 | 95% / 5% | 39% | 32% | 100 | mixed |
+| `0xf3ce251f` | 92 | 3,277 | 48% | +6.77 | +3.76 | 100% / 0% | 45% | 51% | 150 | mixed |
+| `0x86b9a88a` | 93 | 3,094 | 17% | +0.57 | +0.66 | 100% / 0% | 86% | 91% | 110 | pair builder, maker-led (queue edge) |
+| `0xa43e8d96` | 94 | 3,093 | 62% | +2.34 | -0.19 | 0% / 100% | 98% | 88% | 165 | pair taker (speed edge) |
 | `0xa716193f` | taker list | 2,981 | 100% | – | +0.94 | 95% / 5% | 10% | 10% | 191 | directional taker |
 | `0xbe6b5706` | taker list | 2,888 | 3% | +1.43 | +5.53 | 100% / 0% | 45% | 48% | 158 | two-sided maker (queue edge) |
 | `0x6738a462` | taker list | 2,825 | 2% | +1.75 | -5.09 | 100% / 0% | 45% | 47% | 158 | two-sided maker (queue edge) |
+| `0x424eb20f` | 98 | 2,818 | 50% | +2.07 | -0.19 | 100% / 0% | 50% | 49% | 165 | mixed |
 | `0xb0a3c4d6` | taker list | 2,744 | 100% | +8.11 | +1.27 | 72% / 28% | 57% | 53% | 191 | pair taker (speed edge) |
+| `0xca01ebc1` | 100 | 2,683 | 24% | +5.55 | -0.24 | 100% / 0% | 21% | 30% | 191 | mixed |
+| `0x33731e97` | 101 | 2,659 | 0% | +22.65 | – | 100% / 0% | 8% | 7% | 105 | one-sided maker |
+| `0x0524ed6b` | 102 | 2,648 | 0% | +2.59 | – | 0% / 100% | 15% | 17% | 186 | one-sided maker |
 | `0xa7d6191f` | taker list | 2,647 | 0% | +2.33 | – | 49% / 51% | 61% | 45% | 168 | two-sided maker (queue edge) |
+| `0x73adf00f` | 104 | 2,640 | 0% | +1.34 | – | 100% / 0% | 91% | 76% | 168 | two-sided maker (queue edge) |
 | `0x33352c02` | taker list | 2,621 | 48% | +16.81 | +6.89 | 100% / 0% | 0% | 0% | 357 | mixed |
+| `0xcd31036f` | 106 | 2,615 | 0% | +30.63 | – | 100% / 0% | 8% | 15% | 283 | one-sided maker |
+| `0x7246868b` | 107 | 2,608 | 0% | +3.37 | – | 0% / 100% | 14% | 17% | 147 | one-sided maker |
+| `0xe80ce79c` | 108 | 2,589 | 0% | +0.96 | -2.34 | 100% / 0% | 88% | 86% | 163 | two-sided maker (queue edge) |
 | `0xba62d681` | taker list | 2,521 | 83% | +30.42 | +13.72 | 100% / 0% | 45% | 39% | 164 | pair taker (speed edge) |
 | `0x5916ce25` | taker list | 2,519 | 100% | – | +0.35 | 0% / 100% | 62% | 58% | 170 | pair taker (speed edge) |
+| `0x64c76885` | 110 | 2,515 | 0% | +1.94 | – | 100% / 0% | 39% | 50% | 99 | one-sided maker |
+| `0xeba7be14` | 111 | 2,515 | 0% | +0.23 | +484.69 | 100% / 0% | 2% | 0% | 52 | one-sided maker |
+| `0x9d5f1b8e` | 112 | 2,494 | 0% | +4.47 | – | 0% / 100% | 15% | 17% | 115 | one-sided maker |
 | `0x3d1e9bf2` | taker list | 2,454 | 99% | +0.11 | +2.09 | 92% / 8% | 13% | 3% | 181 | directional taker |
+| `0x18ec7b0e` | 114 | 2,430 | 0% | +6.91 | – | 100% / 0% | 48% | 41% | 212 | two-sided maker (queue edge) |
+| `0x503742d8` | 115 | 2,405 | 4% | +0.40 | +80.94 | 100% / 0% | 3% | 0% | 24 | one-sided maker |
 | `0x6f7b59fb` | taker list | 2,393 | 100% | – | +3.38 | 100% / 0% | 0% | 0% | 34 | final-seconds taker (speed edge) |
+| `0x9f81dc42` | 116 | 2,392 | 61% | +0.82 | +1.15 | 98% / 2% | 0% | 0% | 114 | directional taker |
 | `0x42338f0d` | taker list | 2,363 | 2% | +1.36 | -1.05 | 100% / 0% | 46% | 48% | 154 | two-sided maker (queue edge) |
 | `0x5e2b9261` | taker list | 2,319 | 100% | – | +1.30 | 74% / 26% | 42% | 51% | 112 | pair taker (speed edge) |
+| `0x4681b48c` | 119 | 2,319 | 0% | +2.38 | – | 100% / 0% | 96% | 91% | nan | two-sided maker (queue edge) |
+| `0xe6771c80` | 120 | 2,292 | 0% | +3.29 | – | 0% / 100% | 15% | 15% | 131 | one-sided maker |
 | `0x5d4aba8a` | taker list | 2,156 | 100% | – | +1.46 | 100% / 0% | 40% | 46% | 98 | directional taker |
+| `0x5d54bd31` | 122 | 2,127 | 2% | +1.24 | -0.73 | 100% / 0% | 45% | 48% | 157 | two-sided maker (queue edge) |
+| `0xf8e3da93` | 123 | 2,123 | 2% | +1.18 | +0.55 | 100% / 0% | 46% | 48% | 157 | two-sided maker (queue edge) |
+| `0xfc4a8f47` | 124 | 2,120 | 0% | +2.13 | – | 0% / 100% | 17% | 18% | 169 | one-sided maker |
+| `0x885278f0` | 125 | 2,118 | 0% | +0.95 | – | 100% / 0% | 40% | 26% | nan | two-sided maker (queue edge) |
+| `0xb3b4c5e0` | 126 | 2,022 | 21% | +0.53 | +0.25 | 98% / 2% | 0% | 0% | 58 | mixed |
+| `0x079514d8` | 127 | 2,021 | 0% | +2.25 | – | 0% / 100% | 59% | 49% | 203 | two-sided maker (queue edge) |
+| `0x69720b2a` | 128 | 2,017 | 0% | +0.91 | -36.73 | 100% / 0% | 90% | 87% | 167 | two-sided maker (queue edge) |
+| `0x5c4600b3` | 129 | 2,009 | 0% | +3.39 | – | 90% / 10% | 34% | 35% | 150 | one-sided maker |
+| `0xcf0a8259` | 130 | 1,989 | 0% | +5.11 | – | 100% / 0% | 48% | 41% | 203 | two-sided maker (queue edge) |
 | `0xdc6fd6e6` | taker list | 1,981 | 100% | – | +3.70 | 100% / 0% | 36% | 38% | 158 | directional taker |
 | `0x4d0f7b8e` | taker list | 1,969 | 100% | – | +7.09 | 100% / 0% | 0% | 0% | 595 | directional taker |
 | `0x9de2748e` | taker list | 1,952 | 100% | – | +1.97 | 100% / 0% | 0% | 0% | 172 | directional taker |
@@ -287,6 +337,7 @@ Per wallet or group, with the hypothesis and the verdict:
 | 17 | Queue ranks 31–58 (28 wallets) | Classified by footprint only (table above): 14 two-sided makers, 3 pair builders, 5 one-sided makers, 5 mixed, 1 pair taker; no new directional taker | — | Same classes as the top 30: queue or speed edge; not profiled further |
 | 18 | Top 14 wallets on ETH and alt markets only (same filter, not already in the queue) | P&L $2.4k–$10.5k each in 18 days. By footprint: 6 two-sided makers, 3 pair takers, 2 one-sided makers, 1 final-seconds taker, 2 mixed (`0x33352c02`: +$2.6k, maker fills +16.8¢/$ and taker fills +6.9¢/$ on one side per market) | — | No new class and no wallet large enough to tell from luck; not profiled further |
 | 19 | Taker-led list ranks 10–25 (13 wallets) | P&L $1.2k–$2.5k each in 18 days, 99–100% taker. 12 directional (one of them, `0x4d0f7b8e`, buys about five minutes before the open like `0x4343e9a7`), 1 pair taker | Covered by W1, W6, W7 | At $70–140 a day each, with 191 wallets passing the same filter, these are what chance leaves; not profiled further |
+| 20 | Queue ranks 59–110 (50 wallets, P&L $2.9k–$5.3k each) | Classified by footprint only: 20 two-sided makers, 18 one-sided makers, 8 mixed, 2 pair builders, 1 pair taker, 1 directional taker | — | Below rank 30 the list is makers with a few thousand dollars each; nothing new. Extraction stopped here to stay inside the 2 GB write budget |
 
 **Rule tests so far** (fills valued at the book 1,000 ms after the signal, both books ≤ 2 s old, limit = seen ask + 1¢, ≥ 5 shares shown; bootstrap by window):
 
@@ -616,13 +667,13 @@ W3 ranks second only because its loss is small and tightly measured. It is a rul
 - **Fill model:** hypothetical 5-share taker buy, limit = seen ask + 1¢, filled at the ask shown 1,000 ms later if ≤ limit with ≥ 5 shares, and never on a feed that has been silent for 2 s (a PING goes out every second, so a silent socket is detected). The book at +250, +500 and +2,000 ms is logged beside it.
 - **`Linger=no`:** they run in `tmux -L research`, session `shadows`. A reboot or killing that tmux server stops them; nothing restarts them.
 
-Shadow status at 2026-12-09 03:22 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
+Shadow status at 2026-12-09 03:42 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
 
 | shadow | running | decisions | signals | fills at +1 s | settled | errors or stale | market sockets opened | MB/hour | free GiB |
 |---|---|---|---|---|---|---|---|---|---|
-| `dt1-SUB-BAR` | yes | 27 | 2 | 1 | 0 | 1 | 2 | 0.553 | 85.6 |
-| `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 1 | 2 | 0.448 | 85.6 |
-| `w3-SUB-BAR` | yes | 20 | 8 | 8 | 8 | 0 | 22 | 0.025 | 85.6 |
+| `dt1-SUB-BAR` | yes | 27 | 2 | 1 | 0 | 2 | 3 | 0.552 | 85.5 |
+| `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 1 | 2 | 0.448 | 85.5 |
+| `w3-SUB-BAR` | yes | 24 | 12 | 12 | 10 | 0 | 25 | 0.027 | 85.5 |
 
 ## 5. Part D: own ideas
 
