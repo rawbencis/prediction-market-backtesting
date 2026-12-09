@@ -13,6 +13,7 @@
 | `frozen/W7_plan.json` | yes | 12 | 0 | ~0.6 | Snapshots BTC 5m 11-14..22 (dev). Validation not opened |
 | `frozen/DT1b_plan.json` | yes | 1 | 0 (+3.92¢ [−0.25, +8.03], 257 trades) | — | Events 09-01..10-31, read once; 3¢ threshold and splits reported beside it as the plan says |
 | `frozen/DV1b_plan.json` | yes | 1 | 0 (−5.33¢ [−11.24, +0.58], 113 trades) | — | Events resolving 09-01..10-31, read once |
+| `frozen/B1_plan.json` | yes | 1 | 0 (−3.18¢ [−9.15, +2.91], 157 trades) | — | Above-K events resolving 06-01..08-31, read once; splits reported as the plan lists |
 
 - **Validation reads for the shadow slots (once each):** W1 `L180 r(10,inf] ask[0.60,0.75)` on 11-23..29; W3 `15m L240 ask(0.00,0.10] btc+eth` on 12-01..05.
 - **Descriptive reads (no rule):** census `act` 11-14..12-01; fill context for `0x7d211801` (pm, tr, bn, BTC 5m, 11-14..12-01: the wallet's own fills only); snapshot sampler `out/snap` built for 11-14..12-05 on all assets, **BTC 5m not sampled after 11-29** (rule 4).

@@ -4,7 +4,7 @@
 |---|---|---|---|
 | D6 | Deribit-implied **touch** probability vs Polymarket daily touch markets (DT1) | `frozen/DT1_plan.json`, `DT1_pick.json` | **Not at the bar.** November validation +24.52¢/share [+2.74, +41.77] on 38 trades, but that was mostly the trend: on the flat months before (DT1b, Sep–Oct, registered and read once) the rule makes **+3.92¢ [−0.25, +8.03] on 257 trades, 47% of event-days positive**. `SUB-BAR` shadow. Details below |
 | D1 | Deribit-implied probability vs Polymarket daily strike markets (DV1) | `frozen/DV1_plan.json`, `DV1b_plan.json` | **Not passed, and closed as an edge by the out-of-regime read:** Sep–Oct −5.33¢ [−11.24, +0.58] on 113 trades; the model's log-loss is worse than the market's. Its `SUB-BAR` shadow keeps running as a spread recorder. Details below |
-| D7 | Pattern seen in all four samples, **not tested as a rule**: upside is overpriced on the daily crypto markets | none (in sample everywhere) | Buying No on every "above K" sample made +4.5¢ (Sep–Oct, flat), +8.5¢ and +6.2¢ (November); reach strikes resolved 4–9¢ below their price and dip strikes 6–15¢ above. Forward check in the shadows' `quote` rows |
+| D7 | "Upside is overpriced on the daily crypto markets" (pattern seen in the Sep–Dec samples) | `frozen/B1_plan.json` | **Closed for the above-K markets by an out-of-sample read:** buying No on every market 24 h out in June–August (BTC +7%, ETH +23%) made −3.18¢ [−9.15, +2.91] on 157 trades; Yes was underpriced by 2¢. The pattern was each sample's drift |
 | D2 | Perp continuation after the R-D3 burst (D2P) | `frozen/D2P_plan.json` | **Closed at dev, 0 of 24 cells** (§2). The burst is fully in Binance's price one second later: what R-D3 earns on paper is a Polymarket quote that has not moved, not a forecast |
 | D3 | Funding carry with a Lighter leg (D3F) | `frozen/D3F_plan.json` | **Closed at dev, 0 of 24 cells** (§2) |
 | D4 | 1h/4h TWAP series | model written only (`~/hourly-rec` not read) | See below |
@@ -73,14 +73,18 @@ Validation (cell read once):
 - **Head start:** S at the open differs from K whenever the price moved in the minute before; it is already inside ln(S_t / K), so no drift term is added.
 - **Test at the read:** log-loss of the model against the book mid on the dev days, by time left (first quarter, middle, last 5 min, last 60 s). A taker cell is selectable only where the model beats the mid on log-loss with the 90% CI excluding 0. W6 tonight says the 15m book already prices the head start at the open; the expectation for 1h/4h is the same.
 
-### D7: upside is overpriced on the daily crypto markets (pattern, not a tested rule)
+### D7: "upside is overpriced on the daily crypto markets": a pattern in Sep–Dec, closed by June–August
 | Sample | Market type | Outcome − price, upside leg | Downside leg | Blind trade against the crowd |
 |---|---|---|---|---|
-| Sep–Oct (BTC $78.7k → $77.5k) | above K | Yes: −5.6¢ | — | buy No on every sample: +4.45¢/share |
+| **Jun–Aug (BTC +6.7%, ETH +23%), read once as B1** | above K | **Yes: +2.0¢** | — | **buy No on every market: −3.18¢/share [−9.15, +2.91], 157 trades** |
+| Sep–Oct (BTC $78.7k → $77.5k) | above K | Yes: −5.6¢ | — | buy No on every sample: +4.45¢ |
 | November dev / validation (BTC −30%) | above K | Yes: −9.6¢ / −7.3¢ | — | +8.46¢ / +6.17¢ |
 | Sep–Oct | touch | reach: −4.3¢ | dip: +5.8¢ | not computed |
 | November dev / validation | touch | reach: −6.3¢ / −8.7¢ | dip: +14.7¢ / +12.7¢ | buy No on every sample: −7.1¢ / −3.8¢ (dips dominate) |
 
-- **Reading:** in the flat months the crowd paid about 5¢ too much for upside and 6¢ too little for downside touches. That is either a long bias of the people who trade these markets or a mild down-drift inside a flat-looking two months; both samples are in hand, so neither can test it.
-- **It was seen, not hypothesised:** every number above comes from data already read tonight. A rule built on it now would be fitted. The honest test is forward: the DV1 and DT1 shadows log every market's bid and ask each minute, so "buy No on above-K at the real ask" and "buy dip-Yes / reach-No" can be valued on 12-10 onward without having been tuned. Registered in `docs/shadows.md` as benchmarks of the 12-17 read.
-- **If it holds, it is the first thing in this project that is not a speed edge:** $0.1–1.8M a day per event, 1–2¢ spreads, 1% fee coefficient, a day to get filled.
+- **What I saw first:** in every sample read up to 02:10 UTC, upside outcomes resolved below their price. That looked like a long bias of the crowd.
+- **The test (frozen `B1_plan.json`, no parameter, months never looked at):** buy No on every above-K market priced 20–80¢, 24 h before resolution, at mid + 1¢. June–August, 1,974 markets, 157 trades: **−3.18¢/share [−9.15, +2.91], No won 46%, 48% of event-days positive. Fails.** In those rising months Yes was *under*priced by 2¢.
+- **What decides these markets is the day's direction:** on days the coin rose the trade lost 35.9¢, on days it fell it made 38.5¢. The price is fair on average; each of my samples simply had a drift.
+- **Consequence for DT1 and DV1:** the tide that carried them in November is not a standing bias. DT1's +3.9¢ on the flat months is what is left, and the touch asymmetry in that sample (dips +5.8¢, reaches −4.3¢) has no out-of-sample month to test it: daily touch events start in late August. It stays a forward benchmark in the shadow read (B2), with a low prior.
+
+@@table b1

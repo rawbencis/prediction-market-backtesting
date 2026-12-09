@@ -44,7 +44,7 @@ Three paper services from the overnight session of 2026-12-08/09 (`reports/dubli
 - **Health:** the last `hb` line shows `rows_per_min`, `mb_per_hour`, connects, `errors`, `free_gb`. `tmux -L research attach -t shadows` shows start and error lines.
 
 ## Benchmarks registered for the 12-17 read (from the `quote` rows; no parameter to tune)
-In every historical sample read on 12-08/09 upside was overpriced on these markets (report §5, D7). Forward, valued at the real ask at the first `quote` row at or after each horizon mark, 5 shares, fee 0.01·p(1−p), held to resolution:
+In the Sep–Dec samples upside looked overpriced on these markets; the out-of-sample read on June–August (B1, report §5 D7) says that was drift: buying No on every above-K market lost 3.2¢ [−9.2, +2.9]. The benchmarks stay as controls for the DV1 and DT1 reads, not as hopes. Forward, valued at the real ask at the first `quote` row at or after each horizon mark, 5 shares, fee 0.01·p(1−p), held to resolution:
 - **B1 (dv1 log):** buy No on every "above K" market whose mid is between 20¢ and 80¢, at 24 h before resolution.
 - **B2 (dt1 log):** at 20 h before the end, buy Yes on every dip strike and No on every reach strike whose mid is between 5¢ and 95¢.
 - Report net ¢/share with a 90% CI by event-day bootstrap, for 12-10..12-16. Bar to call it a candidate for a registered holdout: ≥ +1¢/share, lower bound > 0, ≥ 150 trades, ≥ 60% of event-days positive. A week will not reach that; say what it shows and extend.
