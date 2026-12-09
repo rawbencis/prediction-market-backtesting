@@ -9,6 +9,7 @@
 | `frozen/W5_plan.json`, `W5b_plan.json` | yes | 24 + 24 | 0 | ~2.4 | `tr` prints 11-14..29 (dev). Validation not opened |
 | `frozen/W6_plan.json` | yes | 24 | 1 at dev, 0 after validation | ~1.2 | Open-time snapshots, all assets, 11-14..29 (dev; BTC 5m 11-14..22); validation read once for one cell: BTC 15m 12-01..05 |
 | `frozen/DV1_plan.json` | yes | 15 rule cells + the forecast test | 0 (no cell has 150 trades) | ~0.75 | Events resolving 11-01..11-24 (dev); validation 11-25..12-08 read once: forecast test and one rule cell. Plus one descriptive check after the reads (Yes / No split and the always-buy-No benchmark) |
+| `frozen/DT1_plan.json`, `DT1_pick.json` | yes (pick frozen after dev, before validation) | 18 rule cells + the forecast test | 0 at the bar (no cell has 150 trades); forecast test passes as frozen, not after the timestamp fix | ~0.9 | Events 11-01..11-24 (dev); validation 11-25..12-07 read once (forecast test, one cell). Post-hoc on both splits afterwards: synchronised timestamps, one trade per market, reach/dip split |
 
 - **Validation reads for the shadow slots (once each):** W1 `L180 r(10,inf] ask[0.60,0.75)` on 11-23..29; W3 `15m L240 ask(0.00,0.10] btc+eth` on 12-01..05.
 - **Descriptive reads (no rule):** census `act` 11-14..12-01; fill context for `0x7d211801` (pm, tr, bn, BTC 5m, 11-14..12-01: the wallet's own fills only); snapshot sampler `out/snap` built for 11-14..12-05 on all assets, **BTC 5m not sampled after 11-29** (rule 4).
