@@ -15,7 +15,7 @@ import collections
 import datetime as dt
 import json
 import math
-import shutil
+import os
 import time
 import urllib.request
 from pathlib import Path
@@ -52,7 +52,8 @@ class Log:
         self.bytes = 0
 
     def free_gb(self):
-        return shutil.disk_usage(self.dir).free / 1e9
+        st = os.statvfs(self.dir)  # space available to this user (what df shows), not including root's reserve
+        return st.f_bavail * st.f_frsize / 2**30  # GiB, as df -h
 
     def ok(self):
         if time.time() - self._chk > 30:
@@ -260,6 +261,11 @@ class Market:
                 log("error", where="pm_ws", slug=w["slug"], err=repr(e)[:200])
                 await asyncio.sleep(back)
                 back = min(back * 2, 10)
+
+
+def hittable(fresh, ask, sz, limit, size):
+    """The fill test: live feed, an ask at or under the limit, and at least the order size shown."""
+    return bool(fresh and ask is not None and ask <= limit + 1e-9 and sz >= size)
 
 
 def net_per_share(win, paid, asset):

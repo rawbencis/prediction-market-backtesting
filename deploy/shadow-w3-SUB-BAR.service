@@ -1,0 +1,24 @@
+# W3 cheap side, BTC and ETH 15m, 240 s before the end
+# PAPER ONLY: public market data, no keys, no orders. SUB-BAR: the rule did not pass its bar (docs/shadows.md).
+# Install (operator):
+#   sudo cp ~/overnight-1208/deploy/shadow-w3-SUB-BAR.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now shadow-w3-SUB-BAR
+# Before starting the unit, stop the tmux copy:  tmux -L research kill-window -t shadows:w3-SUB-BAR
+# Stop for good:  sudo systemctl disable --now shadow-w3-SUB-BAR
+[Unit]
+Description=Paper shadow w3-SUB-BAR (W3 cheap side, BTC and ETH 15m, 240 s before the end; no keys, no orders)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/overnight-1208
+ExecStart=/home/ubuntu/shadow-venv/bin/python shadow/updown.py --rule w3 --dir /home/ubuntu/shadows/w3-SUB-BAR --min-free-gb 12
+Restart=always
+RestartSec=5
+MemoryMax=300M
+CPUQuota=20%
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

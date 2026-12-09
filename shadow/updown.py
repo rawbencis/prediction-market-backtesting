@@ -50,7 +50,7 @@ def rule_w1(mk, bn, off, now_s):
 
 
 def rule_w3(mk, bn, off, now_s):
-    """W3 cell '5m L180 ask(0.00,0.10] btc+eth': buy any side offered at <= 10c, 180 s before the end.
+    """W3 cell '15m L240 ask(0.00,0.10] btc+eth': buy any side offered at <= 10c, 240 s before the end.
     Returns the first such side (both sides at <= 10c cannot happen in a sane book)."""
     for side in ("up", "down"):
         ask, sz, _ = mk.quote(side)
@@ -63,7 +63,7 @@ RULES = {
     # id: (markets [(asset, tf)], decision offsets in s from the window start, function, frozen plan, cell)
     "w6": ([("btc", 15)], [-10], rule_w6, "frozen/W6_plan.json", "btc 15m d=-10s theta=2bp"),
     "w1": ([("btc", 5)], [120], rule_w1, "frozen/W1_plan.json", "L180 r(10,inf] ask[0.60,0.75)"),
-    "w3": ([("btc", 5), ("eth", 5)], [120], rule_w3, "frozen/W3_plan.json", "5m L180 ask(0.00,0.10] btc+eth"),
+    "w3": ([("btc", 15), ("eth", 15)], [660], rule_w3, "frozen/W3_plan.json", "15m L240 ask(0.00,0.10] btc+eth"),
 }
 
 
@@ -111,7 +111,10 @@ class Shadow:
         d = self.fn(mk, self.bn, off, int(t0 // 1000)) if fresh else dict(skip="stale")
         if not fresh:
             self.n["stale"] += 1
-        self.log("decision", slug=w["slug"], off=off, fresh=fresh, pm_age_ms=round(t0 - mk.last_frame, 1), **{k: v for k, v in d.items() if k != "go"})
+        ua, us, ub = mk.quote("up")
+        da, ds, db = mk.quote("down")
+        self.log("decision", slug=w["slug"], off=off, fresh=fresh, pm_age_ms=round(t0 - mk.last_frame, 1), up_bid=ub, up_ask=ua, up_ask_sz=us,
+                 down_bid=db, down_ask=da, down_ask_sz=ds, bn=self.bn.px[w["asset"]], **{k: v for k, v in d.items() if k != "go"})
         if not d.get("go"):
             return
         self.n["signals"] += 1
@@ -122,7 +125,7 @@ class Shadow:
             await asyncio.sleep(max(0, (t0 + ms - C.now_ms()) / 1000))
             ask, sz, bid = mk.quote(d["side"])
             fr = mk.fresh()
-            hit = bool(fr and ask is not None and ask <= d["limit"] + 1e-9 and sz >= SIZE)
+            hit = C.hittable(fr, ask, sz, d["limit"], SIZE)
             self.log("check", slug=w["slug"], off=off, ms=ms, at_ms=round(C.now_ms() - t0, 1), ask=ask, sz=sz, bid=bid, fresh=fr, hittable=hit)
             if ms == C.FILL_AT_MS:
                 fill = ask if hit else None
@@ -182,7 +185,7 @@ class Shadow:
         t0, r0 = time.time(), 0
         while True:
             await asyncio.sleep(60)
-            lag = {a: [C.pct(self.bn.lag[a], q) for q in (0.1, 0.5, 0.9)] for a in self.bn.assets}
+            lag = {a: [round(v) if (v := C.pct(self.bn.lag[a], q)) is not None else None for q in (0.1, 0.5, 0.9)] for a in self.bn.assets}
             self.log("hb", rule=self.a.rule, open_markets=len(self.mk), fresh_markets=sum(m.fresh() for m in self.mk.values()), bn_lag_ms=lag,
                      bn_connects=self.bn.connects, pm_connects=self.pm_connects + sum(m.connects for m in self.mk.values()), pending=len(self.pending),
                      free_gb=round(self.log.free_gb(), 1), rows_per_min=self.log.rows - r0, mb_per_hour=round(self.log.bytes / 1e6 / max((time.time() - t0) / 3600, 1e-9), 3), **self.n)
