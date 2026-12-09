@@ -16,4 +16,4 @@ Lighter facts used (docs.lighter.xyz, fetched 12-08; API `orderBooks` checked fr
 
 @@table d3f_dev
 
-**Tokyo briefs:** none written. Rows 5, 6, 8 and 14 need Lighter perp books and trades at millisecond resolution, which `~/lighter-data` does not hold (it records the binaries), so each would start with a new recorder rather than a test; given a 300 ms (standard) or 140 ms (premium) taker hold against 0 ms maker cancels, I rate all three below the 12-14 re-tests and did not spend a brief on them. HP1 and TL1H already have frozen plans on Tokyo.
+**Tokyo brief:** one, `briefs/tokyo-lp1.md` (draft, not run): a 48-hour recording of Lighter BTC/ETH perp books beside Binance and a single table with a kill ladder, covering rows 5, 6, 8 and 14 together. `~/lighter-data` holds the binaries only, so each of those rows starts with a recorder, not a test. With a 300 ms (standard) or 140 ms (premium) taker hold against 0 ms maker cancels, and with D2P showing the signal has no value of its own, I rate it below every 12-14 re-test. HP1 and TL1H already have frozen plans on Tokyo.

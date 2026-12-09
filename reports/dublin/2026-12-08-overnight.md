@@ -1,6 +1,6 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: IN PROGRESS (last update 2026-12-09 03:12 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
+_Status: IN PROGRESS (last update 2026-12-09 03:22 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
 ## 1. First lines
 - **Shadows running, all three `SUB-BAR` (no rule passed its bar):** `dt1-SUB-BAR` (Deribit-implied touch probability vs Polymarket daily touch markets; since 12-09 01:14 UTC), `dv1-SUB-BAR` (the same for the daily "above K" markets; since 00:30), `w3-SUB-BAR` (cheap side ≤ 10¢, BTC/ETH 15m; since 00:30). They run in `tmux -L research`, session `shadows`, one window each; a reboot stops them. First read on or after 12-17. See §4b and `docs/shadows.md`.
@@ -10,7 +10,7 @@ _Status: IN PROGRESS (last update 2026-12-09 03:12 UTC). Box `ip-172-31-25-97` (
 - **Top 3 for 12-14:** (1) R-D3 BTC 8 bp: keep the paper arm running through the cut-over, then a 5-share live test; (2) R-D3 BTC 4 bp, same procedure; (3) Lighter × Polymarket arb > 4¢ with the Polymarket leg re-measured. The engine switch is reported by news sites only; Polymarket's own pages confirm three small API changes for 12-14 and say nothing about the 150 ms taker delay (see `2026-12-08-nex-retest-list.md`).
 - **Operator, read this first: the recorders wrote nothing from 2026-12-05 14:00 UTC to 2026-12-08 22:54 UTC, and the wallet census has been off since 2026-12-01 20:00 UTC and is still not writing.**
   - `~/shadow-rec` and `~/feeds-rec` hold 11-14..12-04 and 12-05 up to 13:59 UTC. 12-06 and 12-07 are empty. 12-08 starts at 22:54 UTC, when `updown-rec` and `feeds-rec` were restarted. The root disk is now 145 GB with 88 GB free (the box doc says 58 GB), so I take it the disk filled and was enlarged tonight.
-  - `feeds-rec` has recorded only `pmbook` since 11-30 14:00 UTC: no `twap60`, no `chainlink`. H1 (1h/4h) needs `twap60` for settlement; check the retention drop-in's flags.
+  - `feeds-rec` has recorded only `pmbook` since 11-30 14:00 UTC: no `twap60`, no `chainlink`. That is the day Polymarket changed its reference-price stream (docs changelog 11-30: "price subscriptions require an explicit provider", and Chainlink-served ones need a Chainlink API key). **H1 (1h/4h) uses `twap60` for settlement and has had none for 9 days of its dev window**; `feeds_rec.py` needs the new subscription format (a code change for the operator; I did not touch the service). Gamma's `priceToBeat` / `finalPrice` can backfill settlement, not the path.
   - `updown-act`: last census file is 12-01 hour 19. The process (started 12-07 11:15) is connected and counts trades (`msgs=818k`) but logs `rows=0` every minute. Rule 3 forbids me to restart it. **Command: `sudo systemctl restart updown-act`, then check that `~/shadow-rec/$(date -u +%F)/act-*.bin` grows.**
   - The R3T holdout (11-30..12-13) loses about 3.4 of its 14 days to the gap.
 
@@ -108,7 +108,7 @@ levels (mean APR over the split):
 | SOL | Lighter-bn | 168 | 0% | 85 | 13 | +3.4% | -0.2% | -0.1% | -0.90 | 65% | no |
 | SOL | Lighter-bn | 168 | 10% | 7 | 2 | +4.0% | -3.5% | -1.8% | -2.47 | 29% | no |
 
-**Tokyo briefs:** none written. Rows 5, 6, 8 and 14 need Lighter perp books and trades at millisecond resolution, which `~/lighter-data` does not hold (it records the binaries), so each would start with a new recorder rather than a test; given a 300 ms (standard) or 140 ms (premium) taker hold against 0 ms maker cancels, I rate all three below the 12-14 re-tests and did not spend a brief on them. HP1 and TL1H already have frozen plans on Tokyo.
+**Tokyo brief:** one, `briefs/tokyo-lp1.md` (draft, not run): a 48-hour recording of Lighter BTC/ETH perp books beside Binance and a single table with a kill ladder, covering rows 5, 6, 8 and 14 together. `~/lighter-data` holds the binaries only, so each of those rows starts with a recorder, not a test. With a 300 ms (standard) or 140 ms (premium) taker hold against 0 ms maker cancels, and with D2P showing the signal has no value of its own, I rate it below every 12-14 re-test. HP1 and TL1H already have frozen plans on Tokyo.
 
 ## 3. Part B: re-test list for the new backend
 
@@ -616,13 +616,13 @@ W3 ranks second only because its loss is small and tightly measured. It is a rul
 - **Fill model:** hypothetical 5-share taker buy, limit = seen ask + 1¢, filled at the ask shown 1,000 ms later if ≤ limit with ≥ 5 shares, and never on a feed that has been silent for 2 s (a PING goes out every second, so a silent socket is detected). The book at +250, +500 and +2,000 ms is logged beside it.
 - **`Linger=no`:** they run in `tmux -L research`, session `shadows`. A reboot or killing that tmux server stops them; nothing restarts them.
 
-Shadow status at 2026-12-09 03:12 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
+Shadow status at 2026-12-09 03:22 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
 
 | shadow | running | decisions | signals | fills at +1 s | settled | errors or stale | market sockets opened | MB/hour | free GiB |
 |---|---|---|---|---|---|---|---|---|---|
 | `dt1-SUB-BAR` | yes | 27 | 2 | 1 | 0 | 1 | 2 | 0.553 | 85.6 |
 | `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 1 | 2 | 0.448 | 85.6 |
-| `w3-SUB-BAR` | yes | 20 | 8 | 8 | 8 | 0 | 20 | 0.026 | 85.6 |
+| `w3-SUB-BAR` | yes | 20 | 8 | 8 | 8 | 0 | 22 | 0.025 | 85.6 |
 
 ## 5. Part D: own ideas
 
