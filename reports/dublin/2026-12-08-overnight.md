@@ -4,7 +4,7 @@ _Status: IN PROGRESS (last update 2026-12-09 06:07 UTC). Box `ip-172-31-25-97` (
 
 ## 1. First lines
 - **Shadows running, all three `SUB-BAR` (no rule passed its bar):** `dt1-SUB-BAR` (Deribit-implied touch probability vs Polymarket daily touch markets; since 12-09 01:14 UTC), `dv1-SUB-BAR` (the same for the daily "above K" markets; since 00:30), `w3-SUB-BAR` (cheap side ≤ 10¢, BTC/ETH 15m; since 00:30). They run in `tmux -L research`, session `shadows`, one window each; a reboot stops them. First read on or after 12-17. See §4b and `docs/shadows.md`.
-- **The one lead, and its size: DT1.** On the daily touch markets, buying where the option-implied touch probability is ≥ 5¢ away from the Polymarket price made +24.5¢/share [+2.7, +41.8] on the November validation (38 trades), but that was dip buying while BTC fell 30%. On the flat two months before, registered and read once, the same rule made **+3.9¢ [−0.25, +8.0] on 257 trades**: it fails the bar. It stays a `SUB-BAR` shadow to be measured at the real ask.
+- **The one lead, and its size: DT1.** On the daily touch markets, buying where the option-implied touch probability is ≥ 5¢ away from the Polymarket price made +24.5¢/share [+2.7, +41.8] on the November validation (38 trades), but that was dip buying while BTC fell 30%. On the flat two months before, registered and read once, the same rule made **+3.9¢ [−0.25, +8.0] on 257 trades**: it fails the bar. The first hours of real quotes show touch markets 1–2¢ wide at the median and 3–7¢ in the widest third, which eats most of that. It stays a `SUB-BAR` shadow to be measured at the real ask.
 - **A pattern I chased and closed:** in the Sep–Dec samples upside outcomes looked overpriced by 4–6¢ (buying No on every "above K" market made +4.5 to +8.5¢). Tested out of sample on June–August with a parameter-free rule, it loses 3.2¢ [−9.2, +2.9] on 157 trades. It was drift, not a bias (§5, D7).
 - **Deployable on Lighter now: nothing.** Binaries: every family is closed by an existing result (§2). Perps: the two ideas Dublin could test with public data both fail at dev. The Binance-burst signal has +0.1 to +0.5 bp of continuation after a 1 s entry delay against 2–10 bp of cost (D2P, 0 of 24 cells). Funding carry with one leg on Lighter earns 0.4–3.7% a year gross per leg at dev and is negative after rebalancing costs (D3F, 0 of 24 cells).
 - **Top 3 for 12-14:** (1) R-D3 BTC 8 bp: keep the paper arm running through the cut-over, then a 5-share live test; (2) R-D3 BTC 4 bp, same procedure; (3) Lighter × Polymarket arb > 4¢ with the Polymarket leg re-measured. The engine switch is reported by news sites only; Polymarket's own pages confirm three small API changes for 12-14 and say nothing about the 150 ms taker delay (see `2026-12-08-nex-retest-list.md`).
@@ -666,6 +666,19 @@ W3 ranks second only because its loss is small and tightly measured. It is a rul
 - **Code and docs:** `shadow/` (framework copied from `rd3_live.py`: book, Gamma lookups, websocket loops; no order code), `docs/shadows.md` (what each tests, plan, fill model, first read ≥ 2026-12-17, bar, how to stop), `deploy/shadow-*-SUB-BAR.service` (for the operator; not installed), `tests/test_overnight_1208.py` (10 tests, all pass).
 - **Fill model:** hypothetical 5-share taker buy, limit = seen ask + 1¢, filled at the ask shown 1,000 ms later if ≤ limit with ≥ 5 shares, and never on a feed that has been silent for 2 s (a PING goes out every second, so a silent socket is detected). The book at +250, +500 and +2,000 ms is logged beside it.
 - **`Linger=no`:** they run in `tmux -L research`, session `shadows`. A reboot or killing that tmux server stops them; nothing restarts them.
+
+### First description of the real quotes (not a read of the shadows' results)
+Real quotes from the shadows' minute rows, 2026-12-09 00:30 → 06:07 UTC (two-sided quotes with the mid between 5¢ and 95¢ only):
+
+| market type | hours before the end | quote rows | markets | median spread (¢) | p75 | p90 | share ≤ 2¢ | median size at the ask (shares) |
+|---|---|---|---|---|---|---|---|---|
+| above K (dv1) | 6–12 | 140 | 3 | 0.7 | 1.4 | 1.8 | 95% | 214 |
+| above K (dv1) | 12–18 | 674 | 3 | 1.0 | 1.7 | 2.2 | 86% | 265 |
+| touch (dt1) | 0–6 | 237 | 3 | 2.0 | 3.0 | 4.0 | 64% | 31 |
+| touch (dt1) | 18–25 | 907 | 17 | 1.0 | 4.0 | 7.0 | 68% | 167 |
+
+- **Above-K markets:** the median spread is 0.7–1.0¢, so the backtests' 1¢ half-spread was about twice the real cost near the money.
+- **Touch markets:** median 1–2¢ but a quarter of the quotes are 3–4¢ wide and a tenth 4–7¢. A 1¢ half-spread is right at the median and too kind in the tail; DT1's +3.9¢ on the flat months does not survive a 2¢ half-spread on a third of its trades. Five and a half hours of one night; the 12-17 read has the full week.
 
 Shadow status at 2026-12-09 06:07 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
 
