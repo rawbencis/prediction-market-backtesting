@@ -23,6 +23,7 @@
 | `0x29efa7c2` | 18 | 11,142 | 0% | +0.96 | – | 0% / 100% | 78% | 75% | 191 | two-sided maker (queue edge) |
 | `0x764fd57b` | 19 | 10,873 | 22% | +3.12 | -7.72 | 100% / 0% | 98% | 85% | 154 | pair builder, maker-led (queue edge) |
 | `0xf3326d8f` | 20 | 10,856 | 0% | +2.26 | – | 100% / 0% | 71% | 58% | 189 | two-sided maker (queue edge) |
+| `0xee65685d` | taker list | 10,546 | 4% | +0.24 | -0.05 | 100% / 0% | 8% | 4% | 86 | one-sided maker |
 | `0x3048d653` | 21 | 10,420 | 22% | +3.03 | +0.55 | 100% / 0% | 82% | 71% | 149 | pair builder, maker-led (queue edge) |
 | `0x80eff2fa` | 22 | 10,373 | 0% | +1.29 | – | 100% / 0% | 98% | 85% | 154 | two-sided maker (queue edge) |
 | `0xe1e556d1` | 23 | 10,200 | 0% | +2.17 | – | 0% / 100% | 92% | 83% | 160 | two-sided maker (queue edge) |
@@ -62,11 +63,24 @@
 | `0x2a54d7c9` | 56 | 5,380 | 0% | +1.51 | – | 83% / 17% | 36% | 41% | 194 | one-sided maker |
 | `0x095fd7cc` | 57 | 5,314 | 50% | +3.36 | +1.97 | 100% / 0% | 72% | 70% | 164 | pair builder, maker-led (queue edge) |
 | `0xf70c7732` | 58 | 5,306 | 0% | +1.82 | – | 98% / 2% | 12% | 13% | 416 | one-sided maker |
+| `0x48ac40fc` | taker list | 5,278 | 21% | +0.19 | +0.62 | 100% / 0% | 16% | 6% | 109 | mixed |
 | `0x4343e9a7` | taker list | 5,171 | 100% | – | +6.09 | 100% / 0% | 6% | 0% | 357 | directional taker |
 | `0x2277c18f` | taker list | 5,123 | 100% | +0.89 | +0.21 | 100% / 0% | 0% | 0% | 23 | final-seconds taker (speed edge) |
+| `0x0220c836` | taker list | 4,952 | 0% | +1.43 | – | 100% / 0% | 48% | 50% | 153 | two-sided maker (queue edge) |
 | `0x630f2f2f` | taker list | 4,604 | 91% | +31.84 | +8.35 | 99% / 1% | 0% | 1% | 322 | directional taker |
+| `0x097080e9` | taker list | 4,130 | 66% | +1.54 | +1.07 | 49% / 51% | 52% | 50% | 165 | pair taker (speed edge) |
+| `0x6fcd89fc` | taker list | 4,006 | 0% | +1.50 | – | 83% / 17% | 37% | 43% | 192 | one-sided maker |
 | `0x815c5881` | taker list | 3,776 | 100% | – | +50.11 | 100% / 0% | 9% | 1% | 63 | directional taker |
+| `0x92d16f94` | taker list | 3,423 | 2% | +1.80 | +4.27 | 100% / 0% | 45% | 47% | 152 | two-sided maker (queue edge) |
 | `0xa716193f` | taker list | 2,981 | 100% | – | +0.94 | 95% / 5% | 10% | 10% | 191 | directional taker |
+| `0xbe6b5706` | taker list | 2,888 | 3% | +1.43 | +5.53 | 100% / 0% | 45% | 48% | 158 | two-sided maker (queue edge) |
+| `0x6738a462` | taker list | 2,825 | 2% | +1.75 | -5.09 | 100% / 0% | 45% | 47% | 158 | two-sided maker (queue edge) |
+| `0xb0a3c4d6` | taker list | 2,744 | 100% | +8.11 | +1.27 | 72% / 28% | 57% | 53% | 191 | pair taker (speed edge) |
+| `0xa7d6191f` | taker list | 2,647 | 0% | +2.33 | – | 49% / 51% | 61% | 45% | 168 | two-sided maker (queue edge) |
+| `0x33352c02` | taker list | 2,621 | 48% | +16.81 | +6.89 | 100% / 0% | 0% | 0% | 357 | mixed |
 | `0xba62d681` | taker list | 2,521 | 83% | +30.42 | +13.72 | 100% / 0% | 45% | 39% | 164 | pair taker (speed edge) |
+| `0x5916ce25` | taker list | 2,519 | 100% | – | +0.35 | 0% / 100% | 62% | 58% | 170 | pair taker (speed edge) |
+| `0x6f7b59fb` | taker list | 2,393 | 100% | – | +3.38 | 100% / 0% | 0% | 0% | 34 | final-seconds taker (speed edge) |
+| `0x42338f0d` | taker list | 2,363 | 2% | +1.36 | -1.05 | 100% / 0% | 46% | 48% | 154 | two-sided maker (queue edge) |
 | `0x5178541f` | taker list | 1,759 | 100% | -100.00 | +13.52 | 100% / 0% | 5% | 7% | 232 | directional taker |
 | `0x22b36065` | taker list | 1,237 | 100% | – | +17.18 | 100% / 0% | 0% | 1% | 295 | directional taker |

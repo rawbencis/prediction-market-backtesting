@@ -1,6 +1,6 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: IN PROGRESS (last update 2026-12-09 02:12 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
+_Status: IN PROGRESS (last update 2026-12-09 02:13 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
 ## 1. First lines
 - **Shadows running, all three `SUB-BAR` (no rule passed its bar):** `dt1-SUB-BAR` (Deribit-implied touch probability vs Polymarket daily touch markets; since 12-09 01:14 UTC), `dv1-SUB-BAR` (the same for the daily "above K" markets; since 00:30), `w3-SUB-BAR` (cheap side ≤ 10¢, BTC/ETH 15m; since 00:30). They run in `tmux -L research`, session `shadows`, one window each; a reboot stops them. First read on or after 12-17. See §4b and `docs/shadows.md`.
@@ -162,7 +162,7 @@ qualify 543
 
 skipped (already dissected) in the top 60: ['129246be', '239e726f']
 
-**What the top wallets are.** Of the 70 wallets extracted (queue ranks 1–58, nine from the taker-led list, three that fail only the 10-day rule), 45 are two-sided makers or maker-led pair builders, almost all on BTC 5m: they trade both sides of the same market, and their taker fills, where they have any, earn less than their maker fills or lose. Seven are directional takers, four are pair or final-seconds takers, the rest one-sided makers or mixed. Footprint of each:
+**What the top wallets are.** Of the 84 wallets extracted (queue ranks 1–58, nine from the taker-led list, three that fail only the 10-day rule, 14 from an ETH/alt-only ranking), about 50 are two-sided makers or maker-led pair builders, almost all on BTC 5m: they trade both sides of the same market, and their taker fills, where they have any, earn less than their maker fills or lose. Seven are directional takers, nine are pair or final-seconds takers, the rest one-sided makers or mixed. Footprint of each:
 
 | wallet | rank | P&L $ | taker share | maker ¢/$ | taker ¢/$ | buys / sells | both sides in | paired | median time left s (5m) | class |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -189,6 +189,7 @@ skipped (already dissected) in the top 60: ['129246be', '239e726f']
 | `0x29efa7c2` | 18 | 11,142 | 0% | +0.96 | – | 0% / 100% | 78% | 75% | 191 | two-sided maker (queue edge) |
 | `0x764fd57b` | 19 | 10,873 | 22% | +3.12 | -7.72 | 100% / 0% | 98% | 85% | 154 | pair builder, maker-led (queue edge) |
 | `0xf3326d8f` | 20 | 10,856 | 0% | +2.26 | – | 100% / 0% | 71% | 58% | 189 | two-sided maker (queue edge) |
+| `0xee65685d` | taker list | 10,546 | 4% | +0.24 | -0.05 | 100% / 0% | 8% | 4% | 86 | one-sided maker |
 | `0x3048d653` | 21 | 10,420 | 22% | +3.03 | +0.55 | 100% / 0% | 82% | 71% | 149 | pair builder, maker-led (queue edge) |
 | `0x80eff2fa` | 22 | 10,373 | 0% | +1.29 | – | 100% / 0% | 98% | 85% | 154 | two-sided maker (queue edge) |
 | `0xe1e556d1` | 23 | 10,200 | 0% | +2.17 | – | 0% / 100% | 92% | 83% | 160 | two-sided maker (queue edge) |
@@ -228,12 +229,25 @@ skipped (already dissected) in the top 60: ['129246be', '239e726f']
 | `0x2a54d7c9` | 56 | 5,380 | 0% | +1.51 | – | 83% / 17% | 36% | 41% | 194 | one-sided maker |
 | `0x095fd7cc` | 57 | 5,314 | 50% | +3.36 | +1.97 | 100% / 0% | 72% | 70% | 164 | pair builder, maker-led (queue edge) |
 | `0xf70c7732` | 58 | 5,306 | 0% | +1.82 | – | 98% / 2% | 12% | 13% | 416 | one-sided maker |
+| `0x48ac40fc` | taker list | 5,278 | 21% | +0.19 | +0.62 | 100% / 0% | 16% | 6% | 109 | mixed |
 | `0x4343e9a7` | taker list | 5,171 | 100% | – | +6.09 | 100% / 0% | 6% | 0% | 357 | directional taker |
 | `0x2277c18f` | taker list | 5,123 | 100% | +0.89 | +0.21 | 100% / 0% | 0% | 0% | 23 | final-seconds taker (speed edge) |
+| `0x0220c836` | taker list | 4,952 | 0% | +1.43 | – | 100% / 0% | 48% | 50% | 153 | two-sided maker (queue edge) |
 | `0x630f2f2f` | taker list | 4,604 | 91% | +31.84 | +8.35 | 99% / 1% | 0% | 1% | 322 | directional taker |
+| `0x097080e9` | taker list | 4,130 | 66% | +1.54 | +1.07 | 49% / 51% | 52% | 50% | 165 | pair taker (speed edge) |
+| `0x6fcd89fc` | taker list | 4,006 | 0% | +1.50 | – | 83% / 17% | 37% | 43% | 192 | one-sided maker |
 | `0x815c5881` | taker list | 3,776 | 100% | – | +50.11 | 100% / 0% | 9% | 1% | 63 | directional taker |
+| `0x92d16f94` | taker list | 3,423 | 2% | +1.80 | +4.27 | 100% / 0% | 45% | 47% | 152 | two-sided maker (queue edge) |
 | `0xa716193f` | taker list | 2,981 | 100% | – | +0.94 | 95% / 5% | 10% | 10% | 191 | directional taker |
+| `0xbe6b5706` | taker list | 2,888 | 3% | +1.43 | +5.53 | 100% / 0% | 45% | 48% | 158 | two-sided maker (queue edge) |
+| `0x6738a462` | taker list | 2,825 | 2% | +1.75 | -5.09 | 100% / 0% | 45% | 47% | 158 | two-sided maker (queue edge) |
+| `0xb0a3c4d6` | taker list | 2,744 | 100% | +8.11 | +1.27 | 72% / 28% | 57% | 53% | 191 | pair taker (speed edge) |
+| `0xa7d6191f` | taker list | 2,647 | 0% | +2.33 | – | 49% / 51% | 61% | 45% | 168 | two-sided maker (queue edge) |
+| `0x33352c02` | taker list | 2,621 | 48% | +16.81 | +6.89 | 100% / 0% | 0% | 0% | 357 | mixed |
 | `0xba62d681` | taker list | 2,521 | 83% | +30.42 | +13.72 | 100% / 0% | 45% | 39% | 164 | pair taker (speed edge) |
+| `0x5916ce25` | taker list | 2,519 | 100% | – | +0.35 | 0% / 100% | 62% | 58% | 170 | pair taker (speed edge) |
+| `0x6f7b59fb` | taker list | 2,393 | 100% | – | +3.38 | 100% / 0% | 0% | 0% | 34 | final-seconds taker (speed edge) |
+| `0x42338f0d` | taker list | 2,363 | 2% | +1.36 | -1.05 | 100% / 0% | 46% | 48% | 154 | two-sided maker (queue edge) |
 | `0x5178541f` | taker list | 1,759 | 100% | -100.00 | +13.52 | 100% / 0% | 5% | 7% | 232 | directional taker |
 | `0x22b36065` | taker list | 1,237 | 100% | – | +17.18 | 100% / 0% | 0% | 1% | 295 | directional taker |
 
@@ -258,6 +272,7 @@ Per wallet or group, with the hypothesis and the verdict:
 | 15 | `0x82aad706`, `0x6630185d` (excluded by the 10-day rule; +$73.6k in 9 days and +$9.9k in 10) | 88–90% of fills are small maker clips; the money is in a few hundred taker clips of 100–2,000 shares on BTC 5m/15m, 30–300 s before the end. `0x82aad706`'s large BTC 5m taker entries: median 104 s left, median price 76¢, 68% with the Binance move since the open, no reaction to the last 0.5–10 s; 43% of its quotes still there at +1 s. 64% of its P&L came on two days; its BTC 5m taker entries alone: +6.5¢/$, market-bootstrap 90% CI [−8.2, +18.8] | Late leader continuation: 60–120 s left, move since the open > 3 bp, buy the leader at 60–97¢ → W7 | **W7 fails at dev, 0 of 12 cells** (largest cell: 120 s left, 3–10 bp, 75–90¢: −0.70¢ [−4.84, +3.12], 244 fills). A size bettor with two very good days |
 | 16 | `0xe419ed7a`, `0xf70c7732` (51, 58) | Pre-open makers: 87–100% maker, buys at 49–50¢ on one side of BTC 5m, 60–150 s before the window opens, 130–390 markets a day, +6.0¢/$ on $69k and +2.8¢/$ on $241k | Before the open nothing has happened yet, so a resting bid near 50¢ might earn the half-spread without being picked off → M2 (all pre-open maker fills) | **No structural edge: M2 shows pre-open maker fills at 47–53¢ earn −0.21¢/share on 545k shares a day** (BTC 5m at 49.5–50.5¢: +0.83¢ [−0.31, +2.04]; under 49.5¢: −0.94¢). These two are above the population by selection of side or by luck; no public signal found for the side |
 | 17 | Queue ranks 31–58 (28 wallets) | Classified by footprint only (table above): 14 two-sided makers, 3 pair builders, 5 one-sided makers, 5 mixed, 1 pair taker; no new directional taker | — | Same classes as the top 30: queue or speed edge; not profiled further |
+| 18 | Top 14 wallets on ETH and alt markets only (same filter, not already in the queue) | P&L $2.4k–$10.5k each in 18 days. By footprint: 6 two-sided makers, 3 pair takers, 2 one-sided makers, 1 final-seconds taker, 2 mixed (`0x33352c02`: +$2.6k, maker fills +16.8¢/$ and taker fills +6.9¢/$ on one side per market) | — | No new class and no wallet large enough to tell from luck; not profiled further |
 
 **Rule tests so far** (fills valued at the book 1,000 ms after the signal, both books ≤ 2 s old, limit = seen ask + 1¢, ≥ 5 shares shown; bootstrap by window):
 
@@ -587,13 +602,13 @@ W3 ranks second only because its loss is small and tightly measured. It is a rul
 - **Fill model:** hypothetical 5-share taker buy, limit = seen ask + 1¢, filled at the ask shown 1,000 ms later if ≤ limit with ≥ 5 shares, and never on a feed that has been silent for 2 s (a PING goes out every second, so a silent socket is detected). The book at +250, +500 and +2,000 ms is logged beside it.
 - **`Linger=no`:** they run in `tmux -L research`, session `shadows`. A reboot or killing that tmux server stops them; nothing restarts them.
 
-Shadow status at 2026-12-09 02:12 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
+Shadow status at 2026-12-09 02:13 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
 
 | shadow | running | decisions | signals | fills at +1 s | settled | errors or stale | market sockets opened | MB/hour | free GiB |
 |---|---|---|---|---|---|---|---|---|---|
 | `dt1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 0 | 1 | 0.55 | 86.0 |
-| `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 0 | 1 | 0.448 | 85.9 |
-| `w3-SUB-BAR` | yes | 12 | 5 | 5 | 3 | 0 | 12 | 0.025 | 85.9 |
+| `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 0 | 1 | 0.448 | 86.0 |
+| `w3-SUB-BAR` | yes | 12 | 5 | 5 | 3 | 0 | 12 | 0.025 | 86.0 |
 
 ## 5. Part D: own ideas
 
