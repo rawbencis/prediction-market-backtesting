@@ -43,6 +43,12 @@ Three paper services from the overnight session of 2026-12-08/09 (`reports/dubli
 - **DV1 and DT1:** the frozen cells give about 1.5 and 3 signals a day, so they cannot reach 150 fills in a week. Registered here, before any shadow data, for each of the two: the primary set is **the first signal of each market with |gap| ≥ 0.05, at whatever horizon it appears** (one trade per market); main read at 150 settled fills or on 2027-01-31, whichever comes first; bar: net ≥ +1.0¢/share at the real ask, 90% CI lower bound > 0 by event-day bootstrap, ≥ 60% of event-days positive. Report Yes buys and No buys separately, reach and dip strikes separately, and the always-Yes and always-No benchmarks from the `quote` rows (in history, dip strikes resolved 6–15¢ above their price and reach strikes 4–9¢ below it, in both regimes). The 12-17 read is descriptive: median spread by strike distance and horizon (`quote` rows), the distribution of model − mid, and the kill check.
 - **Health:** the last `hb` line shows `rows_per_min`, `mb_per_hour`, connects, `errors`, `free_gb`. `tmux -L research attach -t shadows` shows start and error lines.
 
+## Benchmarks registered for the 12-17 read (from the `quote` rows; no parameter to tune)
+In every historical sample read on 12-08/09 upside was overpriced on these markets (report §5, D7). Forward, valued at the real ask at the first `quote` row at or after each horizon mark, 5 shares, fee 0.01·p(1−p), held to resolution:
+- **B1 (dv1 log):** buy No on every "above K" market whose mid is between 20¢ and 80¢, at 24 h before resolution.
+- **B2 (dt1 log):** at 20 h before the end, buy Yes on every dip strike and No on every reach strike whose mid is between 5¢ and 95¢.
+- Report net ¢/share with a 90% CI by event-day bootstrap, for 12-10..12-16. Bar to call it a candidate for a registered holdout: ≥ +1¢/share, lower bound > 0, ≥ 150 trades, ≥ 60% of event-days positive. A week will not reach that; say what it shows and extend.
+
 ## Stopping
 - One: `tmux -L research kill-window -t shadows:<id>`. All: `tmux -L research kill-session -t shadows`.
 - If installed as units: `sudo systemctl disable --now shadow-<id>`.

@@ -1,10 +1,11 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: IN PROGRESS (last update 2026-12-09 01:56 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
+_Status: IN PROGRESS (last update 2026-12-09 02:12 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
 ## 1. First lines
 - **Shadows running, all three `SUB-BAR` (no rule passed its bar):** `dt1-SUB-BAR` (Deribit-implied touch probability vs Polymarket daily touch markets; since 12-09 01:14 UTC), `dv1-SUB-BAR` (the same for the daily "above K" markets; since 00:30), `w3-SUB-BAR` (cheap side ≤ 10¢, BTC/ETH 15m; since 00:30). They run in `tmux -L research`, session `shadows`, one window each; a reboot stops them. First read on or after 12-17. See §4b and `docs/shadows.md`.
 - **The one lead, and its size: DT1.** On the daily touch markets, buying where the option-implied touch probability is ≥ 5¢ away from the Polymarket price made +24.5¢/share [+2.7, +41.8] on the November validation (38 trades), but that was dip buying while BTC fell 30%. On the flat two months before, registered and read once, the same rule made **+3.9¢ [−0.25, +8.0] on 257 trades**: it fails the bar. It stays a `SUB-BAR` shadow to be measured at the real ask.
+- **A pattern to watch, not a result:** on the daily crypto markets upside is overpriced in every sample read tonight. In the flat months, buying No on every "above K" sample made +4.5¢/share and reach strikes resolved 4¢ under their price while dip strikes resolved 6¢ over. It was noticed in the data, so it is not tested; the shadows' minute quotes give a clean forward check from 12-10 (§5, D7).
 - **Deployable on Lighter now: nothing.** Binaries: every family is closed by an existing result (§2). Perps: the two ideas Dublin could test with public data both fail at dev. The Binance-burst signal has +0.1 to +0.5 bp of continuation after a 1 s entry delay against 2–10 bp of cost (D2P, 0 of 24 cells). Funding carry with one leg on Lighter earns 0.4–3.7% a year gross per leg at dev and is negative after rebalancing costs (D3F, 0 of 24 cells).
 - **Top 3 for 12-14:** (1) R-D3 BTC 8 bp: keep the paper arm running through the cut-over, then a 5-share live test; (2) R-D3 BTC 4 bp, same procedure; (3) Lighter × Polymarket arb > 4¢ with the Polymarket leg re-measured. The engine switch is reported by news sites only; Polymarket's own pages confirm three small API changes for 12-14 and say nothing about the 150 ms taker delay (see `2026-12-08-nex-retest-list.md`).
 - **Operator, read this first: the recorders wrote nothing from 2026-12-05 14:00 UTC to 2026-12-08 22:54 UTC, and the wallet census has been off since 2026-12-01 20:00 UTC and is still not writing.**
@@ -536,7 +537,8 @@ W3 ranks second only because its loss is small and tightly measured. It is a rul
 | # | Idea | Plan | Result |
 |---|---|---|---|
 | D6 | Deribit-implied **touch** probability vs Polymarket daily touch markets (DT1) | `frozen/DT1_plan.json`, `DT1_pick.json` | **Not at the bar.** November validation +24.52¢/share [+2.74, +41.77] on 38 trades, but that was mostly the trend: on the flat months before (DT1b, Sep–Oct, registered and read once) the rule makes **+3.92¢ [−0.25, +8.03] on 257 trades, 47% of event-days positive**. `SUB-BAR` shadow. Details below |
-| D1 | Deribit-implied probability vs Polymarket daily strike markets (DV1) | `frozen/DV1_plan.json` | **Not passed**; trend-confounded; `SUB-BAR` shadow. Details below |
+| D1 | Deribit-implied probability vs Polymarket daily strike markets (DV1) | `frozen/DV1_plan.json`, `DV1b_plan.json` | **Not passed, and closed as an edge by the out-of-regime read:** Sep–Oct −5.33¢ [−11.24, +0.58] on 113 trades; the model's log-loss is worse than the market's. Its `SUB-BAR` shadow keeps running as a spread recorder. Details below |
+| D7 | Pattern seen in all four samples, **not tested as a rule**: upside is overpriced on the daily crypto markets | none (in sample everywhere) | Buying No on every "above K" sample made +4.5¢ (Sep–Oct, flat), +8.5¢ and +6.2¢ (November); reach strikes resolved 4–9¢ below their price and dip strikes 6–15¢ above. Forward check in the shadows' `quote` rows |
 | D2 | Perp continuation after the R-D3 burst (D2P) | `frozen/D2P_plan.json` | **Closed at dev, 0 of 24 cells** (§2). The burst is fully in Binance's price one second later: what R-D3 earns on paper is a Polymarket quote that has not moved, not a forecast |
 | D3 | Funding carry with a Lighter leg (D3F) | `frozen/D3F_plan.json` | **Closed at dev, 0 of 24 cells** (§2) |
 | D4 | 1h/4h TWAP series | model written only (`~/hourly-rec` not read) | See below |
@@ -720,6 +722,17 @@ Post-hoc, synchronised timestamps, one trade per market at the first gap ≥ 3¢
 - **The catch:** BTC fell from about $67k to $47k over the sample. Buying No on every sample made +8.46¢ (dev) and +6.17¢ (validation) a share. 68–70% of the rule's trades are No buys, and its Yes buys lost 7.3¢ on dev (and made 10.8¢ on validation, 39 trades). Most of the measured edge is the trend, not the model.
 - **Also assumed, not measured:** a 1¢ half-spread, and that the history's price is a mid one can trade around.
 - **Same staleness flaw as DT1:** the Polymarket point is up to 20 minutes older than the spot used; not re-run, since the trend already explains the result.
+- **DV1b, the out-of-regime test (frozen `DV1b_plan.json`, read once):** the rule registered for the shadow (first gap ≥ 5¢ per market, model and price at the same timestamp) on 1,342 markets resolving 09-01..10-31. **−5.33¢/share [−11.24, +0.58], 113 trades, 52% of event-days positive: fails.** Its Yes buys lost 10.9¢, its No buys made 0.8¢. The model alone is worse than the market: log-loss +0.0162 [+0.0057, +0.0269]. A plain N(d2) with strike-local vol does not beat this market; November was the trend.
+- **What the flat months show instead:** Yes was overpriced by 5.6¢ on average, and buying No on every sample made +4.45¢/share. See D7.
+
+samples 786, event-days 122, markets 286, dates 2026-09-01..2026-10-31; outcome − price -5.6¢; model − price -0.2¢; always buy No +4.45¢/share
+model alone − market log-loss +0.0162 [+0.0057, +0.0269]
+
+| threshold | trades | net ¢/share | 90% CI (event-day bootstrap) | win | mean paid | event-days + | Yes buys: n, ¢ | No buys: n, ¢ | clears the bar |
+|---|---|---|---|---|---|---|---|---|---|
+| 0.05 (the registered cell) | 113 | -5.33 | [-11.24, +0.58] | 60% | 0.65 | 52% of 86 | 59, -10.9 | 54, +0.8 | no |
+| 0.03 (beside it) | 182 | -5.27 | [-9.89, -0.07] | 52% | 0.57 | 47% of 115 | 90, -11.1 | 92, +0.5 | no |
+
 - **Next:** shadow `dv1-SUB-BAR` logs the real bid/ask every minute and takes the rule's trades on paper at the real ask (docs/shadows.md). A rising week is what separates the model from the trend.
 
 dev: samples 368, event-days 48, blend coefficients fitted on dev a=-0.574 b=+0.864 c=+0.446
@@ -778,6 +791,18 @@ mean |p_model - p_pm| = 0.042; corr = 0.989; mean (p_model - p_pm) = -0.016; mea
 - **Head start:** S at the open differs from K whenever the price moved in the minute before; it is already inside ln(S_t / K), so no drift term is added.
 - **Test at the read:** log-loss of the model against the book mid on the dev days, by time left (first quarter, middle, last 5 min, last 60 s). A taker cell is selectable only where the model beats the mid on log-loss with the 90% CI excluding 0. W6 tonight says the 15m book already prices the head start at the open; the expectation for 1h/4h is the same.
 
+### D7: upside is overpriced on the daily crypto markets (pattern, not a tested rule)
+| Sample | Market type | Outcome − price, upside leg | Downside leg | Blind trade against the crowd |
+|---|---|---|---|---|
+| Sep–Oct (BTC $78.7k → $77.5k) | above K | Yes: −5.6¢ | — | buy No on every sample: +4.45¢/share |
+| November dev / validation (BTC −30%) | above K | Yes: −9.6¢ / −7.3¢ | — | +8.46¢ / +6.17¢ |
+| Sep–Oct | touch | reach: −4.3¢ | dip: +5.8¢ | not computed |
+| November dev / validation | touch | reach: −6.3¢ / −8.7¢ | dip: +14.7¢ / +12.7¢ | buy No on every sample: −7.1¢ / −3.8¢ (dips dominate) |
+
+- **Reading:** in the flat months the crowd paid about 5¢ too much for upside and 6¢ too little for downside touches. That is either a long bias of the people who trade these markets or a mild down-drift inside a flat-looking two months; both samples are in hand, so neither can test it.
+- **It was seen, not hypothesised:** every number above comes from data already read tonight. A rule built on it now would be fitted. The honest test is forward: the DV1 and DT1 shadows log every market's bid and ask each minute, so "buy No on above-K at the real ask" and "buy dip-Yes / reach-No" can be valued on 12-10 onward without having been tuned. Registered in `docs/shadows.md` as benchmarks of the 12-17 read.
+- **If it holds, it is the first thing in this project that is not a speed edge:** $0.1–1.8M a day per event, 1–2¢ spreads, 1% fee coefficient, a day to get filled.
+
 ## 6. Frozen files, cells looked at, data read
 
 | Plan | Committed before reading | Cells | Clear the bar | By chance (5% one-sided) | Data read |
@@ -792,6 +817,7 @@ mean |p_model - p_pm| = 0.042; corr = 0.989; mean (p_model - p_pm) = -0.016; mea
 | `frozen/DT1_plan.json`, `DT1_pick.json` | yes (pick frozen after dev, before validation) | 18 rule cells + the forecast test | 0 at the bar (no cell has 150 trades); forecast test passes as frozen, not after the timestamp fix | ~0.9 | Events 11-01..11-24 (dev); validation 11-25..12-07 read once (forecast test, one cell). Post-hoc on both splits afterwards: synchronised timestamps, one trade per market, reach/dip split |
 | `frozen/W7_plan.json` | yes | 12 | 0 | ~0.6 | Snapshots BTC 5m 11-14..22 (dev). Validation not opened |
 | `frozen/DT1b_plan.json` | yes | 1 | 0 (+3.92¢ [−0.25, +8.03], 257 trades) | — | Events 09-01..10-31, read once; 3¢ threshold and splits reported beside it as the plan says |
+| `frozen/DV1b_plan.json` | yes | 1 | 0 (−5.33¢ [−11.24, +0.58], 113 trades) | — | Events resolving 09-01..10-31, read once |
 
 - **Validation reads for the shadow slots (once each):** W1 `L180 r(10,inf] ask[0.60,0.75)` on 11-23..29; W3 `15m L240 ask(0.00,0.10] btc+eth` on 12-01..05.
 - **Descriptive reads (no rule):** census `act` 11-14..12-01; fill context for `0x7d211801` (pm, tr, bn, BTC 5m, 11-14..12-01: the wallet's own fills only); snapshot sampler `out/snap` built for 11-14..12-05 on all assets, **BTC 5m not sampled after 11-29** (rule 4).
