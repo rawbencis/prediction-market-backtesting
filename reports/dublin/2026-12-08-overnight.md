@@ -1,8 +1,9 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: IN PROGRESS (last update 2026-12-09 07:10 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
+_Status: FINAL. Ran 2026-12-08 23:05 → 2026-12-09 08:00 UTC, unattended (last update 2026-12-09 07:36 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
 ## 1. First lines
+- **In one line:** nothing tested tonight is deployable; about 600 cells across 15 frozen plans, and every result that looked good was explained by the market's drift once tested on other months.
 - **Shadows running, all three `SUB-BAR` (no rule passed its bar):** `dt1-SUB-BAR` (Deribit-implied touch probability vs Polymarket daily touch markets; since 12-09 01:14 UTC), `dv1-SUB-BAR` (the same for the daily "above K" markets; since 00:30), `w3-SUB-BAR` (cheap side ≤ 10¢, BTC/ETH 15m; since 00:30). They run in `tmux -L research`, session `shadows`, one window each; a reboot stops them. First read on or after 12-17. See §4b and `docs/shadows.md`.
 - **The one lead, and its size: DT1.** On the daily touch markets, buying where the option-implied touch probability is ≥ 5¢ away from the Polymarket price made +24.5¢/share [+2.7, +41.8] on the November validation (38 trades), but that was dip buying while BTC fell 30%. On the flat two months before, registered and read once, the same rule made **+3.9¢ [−0.25, +8.0] on 257 trades**: it fails the bar. The first hours of real quotes show touch markets 1–2¢ wide at the median and 3–7¢ in the widest third, which eats most of that. It stays a `SUB-BAR` shadow to be measured at the real ask.
 - **A pattern I chased and closed:** in the Sep–Dec samples upside outcomes looked overpriced by 4–6¢ (buying No on every "above K" market made +4.5 to +8.5¢). Tested out of sample on June–August with a parameter-free rule, it loses 3.2¢ [−9.2, +2.9] on 157 trades. It was drift, not a bias (§5, D7).
@@ -680,13 +681,13 @@ Real quotes from the shadows' minute rows, 2026-12-09 00:30 → 06:07 UTC (two-s
 - **Above-K markets:** the median spread is 0.7–1.0¢, so the backtests' 1¢ half-spread was about twice the real cost near the money.
 - **Touch markets:** median 1–2¢ but a quarter of the quotes are 3–4¢ wide and a tenth 4–7¢. A 1¢ half-spread is right at the median and too kind in the tail; DT1's +3.9¢ on the flat months does not survive a 2¢ half-spread on a third of its trades. Five and a half hours of one night; the 12-17 read has the full week.
 
-Shadow status at 2026-12-09 07:10 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
+Shadow status at 2026-12-09 07:36 UTC (from the last heartbeat of each; the counters of dt1 and dv1 restarted at 05:13 UTC; `shadow/summary.py` counts from the logs):
 
 | shadow | running | decisions | signals | fills at +1 s | settled | errors or stale | market sockets opened | MB/hour | free GiB |
 |---|---|---|---|---|---|---|---|---|---|
-| `dt1-SUB-BAR` | yes | 0 | 0 | 0 | 2 | 1 | 2 | 0.612 | 85.3 |
-| `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 1 | 2 | 0.448 | 85.3 |
-| `w3-SUB-BAR` | yes | 50 | 26 | 26 | 26 | 0 | 54 | 0.027 | 85.3 |
+| `dt1-SUB-BAR` | yes | 0 | 0 | 0 | 2 | 1 | 2 | 0.608 | 85.2 |
+| `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 2 | 3 | 0.447 | 85.2 |
+| `w3-SUB-BAR` | yes | 54 | 29 | 29 | 29 | 0 | 58 | 0.027 | 85.2 |
 
 ## 5. Part D: own ideas
 
@@ -1006,8 +1007,12 @@ events 176, markets 1974; share of trade days on which the coin rose over the 24
 ## 7. Disk, load, deviations, operator decisions
 
 ### Disk and load
-- Start 2026-12-08 23:05 UTC: 88 GB free of 145 GB; RAM 3.8 GB (2.4 GB available); load 0.21. `Linger=no`, so shadows will run in `tmux -L research`, session `shadows` (a reboot stops them).
-- Heavy jobs ran one at a time inside `systemd-run --user --scope -p MemoryMax=800M -p CPUQuota=80% nice -n 19`.
+- **Start 2026-12-08 23:05 UTC:** 88 GB free of 145 GB; RAM 3.8 GB (2.4 GB available); load 0.21.
+- **End 2026-12-09 07:36 UTC:** 86 GB free; 2.0 GB RAM available; load 0.5. I wrote about 0.9 GB: `~/overnight-1208/out` 694 MB (snapshots, census tables, extracted wallet fills; not committed), `cache/` 207 MB (public API responses; not committed), `~/shadows` 7 MB. The rest of the 2 GB is the recorders' night. Limit was 2 GB; the 12 GB floor was never near.
+- **Shadows:** about 26 MB a day together (limit 300 MB). `Linger=no`, so they run in `tmux -L research`, session `shadows`; a reboot stops them.
+- **Recorders at the end, untouched by me:** `updown-rec`, `feeds-rec`, `hourly-rec` active and writing (`~/shadow-rec/2026-12-09` has `pm`, `bn`, `tr` for every hour); **`updown-act` still logs `rows=0` and has written no `act` file**; `feeds-rec` still writes `pmbook` only.
+- Heavy jobs ran one at a time inside `systemd-run --user --scope -p MemoryMax=800M -p CPUQuota=80% nice -n 19`; none between 00:12 and 01:10 UTC. No OOM, no job killed.
+- tmux: my sessions were all on `-L research` (`shadows` is the only one left). I did not touch the session named `overnight`.
 
 ### Deviations from the brief
 1. The brief was not on the box at the start. Before it arrived I searched for it by filename and ran one `grep -i brief ~/.bash_history`, which returned no lines; nothing from the history was shown. I also ran `git -C <repo>` with `~` as the working directory. Neither was repeated after reading rules 1 and 7.
@@ -1022,7 +1027,8 @@ events 176, markets 1974; share of trade days on which the coin rose over the 24
 10. Shadow tests ran in tmux windows, not in my foreground. Two of my own test processes outlived their tmux windows for a few minutes and wrote into a test directory; both were killed by PID. They never touched `~/shadows`.
 11. Heavy-job rule: the two-day maker-markout job (M1) and the census passes ran inside the capped scope; network fetches and the shadow tests ran outside it (light). Nothing reading recordings ran between 00:12 and 01:10 UTC.
 12. Shadows `dt1` and `dv1` were restarted at 05:13 UTC with a spread guard (quote no wider than 10¢ at a decision) and restart recovery (docs/shadows.md). The guard is not in the frozen plans: history had prices of traded markets, the live book at the open of a new market does not. No decision had been taken on a wide quote before the change.
-13. Part A: one Tokyo brief was written (`briefs/tokyo-lp1.md`, Lighter perps), not one per row; HP1 and TL1H already have frozen plans on Tokyo.
+13. **I looked at day-one shadow numbers once, at 07:36 UTC,** by running `shadow/summary.py` on the three logs to confirm that signals settle: W3 29 settled fills, −0.45¢/share; DT1 1 settled fill; DV1 none. That was a health check that showed results; it is not a read, changes nothing in the plans, and the registered reads (first on or after 12-17) stand. The earlier spread table used only `quote` rows.
+14. Part A: one Tokyo brief was written (`briefs/tokyo-lp1.md`, Lighter perps), not one per row; HP1 and TL1H already have frozen plans on Tokyo.
 
 ### Operator decisions (questions I could not ask; conservative option taken)
 1. **Restart `updown-act`?** Not done (rule 3). The census is missing from 12-01 20:00 UTC until someone restarts it.
