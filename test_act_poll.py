@@ -1,5 +1,7 @@
 import unittest
-from act_poll import rows, windows
+import tempfile
+from pathlib import Path
+from act_poll import _b, commit, group, load, rows, windows
 from act_rec import ACT_REC
 
 T = {"transaction_hash": "0x" + "ab" * 32, "proxy_wallet": "0x" + "11" * 20, "side": "BUY", "token_id": "1",
@@ -22,6 +24,26 @@ class T1(unittest.TestCase):
         self.assertEqual(sum(1 for x in w if x[1] == 5), 3 * 5)
         self.assertEqual(sum(1 for x in w if x[1] == 15), 5)
         self.assertEqual(w[0][2], 1796841600)
+
+    def test_identity(self):
+        self.assertIsNone(_b("", 20))
+        self.assertIsNone(_b("0x" + "00" * 20, 20))
+        self.assertEqual(rows("btc", 5, 0, [dict(T, proxy_wallet="")], [], 0), [])
+
+    def test_journal_rollback(self):
+        root = Path(tempfile.mkdtemp())
+        by = group(rows("btc", 5, 1796841600, [T], [T], 0))
+        commit(root, "btc-5-1796841600", by)
+        f = root / next(iter(by))
+        n = f.stat().st_size
+        self.assertEqual(load(root), {"btc-5-1796841600"})
+        # simulate a crash: P written, data appended, no D
+        with (root / ".act_poll_done").open("a") as j:
+            j.write(f"P eth-5-1 {next(iter(by))}:{n}\n")
+        with f.open("ab") as h:
+            h.write(b"x" * 10)
+        self.assertEqual(load(root), {"btc-5-1796841600"})
+        self.assertEqual(f.stat().st_size, n)
 
 
 if __name__ == "__main__":
