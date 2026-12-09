@@ -1,1 +1,7 @@
-(filled in after the 20-minute tests)
+| Service (tmux window in `-L research`, session `shadows`) | Rule | Bar status | Started (UTC) | 20-minute test before the start | Log |
+|---|---|---|---|---|---|
+| `dv1-SUB-BAR` | DV1: Deribit-implied probability vs Polymarket daily BTC/ETH strike markets; paper buy of Yes or No at the real ask when model − mid ≥ 3¢ at 24/12/6/3/1 h (frozen cell: ≥ 5¢ at 3 h); a quote row per market per minute | **SUB-BAR** (validation +10.23¢ [−2.09, +22.29] on 21 trades; forecast test not significant; trend-confounded) | 12-09 00:30 | 20 min: 23 rows/min, 0 reconnects, 0 errors, 0.47 MB/hour, 41 MB RAM; signal path exercised with `--selftest` (1 signal, filled at +1 s) | `~/shadows/dv1-SUB-BAR/` |
+| `w3-SUB-BAR` | W3: BTC and ETH 15m, 240 s before the end, buy any side offered at ≤ 10¢ | **SUB-BAR** (validation −1.88¢ [−2.93, −0.72]) | 12-09 00:30 | 21 min: ~2 rows/min, 4 market sockets for 4 windows (0 reconnects), 0 errors, 0.02 MB/hour, 40 MB RAM; 2 decisions, no signal (nothing at ≤ 10¢) | `~/shadows/w3-SUB-BAR/` |
+| `w6-SUB-BAR` | W6: BTC 15m, 10 s before the open, buy the side with a ≥ 2 bp head start against the TWAP strike if its ask ≤ 60¢ | **SUB-BAR** (validation −7.73¢ [−13.67, −1.76]) | 12-09 00:30 | 25 min: ~1.3 rows/min, 0 reconnects, 0 errors, 0.02 MB/hour; 1 decision → 1 signal (head start −4.2 bp, Down at 58¢) → filled at 58¢ at +1 s | `~/shadows/w6-SUB-BAR/` |
+
+Together about 12 MB a day (limit 300 MB). The tests ran in tmux windows with the output on screen rather than in my own foreground, so that I could keep working; the settlement step was checked separately (`common.resolution` on a closed and an open market) because the test runs ended before their windows settled.

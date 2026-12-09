@@ -6,7 +6,11 @@
 
 @@table c_top30
 
-**What the top 30 are.** 20 are pure or near-pure makers on BTC 5m that trade both sides of the same market (sellers of minted pairs or buyers of both sides). Five have a real taker leg. Per wallet:
+**What the top 30 are.** 22 are two-sided makers or maker-led pair builders, almost all on BTC 5m; they trade both sides of the same market and their taker fills, where they have any, earn less than their maker fills or lose. The rest are a handful of takers. Footprint of every wallet extracted (top 30 and nine from the taker-led list):
+
+@@table c_class
+
+Per wallet or group, with the hypothesis and the verdict:
 
 @@table c_wallets
 

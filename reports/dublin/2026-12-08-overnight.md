@@ -1,9 +1,9 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: IN PROGRESS (last update 2026-12-08 23:45 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
+_Status: IN PROGRESS (last update 2026-12-09 00:32 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
 ## 1. First lines
-- **Shadows running:** none yet (Part E starts after the wallet loop; with no rule at the bar so far, the slots will be `SUB-BAR`).
+- **Shadows running since 2026-12-09 00:30 UTC, all three `SUB-BAR` (no rule passed its bar):** `dv1-SUB-BAR` (Deribit-implied probability vs Polymarket daily BTC/ETH strikes), `w3-SUB-BAR` (cheap side ≤ 10¢, BTC/ETH 15m), `w6-SUB-BAR` (head start against the TWAP strike, BTC 15m). They run in `tmux -L research`, session `shadows`, one window each; a reboot stops them. First read on or after 12-17. See §4b and `docs/shadows.md`.
 - **Deployable on Lighter now: nothing.** Binaries: every family is closed by an existing result (§2). Perps: the two ideas Dublin could test with public data both fail at dev. The Binance-burst signal has +0.1 to +0.5 bp of continuation after a 1 s entry delay against 2–10 bp of cost (D2P, 0 of 24 cells). Funding carry with one leg on Lighter earns 0.4–3.7% a year gross per leg at dev and is negative after rebalancing costs (D3F, 0 of 24 cells).
 - **Top 3 for 12-14:** (1) R-D3 BTC 8 bp: keep the paper arm running through the cut-over, then a 5-share live test; (2) R-D3 BTC 4 bp, same procedure; (3) Lighter × Polymarket arb > 4¢ with the Polymarket leg re-measured. The engine switch is reported by news sites only; Polymarket's own pages confirm three small API changes for 12-14 and say nothing about the 150 ms taker delay (see `2026-12-08-nex-retest-list.md`).
 - **Operator, read this first: the recorders wrote nothing from 2026-12-05 14:00 UTC to 2026-12-08 22:54 UTC, and the wallet census has been off since 2026-12-01 20:00 UTC and is still not writing.**
@@ -160,7 +160,51 @@ qualify 543
 
 skipped (already dissected) in the top 60: ['129246be', '239e726f']
 
-**What the top 30 are.** 20 are pure or near-pure makers on BTC 5m that trade both sides of the same market (sellers of minted pairs or buyers of both sides). Five have a real taker leg. Per wallet:
+**What the top 30 are.** 22 are two-sided makers or maker-led pair builders, almost all on BTC 5m; they trade both sides of the same market and their taker fills, where they have any, earn less than their maker fills or lose. The rest are a handful of takers. Footprint of every wallet extracted (top 30 and nine from the taker-led list):
+
+| wallet | rank | P&L $ | taker share | maker ¢/$ | taker ¢/$ | buys / sells | both sides in | paired | median time left s (5m) | class |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `0x7d211801` | 1 | 67,206 | 100% | – | +7.77 | 100% / 0% | 2% | 2% | 211 | directional taker |
+| `0x3725d52f` | 2 | 44,795 | 2% | +1.70 | +6.64 | 100% / 0% | 65% | 61% | 167 | two-sided maker (queue edge) |
+| `0x0dbd0e1d` | 3 | 37,842 | 42% | +3.37 | +2.87 | 94% / 6% | 7% | 5% | 219 | mixed |
+| `0x32ed2e54` | 4 | 34,283 | 2% | +1.38 | +2.30 | 100% / 0% | 66% | 62% | 170 | two-sided maker (queue edge) |
+| `0xc2ad03f7` | 5 | 25,167 | 2% | +1.14 | -0.73 | 100% / 0% | 66% | 62% | 171 | two-sided maker (queue edge) |
+| `0xc53375ff` | 6 | 24,487 | 42% | +1.99 | -0.21 | 100% / 0% | 99% | 88% | 181 | pair builder, maker-led (queue edge) |
+| `0xa7349eac` | 7 | 21,907 | 0% | +2.69 | – | 0% / 100% | 81% | 47% | 169 | two-sided maker (queue edge) |
+| `0x949ff46e` | 8 | 20,770 | 0% | +0.94 | – | 0% / 100% | 99% | 62% | 212 | two-sided maker (queue edge) |
+| `0x56f609c6` | 9 | 19,530 | 0% | +2.06 | – | 0% / 100% | 73% | 31% | 120 | two-sided maker (queue edge) |
+| `0x0ca4e9d2` | 10 | 17,927 | 37% | +2.89 | -0.43 | 100% / 0% | 96% | 84% | 160 | pair builder, maker-led (queue edge) |
+| `0xe29042f5` | 11 | 17,457 | 4% | +1.48 | -4.33 | 100% / 0% | 96% | 86% | 226 | two-sided maker (queue edge) |
+| `0x28703e7e` | 12 | 16,788 | 0% | +1.14 | – | 0% / 100% | 96% | 62% | 160 | two-sided maker (queue edge) |
+| `0x484e5213` | 13 | 15,404 | 0% | +5.03 | – | 0% / 100% | 49% | 44% | 195 | two-sided maker (queue edge) |
+| `0x280e296e` | 14 | 14,836 | 0% | +3.14 | – | 100% / 0% | 70% | 57% | 187 | two-sided maker (queue edge) |
+| `0x855e4848` | 15 | 13,887 | 0% | +2.88 | – | 100% / 0% | 70% | 58% | 187 | two-sided maker (queue edge) |
+| `0x576b0696` | 16 | 12,525 | 82% | +1.39 | +0.61 | 100% / 0% | 54% | 58% | 192 | pair taker (speed edge) |
+| `0xd84403ef` | 17 | 11,881 | 42% | +2.08 | +0.75 | 100% / 0% | 82% | 77% | 132 | pair builder, maker-led (queue edge) |
+| `0x29efa7c2` | 18 | 11,142 | 0% | +0.96 | – | 0% / 100% | 78% | 75% | 191 | two-sided maker (queue edge) |
+| `0x764fd57b` | 19 | 10,873 | 22% | +3.12 | -7.72 | 100% / 0% | 98% | 85% | 154 | pair builder, maker-led (queue edge) |
+| `0xf3326d8f` | 20 | 10,856 | 0% | +2.26 | – | 100% / 0% | 71% | 58% | 189 | two-sided maker (queue edge) |
+| `0x3048d653` | 21 | 10,420 | 22% | +3.03 | +0.55 | 100% / 0% | 82% | 71% | 149 | pair builder, maker-led (queue edge) |
+| `0x80eff2fa` | 22 | 10,373 | 0% | +1.29 | – | 100% / 0% | 98% | 85% | 154 | two-sided maker (queue edge) |
+| `0xe1e556d1` | 23 | 10,200 | 0% | +2.17 | – | 0% / 100% | 92% | 83% | 160 | two-sided maker (queue edge) |
+| `0x18c18e0c` | 24 | 10,125 | 1% | +0.44 | -5.28 | 29% / 71% | 100% | 89% | 205 | two-sided maker (queue edge) |
+| `0x2011550a` | 25 | 10,122 | 0% | +2.68 | – | 100% / 0% | 74% | 56% | 186 | two-sided maker (queue edge) |
+| `0x409add9d` | 26 | 9,072 | 54% | -11.25 | +6.12 | 100% / 0% | 43% | 61% | 171 | mixed |
+| `0xdfb24e97` | 27 | 8,731 | 22% | -0.53 | +19.52 | 100% / 0% | 35% | 8% | 177 | mixed |
+| `0x82775350` | 28 | 8,684 | 1% | +1.29 | -5.16 | 100% / 0% | 83% | 63% | 218 | two-sided maker (queue edge) |
+| `0xcd4a4057` | 29 | 8,584 | 0% | +1.07 | – | 100% / 0% | 96% | 85% | 180 | two-sided maker (queue edge) |
+| `0xe4a4ca44` | 30 | 8,532 | 35% | +2.55 | +0.21 | 100% / 0% | 84% | 74% | 189 | pair builder, maker-led (queue edge) |
+| `0x19b38230` | taker list | 5,784 | 98% | +2.02 | +0.28 | 100% / 0% | 91% | 70% | 194 | pair taker (speed edge) |
+| `0x4343e9a7` | taker list | 5,171 | 100% | – | +6.09 | 100% / 0% | 6% | 0% | 357 | directional taker |
+| `0x2277c18f` | taker list | 5,123 | 100% | +0.89 | +0.21 | 100% / 0% | 0% | 0% | 23 | final-seconds taker (speed edge) |
+| `0x630f2f2f` | taker list | 4,604 | 91% | +31.84 | +8.35 | 99% / 1% | 0% | 1% | 322 | directional taker |
+| `0x815c5881` | taker list | 3,776 | 100% | – | +50.11 | 100% / 0% | 9% | 1% | 63 | directional taker |
+| `0xa716193f` | taker list | 2,981 | 100% | – | +0.94 | 95% / 5% | 10% | 10% | 191 | directional taker |
+| `0xba62d681` | taker list | 2,521 | 83% | +30.42 | +13.72 | 100% / 0% | 45% | 39% | 164 | pair taker (speed edge) |
+| `0x5178541f` | taker list | 1,759 | 100% | -100.00 | +13.52 | 100% / 0% | 5% | 7% | 232 | directional taker |
+| `0x22b36065` | taker list | 1,237 | 100% | – | +17.18 | 100% / 0% | 0% | 1% | 295 | directional taker |
+
+Per wallet or group, with the hypothesis and the verdict:
 
 | # | Wallet (rank) | Profile | Hypothesis | Verdict |
 |---|---|---|---|---|
@@ -351,7 +395,13 @@ W3 ranks second only because its loss is small and tightly measured. It is a rul
 
 ## 4b. Part E: the three shadows
 
-(filled in after the 20-minute tests)
+| Service (tmux window in `-L research`, session `shadows`) | Rule | Bar status | Started (UTC) | 20-minute test before the start | Log |
+|---|---|---|---|---|---|
+| `dv1-SUB-BAR` | DV1: Deribit-implied probability vs Polymarket daily BTC/ETH strike markets; paper buy of Yes or No at the real ask when model − mid ≥ 3¢ at 24/12/6/3/1 h (frozen cell: ≥ 5¢ at 3 h); a quote row per market per minute | **SUB-BAR** (validation +10.23¢ [−2.09, +22.29] on 21 trades; forecast test not significant; trend-confounded) | 12-09 00:30 | 20 min: 23 rows/min, 0 reconnects, 0 errors, 0.47 MB/hour, 41 MB RAM; signal path exercised with `--selftest` (1 signal, filled at +1 s) | `~/shadows/dv1-SUB-BAR/` |
+| `w3-SUB-BAR` | W3: BTC and ETH 15m, 240 s before the end, buy any side offered at ≤ 10¢ | **SUB-BAR** (validation −1.88¢ [−2.93, −0.72]) | 12-09 00:30 | 21 min: ~2 rows/min, 4 market sockets for 4 windows (0 reconnects), 0 errors, 0.02 MB/hour, 40 MB RAM; 2 decisions, no signal (nothing at ≤ 10¢) | `~/shadows/w3-SUB-BAR/` |
+| `w6-SUB-BAR` | W6: BTC 15m, 10 s before the open, buy the side with a ≥ 2 bp head start against the TWAP strike if its ask ≤ 60¢ | **SUB-BAR** (validation −7.73¢ [−13.67, −1.76]) | 12-09 00:30 | 25 min: ~1.3 rows/min, 0 reconnects, 0 errors, 0.02 MB/hour; 1 decision → 1 signal (head start −4.2 bp, Down at 58¢) → filled at 58¢ at +1 s | `~/shadows/w6-SUB-BAR/` |
+
+Together about 12 MB a day (limit 300 MB). The tests ran in tmux windows with the output on screen rather than in my own foreground, so that I could keep working; the settlement step was checked separately (`common.resolution` on a closed and an open market) because the test runs ended before their windows settled.
 
 - **Code and docs:** `shadow/` (framework copied from `rd3_live.py`: book, Gamma lookups, websocket loops; no order code), `docs/shadows.md` (what each tests, plan, fill model, first read ≥ 2026-12-17, bar, how to stop), `deploy/shadow-*-SUB-BAR.service` (for the operator; not installed), `tests/test_overnight_1208.py` (9 tests, all pass).
 - **Fill model:** hypothetical 5-share taker buy, limit = seen ask + 1¢, filled at the ask shown 1,000 ms later if ≤ limit with ≥ 5 shares, and never on a feed that has been silent for 2 s (a PING goes out every second, so a silent socket is detected). The book at +250, +500 and +2,000 ms is logged beside it.
@@ -443,7 +493,9 @@ mean |p_model - p_pm| = 0.042; corr = 0.989; mean (p_model - p_pm) = -0.016; mea
 | `frozen/W3_plan.json` | yes | 24 | 0 | ~1.2 | Snapshots, all assets, 11-14..29 (dev). Validation 12-01..05 not opened |
 | `frozen/W5_plan.json`, `W5b_plan.json` | yes | 24 + 24 | 0 | ~2.4 | `tr` prints 11-14..29 (dev). Validation not opened |
 | `frozen/W6_plan.json` | yes | 24 | 1 at dev, 0 after validation | ~1.2 | Open-time snapshots, all assets, 11-14..29 (dev; BTC 5m 11-14..22); validation read once for one cell: BTC 15m 12-01..05 |
+| `frozen/DV1_plan.json` | yes | 15 rule cells + the forecast test | 0 (no cell has 150 trades) | ~0.75 | Events resolving 11-01..11-24 (dev); validation 11-25..12-08 read once: forecast test and one rule cell. Plus one descriptive check after the reads (Yes / No split and the always-buy-No benchmark) |
 
+- **Validation reads for the shadow slots (once each):** W1 `L180 r(10,inf] ask[0.60,0.75)` on 11-23..29; W3 `15m L240 ask(0.00,0.10] btc+eth` on 12-01..05.
 - **Descriptive reads (no rule):** census `act` 11-14..12-01; fill context for `0x7d211801` (pm, tr, bn, BTC 5m, 11-14..12-01: the wallet's own fills only); snapshot sampler `out/snap` built for 11-14..12-05 on all assets, **BTC 5m not sampled after 11-29** (rule 4).
 - **Not read:** `~/hourly-rec`, `~/rd3-res`, `~/mom-res`, `~/breakout-res`, anything `rd45`; no row of `0xc387c2a4` was looked at (it is in the census totals only).
 - The `frozen_utc` stamps inside W1, W3, W5 are a few minutes ahead of the clock (written from my estimate); the commit times are the reference.
