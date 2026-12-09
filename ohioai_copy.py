@@ -30,7 +30,7 @@ def measured_delay(root, days, fills):
     act = ar.read(root, days)
     if not len(act):
         return None
-    act = act[act["w"] == OHIOAI]
+    act = act[(act["w"] == OHIOAI) & (act["x"] > 0)]  # stream rows only; act_poll.py rows carry x = 0
     got = {}
     for t, lus in zip(act["tx"].tolist(), act["l"].tolist()):
         got.setdefault(t.ljust(32, b"\0").hex(), int(lus) // 1000)  # first sighting of each tx
