@@ -1,6 +1,6 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: FINAL. Ran 2026-12-08 23:05 → 2026-12-09 08:00 UTC, unattended (last update 2026-12-09 07:36 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
+_Status: FINAL. Ran 2026-12-08 23:05 → 2026-12-09 08:00 UTC, unattended (last update 2026-12-09 07:58 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
 ## 1. First lines
 - **In one line:** nothing tested tonight is deployable; 210 cells across 13 frozen plans, and every result that looked good was explained by the market's drift once tested on other months.

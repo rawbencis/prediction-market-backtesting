@@ -1,6 +1,6 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: FINAL. Ran 2026-12-08 23:05 → 2026-12-09 08:00 UTC, unattended (last update 2026-12-09 07:36 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
+_Status: FINAL. Ran 2026-12-08 23:05 → 2026-12-09 08:00 UTC, unattended (last update 2026-12-09 07:58 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
 ## 1. First lines
 - **In one line:** nothing tested tonight is deployable; 210 cells across 13 frozen plans, and every result that looked good was explained by the market's drift once tested on other months.
@@ -681,13 +681,13 @@ Real quotes from the shadows' minute rows, 2026-12-09 00:30 → 06:07 UTC (two-s
 - **Above-K markets:** the median spread is 0.7–1.0¢, so the backtests' 1¢ half-spread was about twice the real cost near the money.
 - **Touch markets:** median 1–2¢ but a quarter of the quotes are 3–4¢ wide and a tenth 4–7¢. A 1¢ half-spread is right at the median and too kind in the tail; DT1's +3.9¢ on the flat months does not survive a 2¢ half-spread on a third of its trades. Five and a half hours of one night; the 12-17 read has the full week.
 
-Shadow status at 2026-12-09 07:36 UTC (from the last heartbeat of each; the counters of dt1 and dv1 restarted at 05:13 UTC; `shadow/summary.py` counts from the logs):
+Shadow status at 2026-12-09 07:58 UTC (from the last heartbeat of each; the counters of dt1 and dv1 restarted at 05:13 UTC; `shadow/summary.py` counts from the logs):
 
 | shadow | running | decisions | signals | fills at +1 s | settled | errors or stale | market sockets opened | MB/hour | free GiB |
 |---|---|---|---|---|---|---|---|---|---|
-| `dt1-SUB-BAR` | yes | 0 | 0 | 0 | 2 | 1 | 2 | 0.608 | 85.2 |
+| `dt1-SUB-BAR` | yes | 0 | 0 | 0 | 2 | 1 | 3 | 0.606 | 85.2 |
 | `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 2 | 3 | 0.447 | 85.2 |
-| `w3-SUB-BAR` | yes | 54 | 29 | 29 | 29 | 0 | 58 | 0.027 | 85.2 |
+| `w3-SUB-BAR` | yes | 58 | 29 | 29 | 29 | 0 | 60 | 0.027 | 85.2 |
 
 ## 5. Part D: own ideas
 
