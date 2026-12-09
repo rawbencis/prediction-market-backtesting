@@ -61,3 +61,9 @@ Every maker fill on BTC 5m on two days (11-19 and 11-26; 1.24M fills with ≥ 35
 - **The average maker is not picked off:** +0.13¢/share after one second, +0.26¢ at settlement, before rebates. A maker buys about half a cent under the mid, and about 0.4¢ of that is gone a second later.
 - **The pair builders keep a full cent** (+1.0¢ at 1 s, +1.9¢ at settlement); the other two groups are at the average and earn their money at settlement on the cheap levels.
 - **Our own resting orders lost 1.1–1.4¢ in the first second** (ledger §2.2, live `f7i` / `bid` arms). So we were about 1.3¢ worse than the average maker and 2.3¢ worse than the best ones on the same book. That gap is queue position and cancel timing, which is exactly what a faster engine changes: it is the number to re-measure after 12-14 (re-test list rows 9 and 10) before any maker replay is believed.
+
+### What the leaderboard's touch traders did on the daily touch markets
+@@table c_touch_wallets
+
+- They are mostly **short** touch (73% of their dollars buy No), the opposite side from DT1's trades, and on the daily BTC/ETH markets they made about +$25k on $2.8M: nothing special. Their leaderboard profits come from elsewhere (weekly, monthly and "before 2027" touch markets) and from the accounting.
+- By position, the same tide as in DT1: long dips +54¢/$, short dips −23¢/$, long reaches −33¢/$, short reaches +12¢/$. In those weeks the direction decided everything.

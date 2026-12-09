@@ -15,18 +15,18 @@ def touch_prob(S, K, sig, tau_s):
     # work in X = +/- ln(S_t/S) so that the barrier is at b > 0; drift of X is m = -v^2/2 for reach, +v^2/2 for dip
     m = -0.5 * v * v if up else 0.5 * v * v
     return min(1.0, N((-b + m) / v) + math.exp(2 * m * b / (v * v)) * N((-b - m) / v))
-def build():
+def build(sfx='', evdir=C, out=None):
     rows = []
     for coin, cur, sym in (('bitcoin', 'BTC', 'BTCUSDT'), ('ethereum', 'ETH', 'ETHUSDT')):
-        kl = pd.read_csv(f'{C}/klhl_{sym}.csv', header=None, names=['t', 'h', 'l', 'c']); kts = kl.t.values; kc = kl.c.values; kh = kl.h.values; klo = kl.l.values
-        db = pd.read_csv(f'{C}/dbt_{cur}.csv', header=None, names=['ts', 'inst', 'iv', 'idx', 'px', 'amt'])
+        kl = pd.read_csv(f'{C}/klhl_{sym}{sfx}.csv', header=None, names=['t', 'h', 'l', 'c']); kts = kl.t.values; kc = kl.c.values; kh = kl.h.values; klo = kl.l.values
+        db = pd.read_csv(f'{C}/dbt_{cur}{sfx}.csv', header=None, names=['ts', 'inst', 'iv', 'idx', 'px', 'amt'])
         sp = db.inst.str.split('-', expand=True)
         def exp_ts(s):
             return int(dt.datetime(2000 + int(s[-2:]), MON[s[-5:-2]], int(s[:-5]), 8, tzinfo=dt.timezone.utc).timestamp())
         emap = {s: exp_ts(s) for s in sp[1].unique()}
         db['E'] = sp[1].map(emap); db['K'] = sp[2].astype(float); db['t'] = db.ts // 1000
         db = db[(db.iv > 5) & (db.iv < 400)].sort_values('t'); dts = db.t.values
-        for f in sorted(glob.glob(f'{C}/evt_what-price-will-{coin}-hit-on-*.json')):
+        for f in sorted(glob.glob(f'{evdir}/evt_what-price-will-{coin}-hit-on-*.json')):
             for m in json.load(open(f)):
                 if not m['tok'] or not m['end'] or not m['closed'] or not m['title']: continue
                 try: op = json.loads(m['op']); y = 1 if op[0] == '1' else 0 if op[1] == '1' else None
@@ -34,7 +34,7 @@ def build():
                 if y is None: continue
                 up = '↑' in m['title']; K = float(re.sub(r'[^0-9.]', '', m['title']))
                 T = int(dt.datetime.fromisoformat(m['end'].replace('Z', '+00:00')).timestamp()); T0 = T - 86400
-                pf = f"{C}/pht_{m['slug']}.json"
+                pf = f"{evdir}/pht_{m['slug']}.json"
                 if not os.path.exists(pf): continue
                 ph = json.load(open(pf))
                 if not ph: continue
@@ -70,7 +70,7 @@ def build():
                     sig = math.sqrt(v / ((T - t) / YR))
                     rows.append((coin, m['end'][:10], m['slug'], 'reach' if up else 'dip', K, h, round(p_pm, 4), S, round(sig, 4), round(touch_prob(S, K, sig, T - t), 4), y, age))
     df = pd.DataFrame(rows, columns=['coin', 'date', 'slug', 'kind', 'K', 'h', 'p_pm', 'S', 'sig', 'p_model', 'y', 'age'])
-    df.to_csv(SAMPLES, index=False); print(len(df)); print(df.groupby(['coin', 'kind', 'h']).size().unstack().to_string())
+    df.to_csv(out or SAMPLES, index=False); print(len(df)); print(df.groupby(['coin', 'kind', 'h']).size().unstack().to_string())
 def ll(p, y):
     p = np.clip(p, 1e-4, 1 - 1e-4); return -(y * np.log(p) + (1 - y) * np.log(1 - p))
 def logit(p):
