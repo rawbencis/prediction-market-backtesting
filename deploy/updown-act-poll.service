@@ -1,0 +1,19 @@
+# Up/down census from the Data API (replaces updown-act: RTDS activity has no crypto up/down trades since 2026-12-01 19:00).
+# Install: sudo cp deploy/updown-act-poll.service /etc/systemd/system/ && sudo systemctl daemon-reload
+#          sudo systemctl disable --now updown-act && sudo systemctl enable --now updown-act-poll
+[Unit]
+Description=Up/down census from Polymarket Data API v2 trades (read-only, no keys)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/dublin-retest/hourly-rec
+ExecStart=/home/ubuntu/shadow-venv/bin/python act_poll.py run --out /home/ubuntu/shadow-rec
+Restart=always
+RestartSec=10
+MemoryMax=300M
+CPUQuota=20%
+
+[Install]
+WantedBy=multi-user.target
