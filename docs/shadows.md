@@ -8,6 +8,9 @@ Three paper services from the overnight session of 2026-12-08/09 (`reports/dubli
 - **Logs:** `~/shadows/<id>/YYYY-MM-DD.jsonl`, one JSON object per line, a new file each UTC day. Events: `start`, `decision`, `signal`, `check`, `fill` / `nofill`, `settle`, `hb` (one a minute), `error`; DV1 also `quote` and `markets`.
 - **Disk guard:** each service stops writing while less than 12 GiB is available on the disk and resumes when space returns (`--min-free-gb 12`).
 
+## Changes after the start
+- **05:13 UTC, `dt1` and `dv1` restarted with two changes** (before the first decision on the new day's markets): a decision now needs a two-sided quote no wider than 10¢ (new markets open with a 0.1¢ bid and a 45¢ ask, whose mid means nothing), logged as `spread`; and after a restart the service reloads unsettled signals and already-decided horizon marks from its own log, so a restart loses nothing but the minute quotes while it is down. Heartbeat counters restart from zero; `shadow/summary.py` counts from the log and is not affected.
+
 ## Fill model (the same for all three)
 1. At the decision time the rule looks at the book. If it signals, a hypothetical 5-share taker buy is logged with limit = seen ask + 1¢.
 2. The order is taken to reach the book **1,000 ms later**. It fills at the ask shown then, if that ask ≤ limit and at least 5 shares are shown.

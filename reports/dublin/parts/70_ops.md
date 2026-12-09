@@ -16,7 +16,8 @@
 9. DT1 and DV1 as frozen compare a Polymarket price up to 20 minutes old with a current spot price. Found after the DT1 validation read; the post-hoc synchronised version is reported beside the frozen one, and DT1b / DV1b use the synchronised version by registration.
 10. Shadow tests ran in tmux windows, not in my foreground. Two of my own test processes outlived their tmux windows for a few minutes and wrote into a test directory; both were killed by PID. They never touched `~/shadows`.
 11. Heavy-job rule: the two-day maker-markout job (M1) and the census passes ran inside the capped scope; network fetches and the shadow tests ran outside it (light). Nothing reading recordings ran between 00:12 and 01:10 UTC.
-12. Part A: one Tokyo brief was written (`briefs/tokyo-lp1.md`, Lighter perps), not one per row; HP1 and TL1H already have frozen plans on Tokyo.
+12. Shadows `dt1` and `dv1` were restarted at 05:13 UTC with a spread guard (quote no wider than 10¢ at a decision) and restart recovery (docs/shadows.md). The guard is not in the frozen plans: history had prices of traded markets, the live book at the open of a new market does not. No decision had been taken on a wide quote before the change.
+13. Part A: one Tokyo brief was written (`briefs/tokyo-lp1.md`, Lighter perps), not one per row; HP1 and TL1H already have frozen plans on Tokyo.
 
 ### Operator decisions (questions I could not ask; conservative option taken)
 1. **Restart `updown-act`?** Not done (rule 3). The census is missing from 12-01 20:00 UTC until someone restarts it.

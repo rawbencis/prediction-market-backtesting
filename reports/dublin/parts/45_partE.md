@@ -20,7 +20,7 @@ W3 ranks second only because its loss is small and tightly measured. It is a rul
 
 @@table e_shadows
 
-- **Code and docs:** `shadow/` (framework copied from `rd3_live.py`: book, Gamma lookups, websocket loops; no order code), `docs/shadows.md` (what each tests, plan, fill model, first read ≥ 2026-12-17, bar, how to stop), `deploy/shadow-*-SUB-BAR.service` (for the operator; not installed), `tests/test_overnight_1208.py` (9 tests, all pass).
+- **Code and docs:** `shadow/` (framework copied from `rd3_live.py`: book, Gamma lookups, websocket loops; no order code), `docs/shadows.md` (what each tests, plan, fill model, first read ≥ 2026-12-17, bar, how to stop), `deploy/shadow-*-SUB-BAR.service` (for the operator; not installed), `tests/test_overnight_1208.py` (10 tests, all pass).
 - **Fill model:** hypothetical 5-share taker buy, limit = seen ask + 1¢, filled at the ask shown 1,000 ms later if ≤ limit with ≥ 5 shares, and never on a feed that has been silent for 2 s (a PING goes out every second, so a silent socket is detected). The book at +250, +500 and +2,000 ms is logged beside it.
 - **`Linger=no`:** they run in `tmux -L research`, session `shadows`. A reboot or killing that tmux server stops them; nothing restarts them.
 

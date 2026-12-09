@@ -28,6 +28,7 @@ import common as C  # noqa: E402
 
 SIZE = 5.0
 THETA_LOG = 0.03
+MAX_SPREAD = 0.10   # a decision needs a real two-sided quote: Yes ask - Yes bid <= 10c (new markets open 40c wide)
 # mode -> horizons (h before the end), frozen cell (theta, h), plan, look-ahead window for markets (h)
 MODES = {
     "above": dict(hs=(24, 12, 6, 3, 1), cell=(0.05, 3), plan="frozen/DV1_plan.json", rule="dv1", ahead=30),
@@ -175,6 +176,34 @@ class DV1:
         b, bsz = bk.best_bid()
         return a, asz, b, bsz
 
+    def recover(self):
+        """After a restart: signals logged in the last 3 daily files that have no settle row go back to pending,
+        and horizon marks already decided are not decided again."""
+        sig, paid, settled = {}, {}, set()
+        for f in sorted(self.log.dir.glob("*.jsonl"))[-3:]:
+            for line in open(f):
+                try:
+                    e = json.loads(line)
+                except Exception:
+                    continue
+                k = (e.get("slug"), e.get("h"))
+                ev = e.get("ev")
+                if ev == "decision":
+                    self.done.add(k)
+                elif ev == "signal":
+                    sig[k] = e
+                elif ev == "fill":
+                    paid[k] = e.get("paid")
+                elif ev in ("settle", "unsettled"):
+                    settled.add(k)
+        for k, e in sig.items():
+            if k in settled or "T" not in e:
+                continue
+            e = dict(e)
+            e["paid"] = paid.get(k)
+            self.pending.append(e)
+        return len(self.pending)
+
     async def refresh(self):
         loop = asyncio.get_running_loop()
         while True:
@@ -296,9 +325,10 @@ class DV1:
         na, nas, nb, _ = self.quote(m["no"])
         mid = (ya + yb) / 2 if ya is not None and yb is not None else None
         self.n["decisions"] += 1
-        ok = fresh and mid is not None and 0.05 <= mid <= 0.95
+        spread = None if mid is None else round(ya - yb, 4)
+        ok = fresh and mid is not None and 0.05 <= mid <= 0.95 and spread <= MAX_SPREAD + 1e-9
         gap = None if mid is None else p - mid
-        self.log("decision", slug=m["slug"], h=h, p_model=round(p, 4), mid=mid, gap=None if gap is None else round(gap, 4), fresh=fresh, eligible=ok)
+        self.log("decision", slug=m["slug"], h=h, p_model=round(p, 4), mid=mid, spread=spread, gap=None if gap is None else round(gap, 4), fresh=fresh, eligible=ok)
         if not ok or abs(gap) < THETA_LOG:
             return
         side = "yes" if gap > 0 else "no"
@@ -367,7 +397,8 @@ class DV1:
             r0 = self.log.rows
 
     async def run(self):
-        self.log("start", rule=self.cfg["rule"], mode=self.a.mode, plan=self.cfg["plan"], cell=f"theta={self.cfg['cell'][0]} h={self.cfg['cell'][1]}", size=SIZE, fill_at_ms=C.FILL_AT_MS, fresh_ms=C.FRESH_MS,
+        recovered = self.recover()
+        self.log("start", rule=self.cfg["rule"], mode=self.a.mode, recovered_pending=recovered, max_spread=MAX_SPREAD, plan=self.cfg["plan"], cell=f"theta={self.cfg['cell'][0]} h={self.cfg['cell'][1]}", size=SIZE, fill_at_ms=C.FILL_AT_MS, fresh_ms=C.FRESH_MS,
                  min_free_gb=self.a.min_free_gb, paper=True)
         await asyncio.gather(*[asyncio.create_task(x) for x in (self.refresh(), self.pm(), self.cycle(), self.settle(), self.heartbeat())])
 

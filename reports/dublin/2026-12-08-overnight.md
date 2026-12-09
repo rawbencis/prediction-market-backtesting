@@ -1,6 +1,6 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: IN PROGRESS (last update 2026-12-09 04:08 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
+_Status: IN PROGRESS (last update 2026-12-09 05:13 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
 ## 1. First lines
 - **Shadows running, all three `SUB-BAR` (no rule passed its bar):** `dt1-SUB-BAR` (Deribit-implied touch probability vs Polymarket daily touch markets; since 12-09 01:14 UTC), `dv1-SUB-BAR` (the same for the daily "above K" markets; since 00:30), `w3-SUB-BAR` (cheap side ≤ 10¢, BTC/ETH 15m; since 00:30). They run in `tmux -L research`, session `shadows`, one window each; a reboot stops them. First read on or after 12-17. See §4b and `docs/shadows.md`.
@@ -663,17 +663,17 @@ W3 ranks second only because its loss is small and tightly measured. It is a rul
 - Together about 26 MB a day (limit 300 MB).
 - The tests ran in tmux windows with the output on screen rather than in my own foreground, so that I could keep working. The settlement step was checked separately (`common.resolution` on a closed and an open market), because the test runs ended before their windows settled.
 
-- **Code and docs:** `shadow/` (framework copied from `rd3_live.py`: book, Gamma lookups, websocket loops; no order code), `docs/shadows.md` (what each tests, plan, fill model, first read ≥ 2026-12-17, bar, how to stop), `deploy/shadow-*-SUB-BAR.service` (for the operator; not installed), `tests/test_overnight_1208.py` (9 tests, all pass).
+- **Code and docs:** `shadow/` (framework copied from `rd3_live.py`: book, Gamma lookups, websocket loops; no order code), `docs/shadows.md` (what each tests, plan, fill model, first read ≥ 2026-12-17, bar, how to stop), `deploy/shadow-*-SUB-BAR.service` (for the operator; not installed), `tests/test_overnight_1208.py` (10 tests, all pass).
 - **Fill model:** hypothetical 5-share taker buy, limit = seen ask + 1¢, filled at the ask shown 1,000 ms later if ≤ limit with ≥ 5 shares, and never on a feed that has been silent for 2 s (a PING goes out every second, so a silent socket is detected). The book at +250, +500 and +2,000 ms is logged beside it.
 - **`Linger=no`:** they run in `tmux -L research`, session `shadows`. A reboot or killing that tmux server stops them; nothing restarts them.
 
-Shadow status at 2026-12-09 04:08 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
+Shadow status at 2026-12-09 05:13 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
 
 | shadow | running | decisions | signals | fills at +1 s | settled | errors or stale | market sockets opened | MB/hour | free GiB |
 |---|---|---|---|---|---|---|---|---|---|
-| `dt1-SUB-BAR` | yes | 27 | 2 | 1 | 0 | 2 | 3 | 0.551 | 85.4 |
-| `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 1 | 2 | 0.447 | 85.4 |
-| `w3-SUB-BAR` | yes | 26 | 14 | 14 | 14 | 0 | 29 | 0.027 | 85.4 |
+| `dt1-SUB-BAR` | yes | 27 | 2 | 1 | 0 | 2 | 4 | 0.537 | 85.3 |
+| `dv1-SUB-BAR` | yes | 22 | 1 | 0 | 0 | 1 | 2 | 0.448 | 85.3 |
+| `w3-SUB-BAR` | yes | 36 | 20 | 20 | 18 | 0 | 37 | 0.027 | 85.3 |
 
 ## 5. Part D: own ideas
 
@@ -1008,7 +1008,8 @@ events 176, markets 1974; share of trade days on which the coin rose over the 24
 9. DT1 and DV1 as frozen compare a Polymarket price up to 20 minutes old with a current spot price. Found after the DT1 validation read; the post-hoc synchronised version is reported beside the frozen one, and DT1b / DV1b use the synchronised version by registration.
 10. Shadow tests ran in tmux windows, not in my foreground. Two of my own test processes outlived their tmux windows for a few minutes and wrote into a test directory; both were killed by PID. They never touched `~/shadows`.
 11. Heavy-job rule: the two-day maker-markout job (M1) and the census passes ran inside the capped scope; network fetches and the shadow tests ran outside it (light). Nothing reading recordings ran between 00:12 and 01:10 UTC.
-12. Part A: one Tokyo brief was written (`briefs/tokyo-lp1.md`, Lighter perps), not one per row; HP1 and TL1H already have frozen plans on Tokyo.
+12. Shadows `dt1` and `dv1` were restarted at 05:13 UTC with a spread guard (quote no wider than 10¢ at a decision) and restart recovery (docs/shadows.md). The guard is not in the frozen plans: history had prices of traded markets, the live book at the open of a new market does not. No decision had been taken on a wide quote before the change.
+13. Part A: one Tokyo brief was written (`briefs/tokyo-lp1.md`, Lighter perps), not one per row; HP1 and TL1H already have frozen plans on Tokyo.
 
 ### Operator decisions (questions I could not ask; conservative option taken)
 1. **Restart `updown-act`?** Not done (rule 3). The census is missing from 12-01 20:00 UTC until someone restarts it.

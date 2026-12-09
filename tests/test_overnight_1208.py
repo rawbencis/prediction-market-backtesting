@@ -109,6 +109,21 @@ def test_dv1_surface_and_interpolation():
     assert abs(dv1.iv_at(smile, 47000) - 0.755) < 1e-9 and dv1.iv_at(smile, 40000) == 0.81 and dv1.iv_at(smile, 60000) == 0.70
 
 
+def test_dv1_recover_pending_after_restart(tmp_path=None):
+    import argparse, json, tempfile
+    d = tempfile.mkdtemp()
+    rows = [dict(ev="decision", slug="a", h=3), dict(ev="signal", slug="a", h=3, side="yes", seen_ask=0.4, T=1, gap=0.06, in_cell=True),
+            dict(ev="fill", slug="a", h=3, paid=0.41), dict(ev="signal", slug="b", h=3, side="no", seen_ask=0.3, T=1, gap=-0.05, in_cell=True),
+            dict(ev="nofill", slug="b", h=3), dict(ev="signal", slug="c", h=6, side="yes", seen_ask=0.2, T=1, gap=0.04, in_cell=False),
+            dict(ev="fill", slug="c", h=6, paid=0.2), dict(ev="settle", slug="c", h=6, win=1.0)]
+    with open(f"{d}/2026-12-09.jsonl", "w") as f:
+        f.write("".join(json.dumps(r) + "\n" for r in rows) + "not json\n")
+    x = dv1.DV1(argparse.Namespace(mode="above", dir=d, min_free_gb=0.0, selftest=False))
+    assert x.recover() == 2
+    assert {(p["slug"], p["paid"]) for p in x.pending} == {("a", 0.41), ("b", None)}
+    assert ("a", 3) in x.done and ("c", 6) not in x.done   # decisions are not repeated; c had no decision row
+
+
 def test_d2p_signal_and_debounce():
     import d2p_burst as B
     ts = np.arange(0, 6_000_000, 100_000, dtype="i8")          # one trade every 100 ms for 6 s
