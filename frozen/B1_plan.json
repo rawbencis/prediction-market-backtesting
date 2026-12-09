@@ -1,0 +1,11 @@
+{
+  "id": "B1", "frozen_utc": "2026-12-09T02:24Z",
+  "title": "Out-of-sample test of the 'upside is overpriced' pattern (report D7) on the daily above-K markets of 2026-06-01..2026-08-31",
+  "why": "On Sep-Dec, buying No on every above-K sample made +4.5 to +8.5c/share. It was noticed in the data, so those months cannot test it. June-August has not been looked at in any form. The rule has no parameter to tune; it is the benchmark registered in docs/shadows.md for the dv1 shadow.",
+  "rule": "For every 'bitcoin-above-on-<date>' and 'ethereum-above-on-<date>' market: at 24 h before resolution take the Polymarket price (last CLOB prices-history point at or before, no older than 20 min). If 0.20 <= price <= 0.80, buy No at 1 - price + 1c, fee 0.01*p*(1-p), hold to resolution. One trade per market.",
+  "cells": 1,
+  "also_reported": "mean(outcome - price) on the same samples; the same rule by coin; the split by whether the coin rose or fell over the 24 h of each trade (Binance 1m closes); the coin's total move over the period; the rule at 12 h; price bands 20-40, 40-60, 60-80.",
+  "data": {"period": "events resolving 2026-06-01..2026-08-31, read once", "sources": "Gamma events, CLOB prices-history, Binance spot 1m klines; cache/d1/c"},
+  "bar": "net >= +1.0c/share, 90% CI lower bound > 0 (bootstrap by event-day, 2000 draws), >= 150 trades, >= 60% of event-days positive. A pass makes B1 a candidate for a registered forward holdout on the dv1 shadow's quotes (real ask); a fail closes D7 for the above-K markets.",
+  "chance": "one cell, read once."
+}
