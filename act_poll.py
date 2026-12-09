@@ -181,8 +181,13 @@ def windows(t0, t1):
     return sorted(out, key=lambda x: x[2] + x[1] * 60)
 
 
+def market(slug):
+    """Gamma hides closed markets unless closed=true is passed; try that first (every window we poll has ended)."""
+    return get(GAMMA + slug + "&closed=true") or get(GAMMA + slug)
+
+
 def fetch(a, tf, ep):
-    m = get(GAMMA + f"{a}-updown-{tf}m-{ep}")
+    m = market(f"{a}-updown-{tf}m-{ep}")
     if not m:
         return None
     cid = m[0].get("conditionId")
@@ -207,9 +212,10 @@ def loop(root, t_from, t_to=None):
                 continue
             try:
                 by = fetch(a, tf, ep)
-                if by is None:
+                if by is None:  # not on Gamma (yet): retry on the next pass, never marked done
                     miss += 1
-                    journal(root, "D " + sl)
+                    failed.append(sl)
+                    continue
                 else:
                     n_rows += commit(root, sl, by)
             except Exception as e:  # noqa: BLE001
@@ -248,7 +254,9 @@ if __name__ == "__main__":
     os.nice(5)
     if a.cmd == "check":
         ep = (int(time.time()) // 300 - 2) * 300
-        m = get(GAMMA + f"btc-updown-5m-{ep}")
+        sl = f"btc-updown-5m-{ep}"
+        print("gamma closed=true:", len(get(GAMMA + sl + "&closed=true")), " plain:", len(get(GAMMA + sl)))
+        m = market(sl)
         cid = m[0]["conditionId"] if m else None
         al, tk = (trades(cid, False), trades(cid, True)) if cid else ([], [])
         r = rows("btc", 5, ep, al, tk, 0)
