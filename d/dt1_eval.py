@@ -1,6 +1,8 @@
 """DT1: build samples (out/dt1_samples.csv) and evaluate. usage: dt1_eval.py build | dev | val [theta h]"""
 import sys, os, json, glob, math, re, datetime as dt, numpy as np, pandas as pd
 C = 'cache/d1'; HS = [20, 16, 12, 8, 4, 2]
+SYNC = os.environ.get('DT1_SYNC') == '1'   # post-hoc check: model evaluated at the time of the Polymarket price point
+SAMPLES = 'out/dt1_samples_sync.csv' if SYNC else 'out/dt1_samples.csv'
 MON = {m: i + 1 for i, m in enumerate(['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'])}
 N = lambda x: 0.5 * (1 + math.erf(x / math.sqrt(2)))
 YR = 365.0 * 86400
@@ -43,6 +45,8 @@ def build():
                     if j < 0 or t - pt[j] > 1200: continue
                     p_pm = pp[j]
                     if not (0.05 <= p_pm <= 0.95): continue
+                    age = t - pt[j]
+                    if SYNC: t = int(pt[j])
                     k0, k1 = np.searchsorted(kts, T0), np.searchsorted(kts, t - 60, side='right')
                     if k1 <= k0 or t - 60 - kts[k1 - 1] > 300: continue
                     if (up and kh[k0:k1].max() >= K) or ((not up) and klo[k0:k1].min() <= K): continue   # already touched
@@ -64,9 +68,9 @@ def build():
                     else: v = e1.sig.iloc[-1] ** 2 * (T - t) / YR
                     if not v > 0: continue
                     sig = math.sqrt(v / ((T - t) / YR))
-                    rows.append((coin, m['end'][:10], m['slug'], 'reach' if up else 'dip', K, h, round(p_pm, 4), S, round(sig, 4), round(touch_prob(S, K, sig, T - t), 4), y))
-    df = pd.DataFrame(rows, columns=['coin', 'date', 'slug', 'kind', 'K', 'h', 'p_pm', 'S', 'sig', 'p_model', 'y'])
-    df.to_csv('out/dt1_samples.csv', index=False); print(len(df)); print(df.groupby(['coin', 'kind', 'h']).size().unstack().to_string())
+                    rows.append((coin, m['end'][:10], m['slug'], 'reach' if up else 'dip', K, h, round(p_pm, 4), S, round(sig, 4), round(touch_prob(S, K, sig, T - t), 4), y, age))
+    df = pd.DataFrame(rows, columns=['coin', 'date', 'slug', 'kind', 'K', 'h', 'p_pm', 'S', 'sig', 'p_model', 'y', 'age'])
+    df.to_csv(SAMPLES, index=False); print(len(df)); print(df.groupby(['coin', 'kind', 'h']).size().unstack().to_string())
 def ll(p, y):
     p = np.clip(p, 1e-4, 1 - 1e-4); return -(y * np.log(p) + (1 - y) * np.log(1 - p))
 def logit(p):
@@ -85,7 +89,7 @@ def rule(x, rng):
     return x, np.percentile(bs, [5, 95])
 def main():
     if sys.argv[1] == 'build': return build()
-    df = pd.read_csv('out/dt1_samples.csv'); df['ev'] = df.coin + df.date
+    df = pd.read_csv(SAMPLES); df['ev'] = df.coin + df.date
     dev = df[df.date <= '2026-11-25']; val = df[df.date >= '2026-11-26']   # end dates: the ET day D ends on D+1 05:00 UTC
     X = lambda d: np.column_stack([np.ones(len(d)), logit(d.p_pm.values), logit(d.p_model.values) - logit(d.p_pm.values)])
     b = fit(X(dev), dev.y.values.astype(float)); rng = np.random.default_rng(1208)

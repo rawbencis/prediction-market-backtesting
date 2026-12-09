@@ -2,11 +2,40 @@
 
 | # | Idea | Plan | Result |
 |---|---|---|---|
-| D1 | Deribit-implied probability vs Polymarket daily strike markets (DV1) | `frozen/DV1_plan.json` | **Not passed; best lead of the night, now a `SUB-BAR` shadow.** Details below |
+| D6 | Deribit-implied **touch** probability vs Polymarket daily touch markets (DT1) | `frozen/DT1_plan.json`, `DT1_pick.json` | **Not at the bar. Positive out of sample (validation +24.52¢/share [+2.74, +41.77], 38 trades), but the profit is one bet: buying dips in a month when BTC fell 30%.** `SUB-BAR` shadow. Details below |
+| D1 | Deribit-implied probability vs Polymarket daily strike markets (DV1) | `frozen/DV1_plan.json` | **Not passed**; trend-confounded; `SUB-BAR` shadow. Details below |
 | D2 | Perp continuation after the R-D3 burst (D2P) | `frozen/D2P_plan.json` | **Closed at dev, 0 of 24 cells** (§2). The burst is fully in Binance's price one second later: what R-D3 earns on paper is a Polymarket quote that has not moved, not a forecast |
 | D3 | Funding carry with a Lighter leg (D3F) | `frozen/D3F_plan.json` | **Closed at dev, 0 of 24 cells** (§2) |
 | D4 | 1h/4h TWAP series | model written only (`~/hourly-rec` not read) | See below |
 | D5 | Head start against the TWAP strike before the open | `frozen/W6_plan.json` | Came out of the wallet scout; **failed validation** (§4) |
+
+### D6 / DT1: daily touch markets ("What price will Bitcoin hit on <date>?") against Deribit
+- **Where it came from:** the wallet scout. The public crypto leaderboard's real winners put 50–100% of their dollars into touch markets (§4). Each event has 14–16 strikes, reach and dip, resolves Yes at the first Binance 1m high or low through the strike within the ET day, trades about $1.3M a day on BTC, and charges 0.01·p(1−p).
+- **Data:** 1,110 markets, 11-01..12-07 (Gamma, CLOB price history at 10-minute steps), the Deribit option trades and Binance 1m candles (with highs and lows). 1,199 samples at 20 / 16 / 12 / 8 / 4 / 2 h before the end with the price between 5¢ and 95¢ and the strike not yet touched. Dev = 48 event-days, validation = 26.
+- **Model:** touch probability of a log-normal path, vol from recent Deribit trades near the strike (same vol code as DV1).
+- **As frozen:** every one of the 18 dev cells is positive (+1.5 to +46.6¢/share); none has 150 trades. Forecast test on validation: the blend's log-loss is 0.0476 below the market's, 90% CI [−0.0988, −0.0007], so it passes. Rule cell (gap ≥ 5¢ at 20 h; picked among cells with ≥ 50 dev trades, see `DT1_pick.json`): dev +21.13¢ [+7.92, +33.74] on 52 trades; **validation, read once, +24.52¢ [+2.74, +41.77] on 38 trades**, 53% of event-days positive.
+- **What I found wrong with my own test after the read.** The Polymarket price point is on average 10 minutes older than the spot price the model used (up to 20). That favours the model. With both taken at the price point's timestamp (post-hoc, same code, `DT1_SYNC=1`):
+  - forecast test, validation: −0.0286 [−0.0818, +0.0199]: **no longer significant**;
+  - the frozen cell: dev +10.38¢ [−2.55, +25.39] on 33 trades, validation +31.53¢ [+7.32, +48.61] on 27;
+  - one trade per market at the first gap ≥ 3¢: dev +7.70¢ [+0.53, +14.97] on 161 trades, validation +12.69¢ [+4.13, +21.11] on 122 (62% of event-days positive); at ≥ 5¢: +9.23¢ [+0.14, +18.93] on 88 and +14.21¢ [+1.27, +27.15] on 72.
+- **The split that decides how to read it** (post-hoc table below): the profit is the **dip-Yes buys**, +15.0¢ on 102 trades (dev) and +17.2¢ on 74 (validation). Over the same weeks every dip sample resolved 14.7¢ and 12.7¢ above its price, so buying any dip blindly made about the same. The model's **reach-Yes buys lost** 9.2¢ and 7.3¢ (23 and 20 trades); reach-No buys made +0.2¢ and +17.3¢. The model did lean the right way (it put dips 3¢ above the market and reaches level with it, which is what the options' downside skew says), but a 30% fall in five weeks is enough to explain the result without it.
+- **Why it is not a candidate.** (1) Under 150 trades in every frozen cell. (2) One regime, one direction, as above. (3) Skewed payoff (paid 23–35¢, won 33–59%): event-days positive near 50%, bar 60%. (4) Mid + 1¢ is assumed; tonight's live quotes near the money are 1¢ wide. (5) The forecast test passes only with the stale price points.
+- **What would make it real:** the same sign in a flat or rising week, and on reach strikes. Live tonight the pattern is still there: Polymarket's touch prices sit below the option-implied touch probability on the near strikes, most early in the day. Live at 00:53 UTC with 4 h left: ETH dip to 1,400: model 17.5%, market 11 / 12¢; BTC dip to 46k: model 8.7%, market 4 / 5¢.
+- **Next:** shadow `dt1-SUB-BAR` (real bid/ask each minute; paper trades at the real ask, filled at +1 s). Read as registered in `docs/shadows.md`: first signal per market with a gap ≥ 5¢, 150 settled fills or 2027-01-31.
+
+@@table dt1_dev
+
+Validation, read once (frozen version):
+
+@@table dt1_val
+
+Post-hoc check with model and market price at the same timestamp (dev, then the validation cell):
+
+@@table dt1_sync_dev
+
+@@table dt1_sync_val
+
+@@table dt1_split
 
 ### D1 / DV1: daily "Bitcoin above K" and "Ethereum above K" markets against Deribit
 - **Why here:** these markets resolve once a day (17:00 UTC, Binance 1m close), trade $0.1–1.8M per event, charge 0.01·p(1−p), and are priced over hours, not milliseconds. The live quotes seen tonight are 1–2¢ wide near the money.
@@ -16,6 +45,7 @@
 - **Rule test: no cell reaches 150 trades.** Dev cell with the highest lower bound (gap ≥ 5¢, 3 h before): +13.13¢/share [+3.23, +22.45] on 44 trades. Validation, read once: +10.23¢ [−2.09, +22.29] on 21 trades.
 - **The catch:** BTC fell from about $67k to $47k over the sample. Buying No on every sample made +8.46¢ (dev) and +6.17¢ (validation) a share. 68–70% of the rule's trades are No buys, and its Yes buys lost 7.3¢ on dev (and made 10.8¢ on validation, 39 trades). Most of the measured edge is the trend, not the model.
 - **Also assumed, not measured:** a 1¢ half-spread, and that the history's price is a mid one can trade around.
+- **Same staleness flaw as DT1:** the Polymarket point is up to 20 minutes older than the spot used; not re-run, since the trend already explains the result.
 - **Next:** shadow `dv1-SUB-BAR` logs the real bid/ask every minute and takes the rule's trades on paper at the real ask (docs/shadows.md). A rising week is what separates the model from the trend.
 
 @@table dv1_dev

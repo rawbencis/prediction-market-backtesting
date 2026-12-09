@@ -460,11 +460,153 @@ Together about 12 MB a day (limit 300 MB). The tests ran in tmux windows with th
 
 | # | Idea | Plan | Result |
 |---|---|---|---|
-| D1 | Deribit-implied probability vs Polymarket daily strike markets (DV1) | `frozen/DV1_plan.json` | **Not passed; best lead of the night, now a `SUB-BAR` shadow.** Details below |
+| D6 | Deribit-implied **touch** probability vs Polymarket daily touch markets (DT1) | `frozen/DT1_plan.json`, `DT1_pick.json` | **Not at the bar. Positive out of sample (validation +24.52¢/share [+2.74, +41.77], 38 trades), but the profit is one bet: buying dips in a month when BTC fell 30%.** `SUB-BAR` shadow. Details below |
+| D1 | Deribit-implied probability vs Polymarket daily strike markets (DV1) | `frozen/DV1_plan.json` | **Not passed**; trend-confounded; `SUB-BAR` shadow. Details below |
 | D2 | Perp continuation after the R-D3 burst (D2P) | `frozen/D2P_plan.json` | **Closed at dev, 0 of 24 cells** (§2). The burst is fully in Binance's price one second later: what R-D3 earns on paper is a Polymarket quote that has not moved, not a forecast |
 | D3 | Funding carry with a Lighter leg (D3F) | `frozen/D3F_plan.json` | **Closed at dev, 0 of 24 cells** (§2) |
 | D4 | 1h/4h TWAP series | model written only (`~/hourly-rec` not read) | See below |
 | D5 | Head start against the TWAP strike before the open | `frozen/W6_plan.json` | Came out of the wallet scout; **failed validation** (§4) |
+
+### D6 / DT1: daily touch markets ("What price will Bitcoin hit on <date>?") against Deribit
+- **Where it came from:** the wallet scout. The public crypto leaderboard's real winners put 50–100% of their dollars into touch markets (§4). Each event has 14–16 strikes, reach and dip, resolves Yes at the first Binance 1m high or low through the strike within the ET day, trades about $1.3M a day on BTC, and charges 0.01·p(1−p).
+- **Data:** 1,110 markets, 11-01..12-07 (Gamma, CLOB price history at 10-minute steps), the Deribit option trades and Binance 1m candles (with highs and lows). 1,199 samples at 20 / 16 / 12 / 8 / 4 / 2 h before the end with the price between 5¢ and 95¢ and the strike not yet touched. Dev = 48 event-days, validation = 26.
+- **Model:** touch probability of a log-normal path, vol from recent Deribit trades near the strike (same vol code as DV1).
+- **As frozen:** every one of the 18 dev cells is positive (+1.5 to +46.6¢/share); none has 150 trades. Forecast test on validation: the blend's log-loss is 0.0476 below the market's, 90% CI [−0.0988, −0.0007], so it passes. Rule cell (gap ≥ 5¢ at 20 h; picked among cells with ≥ 50 dev trades, see `DT1_pick.json`): dev +21.13¢ [+7.92, +33.74] on 52 trades; **validation, read once, +24.52¢ [+2.74, +41.77] on 38 trades**, 53% of event-days positive.
+- **What I found wrong with my own test after the read.** The Polymarket price point is on average 10 minutes older than the spot price the model used (up to 20). That favours the model. With both taken at the price point's timestamp (post-hoc, same code, `DT1_SYNC=1`):
+  - forecast test, validation: −0.0286 [−0.0818, +0.0199]: **no longer significant**;
+  - the frozen cell: dev +10.38¢ [−2.55, +25.39] on 33 trades, validation +31.53¢ [+7.32, +48.61] on 27;
+  - one trade per market at the first gap ≥ 3¢: dev +7.70¢ [+0.53, +14.97] on 161 trades, validation +12.69¢ [+4.13, +21.11] on 122 (62% of event-days positive); at ≥ 5¢: +9.23¢ [+0.14, +18.93] on 88 and +14.21¢ [+1.27, +27.15] on 72.
+- **The split that decides how to read it** (post-hoc table below): the profit is the **dip-Yes buys**, +15.0¢ on 102 trades (dev) and +17.2¢ on 74 (validation). Over the same weeks every dip sample resolved 14.7¢ and 12.7¢ above its price, so buying any dip blindly made about the same. The model's **reach-Yes buys lost** 9.2¢ and 7.3¢ (23 and 20 trades); reach-No buys made +0.2¢ and +17.3¢. The model did lean the right way (it put dips 3¢ above the market and reaches level with it, which is what the options' downside skew says), but a 30% fall in five weeks is enough to explain the result without it.
+- **Why it is not a candidate.** (1) Under 150 trades in every frozen cell. (2) One regime, one direction, as above. (3) Skewed payoff (paid 23–35¢, won 33–59%): event-days positive near 50%, bar 60%. (4) Mid + 1¢ is assumed; tonight's live quotes near the money are 1¢ wide. (5) The forecast test passes only with the stale price points.
+- **What would make it real:** the same sign in a flat or rising week, and on reach strikes. Live tonight the pattern is still there: Polymarket's touch prices sit below the option-implied touch probability on the near strikes, most early in the day. Live at 00:53 UTC with 4 h left: ETH dip to 1,400: model 17.5%, market 11 / 12¢; BTC dip to 46k: model 8.7%, market 4 / 5¢.
+- **Next:** shadow `dt1-SUB-BAR` (real bid/ask each minute; paper trades at the real ask, filled at +1 s). Read as registered in `docs/shadows.md`: first signal per market with a gap ≥ 5¢, 150 settled fills or 2027-01-31.
+
+dev: samples 739, event-days 48, blend fitted on dev a=+0.117 b=+0.926 c=+1.555
+mean |p_model - p_pm| = 0.039; corr = 0.960; mean (p_model - p_pm) = +0.017; mean (y - p_pm) = +0.060; reach share 41%
+benchmark, always buy No at mid + 1c: -7.14 c/share on 739 samples
+
+| horizon h | samples | log-loss PM | log-loss model | log-loss blend | blend − PM | 90% CI (event-day bootstrap) |
+|---|---|---|---|---|---|---|
+| all | 739 | 0.5292 | 0.5019 | 0.4923 | -0.0369 | [-0.0727, -0.0049] |
+| 20 | 238 | 0.5405 | 0.5169 | 0.5062 | -0.0343 | [-0.0699, -0.0031] |
+| 16 | 212 | 0.5585 | 0.5446 | 0.5296 | -0.0288 | [-0.0612, +0.0025] |
+| 12 | 137 | 0.4742 | 0.4468 | 0.4501 | -0.0241 | [-0.0853, +0.0302] |
+| 8 | 87 | 0.5302 | 0.4681 | 0.4523 | -0.0780 | [-0.1656, +0.0030] |
+| 4 | 46 | 0.4945 | 0.4824 | 0.4692 | -0.0254 | [-0.0816, +0.0300] |
+
+| theta | h | trades | net ¢/share | 90% CI | win | mean paid | event-days + | Yes buys: n, ¢ | No buys: n, ¢ | clears |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.03 | 20 | 113 | +15.99 | [+7.82, +24.68] | 51.3% | 0.352 | 65% of 46 | 89, +18.5 | 24, +6.8 | no |
+| 0.03 | 16 | 89 | +10.12 | [+0.05, +20.18] | 56.2% | 0.459 | 56% of 41 | 46, +20.1 | 43, -0.5 | no |
+| 0.03 | 12 | 70 | +11.60 | [+0.53, +22.57] | 47.1% | 0.354 | 49% of 39 | 55, +11.3 | 15, +12.7 | no |
+| 0.03 | 8 | 41 | +21.22 | [+7.52, +33.55] | 53.7% | 0.323 | 45% of 29 | 37, +25.1 | 4, -15.1 | no |
+| 0.03 | 4 | 17 | +12.49 | [+1.67, +24.84] | 64.7% | 0.521 | 73% of 15 | 10, +12.7 | 7, +12.2 | no |
+| 0.03 | 2 | 13 | +10.36 | [-8.89, +27.47] | 76.9% | 0.664 | 75% of 12 | 5, +24.8 | 8, +1.3 | no |
+| 0.05 | 20 | 52 | +21.13 | [+7.92, +33.74] | 55.8% | 0.345 | 58% of 31 | 43, +22.6 | 9, +14.0 | no |
+| 0.05 | 16 | 25 | +2.64 | [-12.08, +18.20] | 44.0% | 0.412 | 37% of 19 | 11, +8.6 | 14, -2.1 | no |
+| 0.05 | 12 | 45 | +9.91 | [-3.82, +23.17] | 44.4% | 0.344 | 46% of 28 | 36, +10.1 | 9, +9.3 | no |
+| 0.05 | 8 | 29 | +23.76 | [+7.64, +38.17] | 51.7% | 0.278 | 46% of 24 | 29, +23.8 | 0, – | no |
+| 0.05 | 4 | 10 | +14.02 | [-4.38, +33.23] | 50.0% | 0.358 | 56% of 9 | 9, +14.9 | 1, +5.8 | no |
+| 0.05 | 2 | 11 | +13.00 | [-10.27, +31.63] | 81.8% | 0.687 | 80% of 10 | 4, +36.0 | 7, -0.1 | no |
+| 0.08 | 20 | 13 | +8.19 | [-11.07, +34.78] | 46.2% | 0.378 | 50% of 10 | 11, +18.4 | 2, -47.7 | no |
+| 0.08 | 16 | 5 | +1.48 | [-33.31, +34.87] | 40.0% | 0.383 | 40% of 5 | 1, +72.3 | 4, -16.2 | no |
+| 0.08 | 12 | 22 | +14.37 | [+0.03, +28.78] | 45.5% | 0.309 | 56% of 16 | 20, +8.9 | 2, +69.3 | no |
+| 0.08 | 8 | 18 | +23.64 | [+2.29, +44.04] | 50.0% | 0.262 | 44% of 16 | 18, +23.6 | 0, – | no |
+| 0.08 | 4 | 6 | +7.38 | [-20.60, +37.89] | 33.3% | 0.258 | 40% of 5 | 6, +7.4 | 0, – | no |
+| 0.08 | 2 | 5 | +46.61 | [+33.48, +64.14] | 100.0% | 0.532 | 100% of 5 | 3, +56.2 | 2, +32.3 | no |
+
+Validation, read once (frozen version):
+
+val: samples 460, event-days 26, blend fitted on dev a=+0.117 b=+0.926 c=+1.555
+mean |p_model - p_pm| = 0.036; corr = 0.970; mean (p_model - p_pm) = +0.013; mean (y - p_pm) = +0.027; reach share 46%
+benchmark, always buy No at mid + 1c: -3.80 c/share on 460 samples
+
+| horizon h | samples | log-loss PM | log-loss model | log-loss blend | blend − PM | 90% CI (event-day bootstrap) |
+|---|---|---|---|---|---|---|
+| all | 460 | 0.5109 | 0.4752 | 0.4633 | -0.0476 | [-0.0988, -0.0007] |
+| 20 | 150 | 0.6052 | 0.5743 | 0.5551 | -0.0501 | [-0.1147, +0.0081] |
+| 16 | 130 | 0.5335 | 0.4981 | 0.4813 | -0.0522 | [-0.1255, +0.0175] |
+| 12 | 86 | 0.4818 | 0.4231 | 0.4147 | -0.0671 | [-0.1665, +0.0238] |
+| 8 | 61 | 0.4322 | 0.4154 | 0.4126 | -0.0196 | [-0.0824, +0.0423] |
+| 4 | 20 | 0.2568 | 0.2149 | 0.2077 | -0.0491 | [-0.1206, +0.0068] |
+
+| theta | h | trades | net ¢/share | 90% CI | win | mean paid | event-days + | Yes buys: n, ¢ | No buys: n, ¢ | clears |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.05 | 20 | 38 | +24.52 | [+2.74, +41.77] | 57.9% | 0.332 | 53% of 15 | 33, +25.8 | 5, +16.1 | no |
+
+Post-hoc check with model and market price at the same timestamp (dev, then the validation cell):
+
+dev: samples 741, event-days 48, blend fitted on dev a=+0.135 b=+0.924 c=+1.452
+mean |p_model - p_pm| = 0.029; corr = 0.986; mean (p_model - p_pm) = +0.017; mean (y - p_pm) = +0.061; reach share 41%
+benchmark, always buy No at mid + 1c: -7.24 c/share on 741 samples
+
+| horizon h | samples | log-loss PM | log-loss model | log-loss blend | blend − PM | 90% CI (event-day bootstrap) |
+|---|---|---|---|---|---|---|
+| all | 741 | 0.5294 | 0.5137 | 0.5056 | -0.0238 | [-0.0548, +0.0045] |
+| 20 | 238 | 0.5405 | 0.5246 | 0.5174 | -0.0231 | [-0.0544, +0.0063] |
+| 16 | 212 | 0.5585 | 0.5480 | 0.5335 | -0.0250 | [-0.0518, -0.0001] |
+| 12 | 137 | 0.4742 | 0.4557 | 0.4600 | -0.0142 | [-0.0670, +0.0316] |
+| 8 | 88 | 0.5323 | 0.5139 | 0.5085 | -0.0238 | [-0.0818, +0.0320] |
+| 4 | 46 | 0.4945 | 0.4784 | 0.4587 | -0.0359 | [-0.0894, +0.0155] |
+| 2 | 20 | 0.5333 | 0.4971 | 0.4754 | -0.0579 | [-0.1973, +0.0694] |
+
+| theta | h | trades | net ¢/share | 90% CI | win | mean paid | event-days + | Yes buys: n, ¢ | No buys: n, ¢ | clears |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.03 | 20 | 77 | +13.74 | [+3.78, +25.05] | 36.4% | 0.225 | 48% of 42 | 75, +13.7 | 2, +15.6 | no |
+| 0.03 | 16 | 54 | +9.28 | [-1.91, +20.64] | 53.7% | 0.442 | 58% of 33 | 28, +20.9 | 26, -3.2 | no |
+| 0.03 | 12 | 68 | +4.98 | [-4.29, +14.90] | 35.3% | 0.301 | 44% of 41 | 63, +3.8 | 5, +19.5 | no |
+| 0.03 | 8 | 45 | +10.95 | [-1.56, +22.47] | 46.7% | 0.356 | 41% of 34 | 39, +13.1 | 6, -3.1 | no |
+| 0.03 | 4 | 16 | +11.83 | [-3.13, +27.88] | 56.2% | 0.443 | 56% of 16 | 11, +14.8 | 5, +5.3 | no |
+| 0.03 | 2 | 12 | +8.83 | [-11.46, +27.23] | 75.0% | 0.660 | 73% of 11 | 5, +25.3 | 7, -3.0 | no |
+| 0.05 | 20 | 33 | +10.38 | [-2.47, +24.77] | 33.3% | 0.228 | 42% of 24 | 33, +10.4 | 0, – | no |
+| 0.05 | 16 | 10 | +3.35 | [-23.41, +28.00] | 50.0% | 0.464 | 44% of 9 | 4, +25.1 | 6, -11.1 | no |
+| 0.05 | 12 | 41 | +12.64 | [-0.07, +26.23] | 41.5% | 0.287 | 47% of 30 | 40, +12.7 | 1, +9.4 | no |
+| 0.05 | 8 | 28 | +22.75 | [+8.38, +36.47] | 57.1% | 0.342 | 55% of 22 | 26, +22.9 | 2, +20.6 | no |
+| 0.05 | 4 | 5 | +11.97 | [-19.35, +44.19] | 40.0% | 0.279 | 40% of 5 | 5, +12.0 | 0, – | no |
+| 0.05 | 2 | 9 | +11.92 | [-13.06, +37.10] | 77.8% | 0.657 | 78% of 9 | 4, +37.8 | 5, -8.8 | no |
+| 0.08 | 20 | 6 | +5.98 | [-29.37, +41.65] | 33.3% | 0.272 | 33% of 6 | 6, +6.0 | 0, – | no |
+| 0.08 | 16 | 0 | – | – | – | – | – | – | – | no |
+| 0.08 | 12 | 8 | +35.72 | [+4.92, +63.40] | 62.5% | 0.266 | 62% of 8 | 8, +35.7 | 0, – | no |
+| 0.08 | 8 | 15 | +10.35 | [-7.85, +28.88] | 40.0% | 0.295 | 40% of 15 | 15, +10.3 | 0, – | no |
+| 0.08 | 4 | 2 | – | – | – | – | – | – | – | no |
+| 0.08 | 2 | 3 | – | – | – | – | – | – | – | no |
+
+val: samples 462, event-days 26, blend fitted on dev a=+0.135 b=+0.924 c=+1.452
+mean |p_model - p_pm| = 0.033; corr = 0.980; mean (p_model - p_pm) = +0.017; mean (y - p_pm) = +0.027; reach share 47%
+benchmark, always buy No at mid + 1c: -3.87 c/share on 462 samples
+
+| horizon h | samples | log-loss PM | log-loss model | log-loss blend | blend − PM | 90% CI (event-day bootstrap) |
+|---|---|---|---|---|---|---|
+| all | 462 | 0.5096 | 0.4855 | 0.4810 | -0.0286 | [-0.0818, +0.0199] |
+| 20 | 151 | 0.6019 | 0.5688 | 0.5490 | -0.0529 | [-0.1068, +0.0002] |
+| 16 | 130 | 0.5335 | 0.5109 | 0.5032 | -0.0303 | [-0.0910, +0.0285] |
+| 12 | 86 | 0.4818 | 0.4622 | 0.4766 | -0.0052 | [-0.0922, +0.0717] |
+| 8 | 61 | 0.4322 | 0.4096 | 0.4053 | -0.0268 | [-0.0925, +0.0375] |
+| 4 | 20 | 0.2568 | 0.2522 | 0.2721 | +0.0153 | [-0.0374, +0.0565] |
+
+| theta | h | trades | net ¢/share | 90% CI | win | mean paid | event-days + | Yes buys: n, ¢ | No buys: n, ¢ | clears |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.05 | 20 | 27 | +31.53 | [+7.32, +48.61] | 59.3% | 0.276 | 50% of 12 | 25, +32.4 | 2, +20.3 | no |
+
+Post-hoc, synchronised timestamps, one trade per market at the first gap ≥ 3¢:
+
+| split | strike kind | side bought | trades | net ¢/share | win | mean paid |
+|---|---|---|---|---|---|---|
+| dev | dip | No | 4 | -22.1 | 50% | 0.72 |
+| dev | dip | Yes | 102 | +15.0 | 39% | 0.24 |
+| dev | reach | No | 32 | +0.2 | 69% | 0.68 |
+| dev | reach | Yes | 23 | -9.2 | 17% | 0.26 |
+| validation | dip | No | 2 | -13.4 | 50% | 0.63 |
+| validation | dip | Yes | 74 | +17.2 | 41% | 0.23 |
+| validation | reach | No | 26 | +17.3 | 92% | 0.75 |
+| validation | reach | Yes | 20 | -7.3 | 20% | 0.27 |
+
+| split | strike kind | all samples | outcome − price (¢) | model − price (¢) |
+|---|---|---|---|---|
+| dev | dip | 438 | +14.7 | +2.9 |
+| dev | reach | 303 | -6.3 | +0.0 |
+| validation | dip | 247 | +12.7 | +3.3 |
+| validation | reach | 215 | -8.7 | -0.2 |
 
 ### D1 / DV1: daily "Bitcoin above K" and "Ethereum above K" markets against Deribit
 - **Why here:** these markets resolve once a day (17:00 UTC, Binance 1m close), trade $0.1–1.8M per event, charge 0.01·p(1−p), and are priced over hours, not milliseconds. The live quotes seen tonight are 1–2¢ wide near the money.
@@ -474,6 +616,7 @@ Together about 12 MB a day (limit 300 MB). The tests ran in tmux windows with th
 - **Rule test: no cell reaches 150 trades.** Dev cell with the highest lower bound (gap ≥ 5¢, 3 h before): +13.13¢/share [+3.23, +22.45] on 44 trades. Validation, read once: +10.23¢ [−2.09, +22.29] on 21 trades.
 - **The catch:** BTC fell from about $67k to $47k over the sample. Buying No on every sample made +8.46¢ (dev) and +6.17¢ (validation) a share. 68–70% of the rule's trades are No buys, and its Yes buys lost 7.3¢ on dev (and made 10.8¢ on validation, 39 trades). Most of the measured edge is the trend, not the model.
 - **Also assumed, not measured:** a 1¢ half-spread, and that the history's price is a mid one can trade around.
+- **Same staleness flaw as DT1:** the Polymarket point is up to 20 minutes older than the spot used; not re-run, since the trend already explains the result.
 - **Next:** shadow `dv1-SUB-BAR` logs the real bid/ask every minute and takes the rule's trades on paper at the real ask (docs/shadows.md). A rising week is what separates the model from the trend.
 
 dev: samples 368, event-days 48, blend coefficients fitted on dev a=-0.574 b=+0.864 c=+0.446

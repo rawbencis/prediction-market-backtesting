@@ -1,0 +1,24 @@
+# DT1 Deribit-implied touch probability vs Polymarket daily touch markets
+# PAPER ONLY: public market data, no keys, no orders. SUB-BAR: the rule did not pass its bar (docs/shadows.md).
+# Install (operator):
+#   sudo cp ~/overnight-1208/deploy/shadow-dt1-SUB-BAR.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now shadow-dt1-SUB-BAR
+# Before starting the unit, stop the tmux copy:  tmux -L research kill-window -t shadows:dt1-SUB-BAR
+# Stop for good:  sudo systemctl disable --now shadow-dt1-SUB-BAR
+[Unit]
+Description=Paper shadow dt1-SUB-BAR (DT1 Deribit-implied touch probability vs Polymarket daily touch markets; no keys, no orders)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/overnight-1208
+ExecStart=/home/ubuntu/shadow-venv/bin/python shadow/dv1.py --mode touch --dir /home/ubuntu/shadows/dt1-SUB-BAR --min-free-gb 12
+Restart=always
+RestartSec=5
+MemoryMax=300M
+CPUQuota=20%
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

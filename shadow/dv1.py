@@ -3,6 +3,8 @@
   python shadow/dv1.py [--dir ~/shadows/dv1] [--min-free-gb 12]
 
 Plan: frozen/DV1_plan.json, cell theta=0.05, h=3 (the other horizons and thresholds are logged beside it).
+With --mode touch the same service runs DT1 on the daily touch markets ('What price will Bitcoin hit on <date>?'):
+plan frozen/DT1_plan.json, cell theta=0.05, h=20, horizons 20/16/12/8/4/2 h, model = touch probability.
 Every minute, for each open 'bitcoin-above-on-<date>' / 'ethereum-above-on-<date>' market resolving within 30 h:
   "quote": Binance spot, model probability, Yes/No best bid and ask with sizes (the real spread the dev test assumed).
 At each horizon mark (24, 12, 6, 3, 1 h before resolution), once per market:
@@ -25,8 +27,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import common as C  # noqa: E402
 
 SIZE = 5.0
-HS = (24, 12, 6, 3, 1)
-THETA_LOG, THETA_CELL, H_CELL = 0.03, 0.05, 3
+THETA_LOG = 0.03
+# mode -> horizons (h before the end), frozen cell (theta, h), plan, look-ahead window for markets (h)
+MODES = {
+    "above": dict(hs=(24, 12, 6, 3, 1), cell=(0.05, 3), plan="frozen/DV1_plan.json", rule="dv1", ahead=30),
+    "touch": dict(hs=(20, 16, 12, 8, 4, 2), cell=(0.05, 20), plan="frozen/DT1_plan.json + frozen/DT1_pick.json", rule="dt1", ahead=24.2),
+}
 FEE = 0.01
 COINS = {"bitcoin": ("BTC", "BTCUSDT"), "ethereum": ("ETH", "ETHUSDT")}
 MON = {m: i + 1 for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"])}
@@ -93,6 +99,38 @@ def model_prob(S, K, T, now, surf):
     return ncdf((math.log(S / K) - 0.5 * v) / math.sqrt(v)), math.sqrt(v / ((T - now) / YEAR))
 
 
+def touch_prob(S, K, sig, tau_s):
+    """P(a log-normal path with zero rate touches K before the end). Same formula as d/dt1_eval.py."""
+    if K == S:
+        return 1.0
+    up = K > S
+    b = abs(math.log(K / S))
+    v = sig * math.sqrt(tau_s / YEAR)
+    if v <= 0:
+        return 0.0
+    m = -0.5 * v * v if up else 0.5 * v * v
+    return min(1.0, ncdf((-b + m) / v) + math.exp(2 * m * b / (v * v)) * ncdf((-b - m) / v))
+
+
+def touch_markets(coin, day):
+    """'What price will <coin> hit on <day>?': reach (up arrow) and dip (down arrow) strikes; the ET day ends at endDate."""
+    slug = f"what-price-will-{coin}-hit-on-{day.strftime('%B').lower()}-{day.day}-{day.year}"
+    out = []
+    for e in C.http_json(f"https://gamma-api.polymarket.com/events?slug={slug}", timeout=15):
+        for m in e.get("markets", []):
+            try:
+                toks, outs = C._ids(m["clobTokenIds"]), [o.lower() for o in C._ids(m["outcomes"])]
+                title = str(m.get("groupItemTitle"))
+                K = float("".join(ch for ch in title if ch.isdigit() or ch == "."))
+                T = int(dt.datetime.fromisoformat(m["endDate"].replace("Z", "+00:00")).timestamp())
+            except Exception:
+                continue
+            if m.get("closed") or len(toks) != 2 or ("\u2191" not in title and "\u2193" not in title):
+                continue
+            out.append(dict(coin=coin, slug=m["slug"], K=K, T=T, kind="reach" if "\u2191" in title else "dip", yes=toks[outs.index("yes")], no=toks[outs.index("no")]))
+    return out
+
+
 def event_markets(coin, day):
     slug = f"{coin}-above-on-{day.strftime('%B').lower()}-{day.day}-{day.year}"
     out = []
@@ -113,6 +151,8 @@ def event_markets(coin, day):
 class DV1:
     def __init__(self, a):
         self.a = a
+        self.cfg = MODES[a.mode]
+        self.finder = touch_markets if a.mode == "touch" else event_markets
         self.log = C.Log(a.dir, a.min_free_gb)
         self.mk = {}          # slug -> market dict
         self.books = {}       # token -> Book
@@ -141,11 +181,11 @@ class DV1:
             now = time.time()
             found = {}
             for coin in COINS:
-                for k in range(0, 3):
+                for k in range(-1, 3):
                     day = dt.datetime.now(dt.timezone.utc).date() + dt.timedelta(days=k)
                     try:
-                        for m in await loop.run_in_executor(self.gx, event_markets, coin, day):
-                            if now < m["T"] <= now + 30 * 3600:
+                        for m in await loop.run_in_executor(self.gx, self.finder, coin, day):
+                            if now < m["T"] <= now + self.cfg["ahead"] * 3600:
                                 found[m["slug"]] = m
                     except Exception as e:
                         self.n["errors"] += 1
@@ -231,6 +271,10 @@ class DV1:
                 p, sig = model_prob(S, m["K"], m["T"], now, surf)
                 if p is None:
                     continue
+                if self.a.mode == "touch":
+                    if (m["kind"] == "reach" and S >= m["K"]) or (m["kind"] == "dip" and S <= m["K"]):
+                        continue  # at or through the strike: the market is resolving
+                    p = touch_prob(S, m["K"], sig, m["T"] - now)
                 ya, yas, yb, ybs = self.quote(m["yes"])
                 na, nas, nb, nbs = self.quote(m["no"])
                 hrs = (m["T"] - now) / 3600
@@ -240,7 +284,7 @@ class DV1:
                 if self.a.selftest and (m["slug"], 0) not in self.done:   # test only: one forced decision per market, labelled h=0
                     self.done.add((m["slug"], 0))
                     asyncio.create_task(self.decide(m, 0, p, S, sig, fresh))
-                for h in HS:
+                for h in self.cfg["hs"]:
                     if (m["slug"], h) in self.done or not (h - 2 / 60 <= hrs <= h):
                         continue
                     self.done.add((m["slug"], h))
@@ -263,7 +307,7 @@ class DV1:
             return
         self.n["signals"] += 1
         s = dict(slug=m["slug"], coin=m["coin"], K=m["K"], h=h, side=side, tok=m[side], seen_ask=ask, seen_sz=sz, limit=round(ask + 0.01, 4), gap=round(gap, 4),
-                 p_model=round(p, 4), mid=mid, S=S, sig=round(sig, 4), in_cell=bool(abs(gap) >= THETA_CELL and h == H_CELL), t_sig=t0, T=m["T"])
+                 p_model=round(p, 4), mid=mid, S=S, sig=round(sig, 4), in_cell=bool(abs(gap) >= self.cfg["cell"][0] and h == self.cfg["cell"][1]), t_sig=t0, T=m["T"])
         self.log("signal", **s)
         fill = None
         for ms in C.CHECKS_MS:
@@ -318,18 +362,19 @@ class DV1:
         t0, r0 = time.time(), 0
         while True:
             await asyncio.sleep(60)
-            self.log("hb", rule="dv1", markets=len(self.mk), fresh=self.fresh(), pm_connects=self.pm_connects, pending=len(self.pending), free_gb=round(self.log.free_gb(), 1),
+            self.log("hb", rule=self.cfg["rule"], markets=len(self.mk), fresh=self.fresh(), pm_connects=self.pm_connects, pending=len(self.pending), free_gb=round(self.log.free_gb(), 1),
                      rows_per_min=self.log.rows - r0, mb_per_hour=round(self.log.bytes / 1e6 / max((time.time() - t0) / 3600, 1e-9), 3), **self.n)
             r0 = self.log.rows
 
     async def run(self):
-        self.log("start", rule="dv1", plan="frozen/DV1_plan.json", cell="theta=0.05 h=3", size=SIZE, fill_at_ms=C.FILL_AT_MS, fresh_ms=C.FRESH_MS,
+        self.log("start", rule=self.cfg["rule"], mode=self.a.mode, plan=self.cfg["plan"], cell=f"theta={self.cfg['cell'][0]} h={self.cfg['cell'][1]}", size=SIZE, fill_at_ms=C.FILL_AT_MS, fresh_ms=C.FRESH_MS,
                  min_free_gb=self.a.min_free_gb, paper=True)
         await asyncio.gather(*[asyncio.create_task(x) for x in (self.refresh(), self.pm(), self.cycle(), self.settle(), self.heartbeat())])
 
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--mode", choices=sorted(MODES), default="above", help="above = DV1 daily above-K markets; touch = DT1 daily touch markets")
     ap.add_argument("--dir", default=str(Path.home() / "shadows" / "dv1"))
     ap.add_argument("--min-free-gb", type=float, default=12.0)
     ap.add_argument("--selftest", action="store_true", help="force one decision per market at the first cycle (h=0); for testing the signal path only")

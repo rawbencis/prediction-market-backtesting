@@ -1,10 +1,10 @@
 # Paper shadows started 2026-12-09 (Dublin recorder box)
 
-Three paper services from the overnight session of 2026-12-08/09 (`reports/dublin/2026-12-08-overnight.md`). **All three are `SUB-BAR`: no rule passed its bar.** They were started because the brief asks for three shadows by 06:00 UTC and says to fill empty slots with the rules that have the highest validation lower bound. They exist to measure real fill conditions, not as candidates.
+Three paper services from the overnight session of 2026-12-08/09 (`reports/dublin/2026-12-08-overnight.md`). **All three are `SUB-BAR`: no rule passed its bar.** The first three started at 00:30 UTC; at 01:15 UTC `w6-SUB-BAR` was replaced by `dt1-SUB-BAR`. They were started because the brief asks for three shadows by 06:00 UTC and says to fill empty slots with the rules that have the highest validation lower bound. They exist to measure real fill conditions, not as candidates.
 
 - **Paper only.** Public websockets and public REST. No keys, no signing, no orders, no account.
 - **Where they run:** `tmux -L research`, session `shadows`, one window each (`Linger=no` on this box, so user units would not survive a logout). **A reboot or a tmux restart stops them.** Unit files for a proper install are in `deploy/shadow-*-SUB-BAR.service`.
-- **Code:** `shadow/common.py` (book, feeds, log, fill test), `shadow/updown.py` (W3, W6), `shadow/dv1.py`, `shadow/summary.py`. The book class, the Gamma lookups and the websocket loops are copied from `poly-maker` `research/rd3_live/rd3_live.py`.
+- **Code:** `shadow/common.py` (book, feeds, log, fill test), `shadow/updown.py` (W3, W6, W1), `shadow/dv1.py` (DV1; DT1 with `--mode touch`), `shadow/summary.py`. The book class, the Gamma lookups and the websocket loops are copied from `poly-maker` `research/rd3_live/rd3_live.py`.
 - **Logs:** `~/shadows/<id>/YYYY-MM-DD.jsonl`, one JSON object per line, a new file each UTC day. Events: `start`, `decision`, `signal`, `check`, `fill` / `nofill`, `settle`, `hb` (one a minute), `error`; DV1 also `quote` and `markets`.
 - **Disk guard:** each service stops writing while less than 12 GiB is available on the disk and resumes when space returns (`--min-free-gb 12`).
 
@@ -17,28 +17,30 @@ Three paper services from the overnight session of 2026-12-08/09 (`reports/dubli
 
 ## The three services
 
-| | `dv1-SUB-BAR` | `w3-SUB-BAR` | `w6-SUB-BAR` |
+| | `dt1-SUB-BAR` | `dv1-SUB-BAR` | `w3-SUB-BAR` |
 |---|---|---|---|
-| tmux window | `shadows:dv1-SUB-BAR` | `shadows:w3-SUB-BAR` | `shadows:w6-SUB-BAR` |
-| Command | `shadow/dv1.py --dir ~/shadows/dv1-SUB-BAR` | `shadow/updown.py --rule w3 --dir ~/shadows/w3-SUB-BAR` | `shadow/updown.py --rule w6 --dir ~/shadows/w6-SUB-BAR` |
-| Frozen plan, cell | `frozen/DV1_plan.json`, θ = 0.05, h = 3 | `frozen/W3_plan.json`, `15m L240 ask(0.00,0.10] btc+eth` | `frozen/W6_plan.json`, `btc 15m d=-10s theta=2bp` |
-| Markets | Polymarket `bitcoin-above-on-<date>` and `ethereum-above-on-<date>` (11 strikes each, resolve 17:00 UTC on the Binance 1m close) | BTC and ETH 15m up/down | BTC 15m up/down |
-| What it tests | Is the Polymarket price away from the Deribit-implied probability by more than spread + fee, and does buying the cheap side pay? | Buying any side offered at ≤ 10¢ with 240 s left | Buying the side with a ≥ 2 bp head start against the 60 s TWAP strike, 10 s before the window opens, if its ask ≤ 60¢ |
-| Dev result | +13.13¢/share [+3.23, +22.45], 44 trades (mid + 1¢ assumed) | −0.52¢ [−1.33, +0.34], 1,153 fills | +4.52¢ [+0.25, +8.64], 364 fills |
-| Validation result | +10.23¢ [−2.09, +22.29], 21 trades | −1.88¢ [−2.93, −0.72], 374 fills | −7.73¢ [−13.67, −1.76], 191 fills |
-| Why it is sub-bar | Under 150 trades; forecast test not significant; buying No always made +6 to +8¢ in the same falling market | Loses, significantly | Fails validation |
-| What we learn | The real bid/ask on the daily strikes every minute (the dev test assumed 1¢ half-spread), and whether the gap closes | How long 1–10¢ quotes really stay, on a live feed with stall detection | Whether pre-open quotes can be hit a second later |
-| Expected signals | ~5 a day at any horizon with a gap ≥ 3¢; ~1.5 a day in the cell | ~75 a day | ~40 a day |
+| tmux window | `shadows:dt1-SUB-BAR` | `shadows:dv1-SUB-BAR` | `shadows:w3-SUB-BAR` |
+| Command | `shadow/dv1.py --mode touch --dir ~/shadows/dt1-SUB-BAR` | `shadow/dv1.py --dir ~/shadows/dv1-SUB-BAR` | `shadow/updown.py --rule w3 --dir ~/shadows/w3-SUB-BAR` |
+| Frozen plan, cell | `frozen/DT1_plan.json`, `DT1_pick.json`: gap ≥ 5¢ at 20 h | `frozen/DV1_plan.json`: gap ≥ 5¢ at 3 h | `frozen/W3_plan.json`: `15m L240 ask(0.00,0.10] btc+eth` |
+| Markets | "What price will Bitcoin / Ethereum hit on <date>?": reach and dip strikes, resolve Yes at the first Binance 1m high/low through the strike within the ET day (05:00–05:00 UTC) | `bitcoin-above-on-<date>`, `ethereum-above-on-<date>` (11 strikes each, Binance 1m close at 17:00 UTC) | BTC and ETH 15m up/down |
+| What it tests | Is the touch probability implied by Deribit vol above or below the Polymarket price by more than spread + fee, and does buying the cheap side pay? | The same for the end-of-day digital | Buying any side offered at ≤ 10¢ with 240 s left |
+| Dev result | +21.13¢/share [+7.92, +33.74], 52 trades (mid + 1¢ assumed) | +13.13¢ [+3.23, +22.45], 44 trades | −0.52¢ [−1.33, +0.34], 1,153 fills |
+| Validation result | +24.52¢ [+2.74, +41.77], 38 trades; forecast test −0.0476 [−0.0988, −0.0007] | +10.23¢ [−2.09, +22.29], 21 trades | −1.88¢ [−2.93, −0.72], 374 fills |
+| Why it is sub-bar | Under 150 trades; 53% of event-days positive (bar 60%); with model and market price taken at the same timestamp the forecast test is no longer significant (−0.0286 [−0.0818, +0.0199]) though the rule stays positive; 80% of trades are Yes buys in a month when touches were underpriced | Under 150 trades; forecast test not significant; buying No always made +6 to +8¢ in the same falling market | Loses, significantly |
+| What we learn | The real bid/ask on touch markets every minute and the rule's result at the real ask, out of the high-vol month | The real bid/ask on the daily strikes and whether the gap closes | How long 1–10¢ quotes really stay, on a feed with stall detection |
+| Expected signals | ~10 a day at any horizon with a gap ≥ 3¢; ~3 a day in the cell | ~5 a day; ~1.5 in the cell | ~75 a day |
 
-**Not started: W1** (`shadow/updown.py --rule w1`, BTC 5m). Its validation lower bound (−11.96¢, 19 fills) is higher than W6's, but it conditions on Binance and trades BTC 5m books, which the brief closes until 12-14 for the R3T holdout. From 2026-12-14 it can replace W6: `tmux -L research new-window -t shadows -n w1-SUB-BAR 'cd ~/overnight-1208 && ~/shadow-venv/bin/python shadow/updown.py --rule w1 --dir ~/shadows/w1-SUB-BAR'`.
+**Stopped after 40 minutes: `w6-SUB-BAR`** (W6, BTC 15m head start; validation −7.73¢ [−13.67, −1.76]). It held the third slot until DT1 was tested; DT1's validation lower bound is higher, and the brief gives the slots to the highest lower bounds. Its short log stays in `~/shadows/w6-SUB-BAR/`. To run it again: `tmux -L research new-window -t shadows -n w6-SUB-BAR 'cd ~/overnight-1208 && ~/shadow-venv/bin/python shadow/updown.py --rule w6 --dir ~/shadows/w6-SUB-BAR'`.
+
+**Not started: W1** (`shadow/updown.py --rule w1`, BTC 5m; validation +4.60¢ [−11.96, +20.35], 19 fills). It conditions on Binance and trades BTC 5m books, which the brief closes until 12-14 for the R3T holdout. From 2026-12-14: `tmux -L research new-window -t shadows -n w1-SUB-BAR 'cd ~/overnight-1208 && ~/shadow-venv/bin/python shadow/updown.py --rule w1 --dir ~/shadows/w1-SUB-BAR'`.
 
 ## Reading them
 
 - **First read: on or after 2026-12-17** (seven full UTC days, 12-10..12-16). Read once. Polymarket's engine switch is expected on 12-14 06:00–08:00 UTC: report the days before and after separately.
-- **Command:** `~/shadow-venv/bin/python shadow/summary.py ~/shadows/<id>` (add `--cell-only` for DV1 to keep only the frozen cell). It prints, per day: decisions, signals, fills, the share still hittable at each delay, settled fills, win rate, net ¢/share of the fills, and the value of all signals at the seen ask.
-- **Pass bar (W3, W6):** settled fills ≥ 150, net ≥ +1.0¢/share, 90% CI lower bound > 0 with a bootstrap by window, ≥ 60% of days positive. A pass makes the rule a candidate for a registered holdout, nothing more.
+- **Command:** `~/shadow-venv/bin/python shadow/summary.py ~/shadows/<id>` (add `--cell-only` for DV1 or DT1 to keep only the frozen cell). It prints, per day: decisions, signals, fills, the share still hittable at each delay, settled fills, win rate, net ¢/share of the fills, and the value of all signals at the seen ask.
+- **Pass bar (W3):** settled fills ≥ 150, net ≥ +1.0¢/share, 90% CI lower bound > 0 with a bootstrap by window, ≥ 60% of days positive. A pass makes the rule a candidate for a registered holdout, nothing more.
 - **Kill (any of the three):** net ≤ −2¢/share with the 90% upper bound below 0 on ≥ 60 settled fills: stop the service.
-- **DV1:** the cell (θ = 0.05, h = 3) gives about 1.5 signals a day, so it cannot reach 150 fills in a week. Registered here, before any shadow data: the primary set is **all signals with |gap| ≥ 0.05 at any horizon**; main read at 150 settled fills or on 2027-01-31, whichever comes first; same bar, bootstrap by event-day. The 12-17 read is descriptive: median spread by strike distance and horizon (`quote` rows), the distribution of model − mid, and the kill check.
+- **DV1 and DT1:** the frozen cells give about 1.5 and 3 signals a day, so they cannot reach 150 fills in a week. Registered here, before any shadow data, for each of the two: the primary set is **the first signal of each market with |gap| ≥ 0.05, at whatever horizon it appears** (one trade per market); main read at 150 settled fills or on 2027-01-31, whichever comes first; bar: net ≥ +1.0¢/share at the real ask, 90% CI lower bound > 0 by event-day bootstrap, ≥ 60% of event-days positive. Report Yes buys and No buys separately, and the always-Yes and always-No benchmarks from the `quote` rows. The 12-17 read is descriptive: median spread by strike distance and horizon (`quote` rows), the distribution of model − mid, and the kill check.
 - **Health:** the last `hb` line shows `rows_per_min`, `mb_per_hour`, connects, `errors`, `free_gb`. `tmux -L research attach -t shadows` shows start and error lines.
 
 ## Stopping
