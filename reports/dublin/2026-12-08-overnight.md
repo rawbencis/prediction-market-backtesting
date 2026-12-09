@@ -223,6 +223,7 @@ Per wallet or group, with the hypothesis and the verdict:
 | 12 | `0xa716193f`, `0x19b38230` (taker-led 8, 3) | Favourite buyers at 90–98¢ on BTC 15m / 5m, +0.4 to +0.9¢/$ | Favourites late | **Closed family (final-minute favourites), skip** |
 | 13 | `0x0ca4e9d2`, `0xd84403ef` (10, 17) | BTC 5m pair builders in 30-share clips: both sides in 82–96% of markets, 77–84% of shares paired. Maker fills +2.1 to +2.9¢/$, taker fills −0.4 to +0.8¢/$ | Buy each side when it dips, hold the pair | Same as W5b (a level at 40¢ on both sides, cancelled 60–120 s before the end: strict −2.4¢, queue-front −1.3¢): **maker edge, skip** |
 | 14 | `0xba62d681`, `0x5178541f` (taker-led 10, 18) | Small takers ($13–16k in 18 days), +13 to +16¢/$, 10–38 markets a day, no fixed time or price pattern; `0xba62` made everything in 8 days and stopped | none found | **No rule**; sample too small to tell from luck |
+| 15 | `0x82aad706`, `0x6630185d` (excluded by the 10-day rule; +$73.6k in 9 days and +$9.9k in 10) | 88–90% of fills are small maker clips; the money is in a few hundred taker clips of 100–2,000 shares on BTC 5m/15m, 30–300 s before the end. `0x82aad706`'s large BTC 5m taker entries: median 104 s left, median price 76¢, 68% with the Binance move since the open, no reaction to the last 0.5–10 s; 43% of its quotes still there at +1 s. 64% of its P&L came on two days; its BTC 5m taker entries alone: +6.5¢/$, market-bootstrap 90% CI [−8.2, +18.8] | Late leader continuation: 60–120 s left, move since the open > 3 bp, buy the leader at 60–97¢ → W7 | **W7 fails at dev, 0 of 12 cells** (largest cell: 120 s left, 3–10 bp, 75–90¢: −0.70¢ [−4.84, +3.12], 244 fills). A size bettor with two very good days |
 
 **Rule tests so far** (fills valued at the book 1,000 ms after the signal, both books ≤ 2 s old, limit = seen ask + 1¢, ≥ 5 shares shown; bootstrap by window):
 
@@ -421,6 +422,37 @@ Validation, read once for the cell with the highest dev lower bound:
 | 42 | `0xea6b553a` | 0x7Ca02326c99bdf7D | 113,893 | 8,930 | 111,149 | 24 | 0% | updown 5m 100% |
 | 43 | `0x587050c6` | 0xf7098e5bF060edE0 | 110,773 | 8,373 | 108,258 | 24 | 0% | updown 5m 100% |
 | 44 | `0x5188fa0e` | AllByMyseIf | 110,202 | 3,992 | 1,090,362 | 24 | 58% | non-crypto / unknown 79%, other crypto 10%, daily above-K 7% |
+
+### W7: late leader continuation, BTC 5m (from `0x82aad706`, `0x6630185d`): fails at dev, 0 of 12 cells
+| cell | signals | fills | still fillable at +1 s | ¢/share at the seen ask (all signals) | net ¢/share at +1 s | 90% CI | win | mean paid | days + | clears |
+|---|---|---|---|---|---|---|---|---|---|---|
+| L120 r(3,10] ask[0.60,0.75) | 148 | 97 | 66% | -9.24 | -6.99 | [-14.93, +1.09] | 60.8% | 0.664 | 33% of 9 | no |
+| L120 r(3,10] ask[0.75,0.90) | 339 | 244 | 72% | +1.57 | -0.70 | [-4.84, +3.12] | 82.4% | 0.822 | 44% of 9 | no |
+| L120 r(3,10] ask[0.90,0.97) | 252 | 209 | 83% | -0.65 | +0.39 | [-2.54, +3.17] | 93.3% | 0.925 | 56% of 9 | no |
+| L120 r(10,inf] ask[0.60,0.75) | 30 | 20 | 67% | -20.72 | -14.54 | [-33.01, +4.76] | 55.0% | 0.681 | 29% of 7 | no |
+| L120 r(10,inf] ask[0.75,0.90) | 114 | 76 | 67% | -3.85 | -3.98 | [-11.81, +2.74] | 80.3% | 0.833 | 25% of 8 | no |
+| L120 r(10,inf] ask[0.90,0.97) | 220 | 171 | 78% | +0.39 | +1.18 | [-1.68, +3.80] | 95.3% | 0.938 | 44% of 9 | no |
+| L60 r(3,10] ask[0.60,0.75) | 49 | 24 | 49% | -8.10 | -6.55 | [-23.59, +9.96] | 58.3% | 0.634 | 44% of 9 | no |
+| L60 r(3,10] ask[0.75,0.90) | 118 | 67 | 57% | -4.88 | -8.02 | [-16.66, +1.05] | 73.1% | 0.801 | 11% of 9 | no |
+| L60 r(3,10] ask[0.90,0.97) | 139 | 82 | 59% | -2.76 | -5.51 | [-11.39, -0.33] | 87.8% | 0.929 | 44% of 9 | no |
+| L60 r(10,inf] ask[0.60,0.75) | 4 | 2 | – | – | – | – | – | – | – | no |
+| L60 r(10,inf] ask[0.75,0.90) | 21 | 13 | 62% | +5.67 | +9.55 | [-4.34, +17.71] | 92.3% | 0.818 | 80% of 5 | no |
+| L60 r(10,inf] ask[0.90,0.97) | 38 | 27 | 71% | -1.83 | -4.59 | [-15.94, +3.44] | 88.9% | 0.931 | 75% of 8 | no |
+
+### M1 (descriptive): what the makers' fills are worth a second later
+Every maker fill on BTC 5m on two days (11-19 and 11-26; 1.24M fills with ≥ 35 s left and a price of 5–95¢), turned into "bought a token at q", and marked to the book mid 1 s, 5 s and 30 s after the print, share-weighted. No rule, no selection of days by result.
+
+2026-11-26 724852
+| maker group | fills | shares | markout +1 s (¢/share) | +5 s | +30 s | to settlement | share with ≥ 30 s left |
+|---|---|---|---|---|---|---|---|
+| all other makers | 1,130,181 | 15,272,397 | +0.13 | +0.00 | +0.20 | +0.26 | 98% |
+| pair builders (0xc533, 0x0ca4, 0xd844) | 39,645 | 495,235 | +1.02 | +1.04 | +1.43 | +1.85 | 98% |
+| pair-buy makers (0x3725, 0x32ed, 0xc2ad) | 15,324 | 754,728 | +0.35 | +0.35 | -0.33 | +0.35 | 97% |
+| sell-side makers (0xa734, 0x949f, 0x484e) | 58,789 | 706,059 | +0.04 | -0.08 | +0.18 | +0.70 | 99% |
+
+- **The average maker is not picked off:** +0.13¢/share after one second, +0.26¢ at settlement, before rebates. A maker buys about half a cent under the mid, and about 0.4¢ of that is gone a second later.
+- **The pair builders keep a full cent** (+1.0¢ at 1 s, +1.9¢ at settlement); the other two groups are at the average and earn their money at settlement on the cheap levels.
+- **Our own resting orders lost 1.1–1.4¢ in the first second** (ledger §2.2, live `f7i` / `bid` arms). So we were about 1.3¢ worse than the average maker and 2.3¢ worse than the best ones on the same book. That gap is queue position and cancel timing, which is exactly what a faster engine changes: it is the number to re-measure after 12-14 (re-test list rows 9 and 10) before any maker replay is believed.
 
 ### Validation reads used to fill the shadow slots (each read once)
 No rule reached the bar, so by the brief the slots go to the rules with the highest validation lower bound. For each plan I read validation once, for the dev cell with the highest lower bound:
@@ -691,6 +723,7 @@ mean |p_model - p_pm| = 0.042; corr = 0.989; mean (p_model - p_pm) = -0.016; mea
 | `frozen/W6_plan.json` | yes | 24 | 1 at dev, 0 after validation | ~1.2 | Open-time snapshots, all assets, 11-14..29 (dev; BTC 5m 11-14..22); validation read once for one cell: BTC 15m 12-01..05 |
 | `frozen/DV1_plan.json` | yes | 15 rule cells + the forecast test | 0 (no cell has 150 trades) | ~0.75 | Events resolving 11-01..11-24 (dev); validation 11-25..12-08 read once: forecast test and one rule cell. Plus one descriptive check after the reads (Yes / No split and the always-buy-No benchmark) |
 | `frozen/DT1_plan.json`, `DT1_pick.json` | yes (pick frozen after dev, before validation) | 18 rule cells + the forecast test | 0 at the bar (no cell has 150 trades); forecast test passes as frozen, not after the timestamp fix | ~0.9 | Events 11-01..11-24 (dev); validation 11-25..12-07 read once (forecast test, one cell). Post-hoc on both splits afterwards: synchronised timestamps, one trade per market, reach/dip split |
+| `frozen/W7_plan.json` | yes | 12 | 0 | ~0.6 | Snapshots BTC 5m 11-14..22 (dev). Validation not opened |
 
 - **Validation reads for the shadow slots (once each):** W1 `L180 r(10,inf] ask[0.60,0.75)` on 11-23..29; W3 `15m L240 ask(0.00,0.10] btc+eth` on 12-01..05.
 - **Descriptive reads (no rule):** census `act` 11-14..12-01; fill context for `0x7d211801` (pm, tr, bn, BTC 5m, 11-14..12-01: the wallet's own fills only); snapshot sampler `out/snap` built for 11-14..12-05 on all assets, **BTC 5m not sampled after 11-29** (rule 4).

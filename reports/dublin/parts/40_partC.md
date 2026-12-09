@@ -49,3 +49,15 @@ Validation, read once for the cell with the highest dev lower bound:
 - **Excluded by the brief's filter but large in the census:** `0x82aad706` made +$73.6k (+27¢/$, 90% maker, 3,763 fills) in 9 days, 11-14..11-23, then stopped; 8 of 9 days positive. It fails only the 10-day rule. Looked at next.
 
 @@table c_lb
+
+### W7: late leader continuation, BTC 5m (from `0x82aad706`, `0x6630185d`): fails at dev, 0 of 12 cells
+@@table w7_dev
+
+### M1 (descriptive): what the makers' fills are worth a second later
+Every maker fill on BTC 5m on two days (11-19 and 11-26; 1.24M fills with ≥ 35 s left and a price of 5–95¢), turned into "bought a token at q", and marked to the book mid 1 s, 5 s and 30 s after the print, share-weighted. No rule, no selection of days by result.
+
+@@table m1_markout
+
+- **The average maker is not picked off:** +0.13¢/share after one second, +0.26¢ at settlement, before rebates. A maker buys about half a cent under the mid, and about 0.4¢ of that is gone a second later.
+- **The pair builders keep a full cent** (+1.0¢ at 1 s, +1.9¢ at settlement); the other two groups are at the average and earn their money at settlement on the cheap levels.
+- **Our own resting orders lost 1.1–1.4¢ in the first second** (ledger §2.2, live `f7i` / `bid` arms). So we were about 1.3¢ worse than the average maker and 2.3¢ worse than the best ones on the same book. That gap is queue position and cancel timing, which is exactly what a faster engine changes: it is the number to re-measure after 12-14 (re-test list rows 9 and 10) before any maker replay is believed.

@@ -5,7 +5,7 @@ d = pd.concat([pd.DataFrame(np.load(f)) for f in sorted(glob.glob('out/snap/snap
 d['day'] = d.day.str.decode('ascii')
 SPL = {'W1': {'dev': ('2026-11-14', '2026-11-22'), 'val': ('2026-11-23', '2026-11-29')},
        'W3': {'dev': ('2026-11-14', '2026-11-29'), 'val': ('2026-12-01', '2026-12-05')}}
-SPL['W5'] = SPL['W3']; SPL['W6'] = SPL['W3']
+SPL['W7'] = SPL['W1']
 lo, hi = SPL[rid][split]; d = d[(d.day >= lo) & (d.day <= hi)]
 rate = np.where(d.e < 1795219200, 0.07, np.where(d.a == 0, 0.05, 0.01))
 d['rate'] = rate
@@ -50,6 +50,14 @@ if rid == 'W1':
     for L in (240, 180):
         for rl, rh in ((0, 3), (3, 10), (10, 1e9)):
             for al, ah in ((.45, .60), (.60, .75), (.75, .90)):
+                key = f'L{L} r({rl},{rh if rh < 1e8 else "inf"}] ask[{al:.2f},{ah:.2f})'
+                if only and only != key: continue
+                res.append(stats(x[(x.L == L) & (x.r > rl) & (x.r <= rh) & (x.ask0 >= al) & (x.ask0 < ah)], key))
+elif rid == 'W7':
+    x = x[(x.a == 0) & (x.tf == 5) & (x.r > 0)]
+    for L in (120, 60):
+        for rl, rh in ((3, 10), (10, 1e9)):
+            for al, ah in ((.60, .75), (.75, .90), (.90, .97)):
                 key = f'L{L} r({rl},{rh if rh < 1e8 else "inf"}] ask[{al:.2f},{ah:.2f})'
                 if only and only != key: continue
                 res.append(stats(x[(x.L == L) & (x.r > rl) & (x.r <= rh) & (x.ask0 >= al) & (x.ask0 < ah)], key))
