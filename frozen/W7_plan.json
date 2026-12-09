@@ -1,0 +1,11 @@
+{
+  "id": "W7", "frozen_utc": "2026-12-09T01:17Z",
+  "wallets": ["0x82aad706 (+$73.6k in 9 days, excluded by the 10-day rule)", "0x6630185d (+$9.9k, 10 days)"],
+  "profile_basis": "Both: 88-90% of fills are small maker clips, but the money is in a few hundred taker clips of 100-2,000 shares, BTC 5m (and 15m for 0x82aad706), 30-300 s before the end. 0x82aad706's large BTC 5m taker entries: median 104 s left, median price 76c, 68% in the direction of the Binance move since the open, no reaction to the last 0.5-10 s; 61 entries with 60-120 s left won 90% at a mean price of 80c. Its P&L: 64% on two days; BTC 5m taker entries +6.5c/$ with a market-bootstrap 90% CI of [-8.2, +18.8].",
+  "rule": "BTC 5m. At L seconds before the end: r_open = Binance USD-M move since the open. If |r_open| is in the band, buy the side in the direction of the move if its seen ask is in the ask band (book <= 2 s old), limit = seen ask + 1c; fill at the book 1,000 ms later (<= 2 s old) if ask <= limit and size >= 5; hold. Fees as W1.",
+  "grid": {"L_s": [120, 60], "abs_r_open_bp": ["(3,10]", "(10,inf)"], "seen_ask": ["[0.60,0.75)", "[0.75,0.90)", "[0.90,0.97)"]},
+  "cells": 12,
+  "data": {"dev": "2026-11-14..2026-11-22", "validation": "2026-11-23..2026-11-29 (BTC 5m closed after, rule 4)", "source": "out/snap"},
+  "bar": "as W1",
+  "chance": "12 cells: about 0.6 by chance. Same family as W1 (leader continuation) and as the closed final-minute-favourite studies; run so that the wallet's verdict rests on a test."
+}
