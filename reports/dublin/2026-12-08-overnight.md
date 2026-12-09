@@ -1,6 +1,6 @@
 # Dublin overnight 2026-12-08 → 09: strategy sweep, wallet scout, three shadows
 
-_Status: IN PROGRESS (last update 2026-12-09 02:48 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
+_Status: IN PROGRESS (last update 2026-12-09 03:12 UTC). Box `ip-172-31-25-97` (the recorder box; no `~/rd3-alt`). Brief: `briefs/brief-1208-overnight-dublin.md` on `claude/project-thread-zxae5w`. Built by `d/build_report.sh` from `reports/dublin/parts/` and `reports/dublin/tables/`._
 
 ## 1. First lines
 - **Shadows running, all three `SUB-BAR` (no rule passed its bar):** `dt1-SUB-BAR` (Deribit-implied touch probability vs Polymarket daily touch markets; since 12-09 01:14 UTC), `dv1-SUB-BAR` (the same for the daily "above K" markets; since 00:30), `w3-SUB-BAR` (cheap side ≤ 10¢, BTC/ETH 15m; since 00:30). They run in `tmux -L research`, session `shadows`, one window each; a reboot stops them. First read on or after 12-17. See §4b and `docs/shadows.md`.
@@ -616,13 +616,13 @@ W3 ranks second only because its loss is small and tightly measured. It is a rul
 - **Fill model:** hypothetical 5-share taker buy, limit = seen ask + 1¢, filled at the ask shown 1,000 ms later if ≤ limit with ≥ 5 shares, and never on a feed that has been silent for 2 s (a PING goes out every second, so a silent socket is detected). The book at +250, +500 and +2,000 ms is logged beside it.
 - **`Linger=no`:** they run in `tmux -L research`, session `shadows`. A reboot or killing that tmux server stops them; nothing restarts them.
 
-Shadow status at 2026-12-09 02:48 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
+Shadow status at 2026-12-09 03:12 UTC (from the last heartbeat of each; `shadow/summary.py` gives the daily table):
 
 | shadow | running | decisions | signals | fills at +1 s | settled | errors or stale | market sockets opened | MB/hour | free GiB |
 |---|---|---|---|---|---|---|---|---|---|
-| `dt1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 0 | 1 | 0.55 | 85.6 |
+| `dt1-SUB-BAR` | yes | 27 | 2 | 1 | 0 | 1 | 2 | 0.553 | 85.6 |
 | `dv1-SUB-BAR` | yes | 0 | 0 | 0 | 0 | 1 | 2 | 0.448 | 85.6 |
-| `w3-SUB-BAR` | yes | 16 | 8 | 8 | 6 | 0 | 18 | 0.026 | 85.6 |
+| `w3-SUB-BAR` | yes | 20 | 8 | 8 | 8 | 0 | 20 | 0.026 | 85.6 |
 
 ## 5. Part D: own ideas
 
