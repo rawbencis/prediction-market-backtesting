@@ -6,7 +6,7 @@
 
 @@table c_top30
 
-**What the top 30 are.** 22 are two-sided makers or maker-led pair builders, almost all on BTC 5m; they trade both sides of the same market and their taker fills, where they have any, earn less than their maker fills or lose. The rest are a handful of takers. Footprint of every wallet extracted (top 30 and nine from the taker-led list):
+**What the top wallets are.** Of the 70 wallets extracted (queue ranks 1–58, nine from the taker-led list, three that fail only the 10-day rule), 45 are two-sided makers or maker-led pair builders, almost all on BTC 5m: they trade both sides of the same market, and their taker fills, where they have any, earn less than their maker fills or lose. Seven are directional takers, four are pair or final-seconds takers, the rest one-sided makers or mixed. Footprint of each:
 
 @@table c_class
 
@@ -67,3 +67,8 @@ Every maker fill on BTC 5m on two days (11-19 and 11-26; 1.24M fills with ≥ 35
 
 - They are mostly **short** touch (73% of their dollars buy No), the opposite side from DT1's trades, and on the daily BTC/ETH markets they made about +$25k on $2.8M: nothing special. Their leaderboard profits come from elsewhere (weekly, monthly and "before 2027" touch markets) and from the accounting.
 - By position, the same tide as in DT1: long dips +54¢/$, short dips −23¢/$, long reaches −33¢/$, short reaches +12¢/$. In those weeks the direction decided everything.
+
+### M2 (descriptive): do makers earn the spread before the window opens?
+@@table m2_preopen
+
+No. Fills below 49.5¢ lose about a cent on every market type, fills at 50¢ are within noise of zero, and the flow is concentrated (the five largest wallets take 25–68% of it).

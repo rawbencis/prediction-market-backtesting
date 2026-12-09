@@ -162,10 +162,11 @@ qualify 543
 
 skipped (already dissected) in the top 60: ['129246be', '239e726f']
 
-**What the top 30 are.** 22 are two-sided makers or maker-led pair builders, almost all on BTC 5m; they trade both sides of the same market and their taker fills, where they have any, earn less than their maker fills or lose. The rest are a handful of takers. Footprint of every wallet extracted (top 30 and nine from the taker-led list):
+**What the top wallets are.** Of the 70 wallets extracted (queue ranks 1–58, nine from the taker-led list, three that fail only the 10-day rule), 45 are two-sided makers or maker-led pair builders, almost all on BTC 5m: they trade both sides of the same market, and their taker fills, where they have any, earn less than their maker fills or lose. Seven are directional takers, four are pair or final-seconds takers, the rest one-sided makers or mixed. Footprint of each:
 
 | wallet | rank | P&L $ | taker share | maker ¢/$ | taker ¢/$ | buys / sells | both sides in | paired | median time left s (5m) | class |
 |---|---|---|---|---|---|---|---|---|---|---|
+| `0x82aad706` | taker list | 73,638 | 10% | +14.73 | +33.07 | 100% / 0% | 47% | 56% | 198 | mixed |
 | `0x7d211801` | 1 | 67,206 | 100% | – | +7.77 | 100% / 0% | 2% | 2% | 211 | directional taker |
 | `0x3725d52f` | 2 | 44,795 | 2% | +1.70 | +6.64 | 100% / 0% | 65% | 61% | 167 | two-sided maker (queue edge) |
 | `0x0dbd0e1d` | 3 | 37,842 | 42% | +3.37 | +2.87 | 94% / 6% | 7% | 5% | 219 | mixed |
@@ -183,6 +184,8 @@ skipped (already dissected) in the top 60: ['129246be', '239e726f']
 | `0x855e4848` | 15 | 13,887 | 0% | +2.88 | – | 100% / 0% | 70% | 58% | 187 | two-sided maker (queue edge) |
 | `0x576b0696` | 16 | 12,525 | 82% | +1.39 | +0.61 | 100% / 0% | 54% | 58% | 192 | pair taker (speed edge) |
 | `0xd84403ef` | 17 | 11,881 | 42% | +2.08 | +0.75 | 100% / 0% | 82% | 77% | 132 | pair builder, maker-led (queue edge) |
+| `0xcf0c7031` | taker list | 11,524 | 33% | -15.32 | +31.01 | 93% / 7% | 20% | 18% | 227 | mixed |
+| `0x6abe7704` | taker list | 11,490 | 0% | +34.11 | +72.53 | 77% / 23% | 0% | 0% | 209 | one-sided maker |
 | `0x29efa7c2` | 18 | 11,142 | 0% | +0.96 | – | 0% / 100% | 78% | 75% | 191 | two-sided maker (queue edge) |
 | `0x764fd57b` | 19 | 10,873 | 22% | +3.12 | -7.72 | 100% / 0% | 98% | 85% | 154 | pair builder, maker-led (queue edge) |
 | `0xf3326d8f` | 20 | 10,856 | 0% | +2.26 | – | 100% / 0% | 71% | 58% | 189 | two-sided maker (queue edge) |
@@ -191,12 +194,40 @@ skipped (already dissected) in the top 60: ['129246be', '239e726f']
 | `0xe1e556d1` | 23 | 10,200 | 0% | +2.17 | – | 0% / 100% | 92% | 83% | 160 | two-sided maker (queue edge) |
 | `0x18c18e0c` | 24 | 10,125 | 1% | +0.44 | -5.28 | 29% / 71% | 100% | 89% | 205 | two-sided maker (queue edge) |
 | `0x2011550a` | 25 | 10,122 | 0% | +2.68 | – | 100% / 0% | 74% | 56% | 186 | two-sided maker (queue edge) |
+| `0x6630185d` | taker list | 9,869 | 12% | +17.84 | +12.73 | 100% / 0% | 40% | 40% | 135 | mixed |
 | `0x409add9d` | 26 | 9,072 | 54% | -11.25 | +6.12 | 100% / 0% | 43% | 61% | 171 | mixed |
 | `0xdfb24e97` | 27 | 8,731 | 22% | -0.53 | +19.52 | 100% / 0% | 35% | 8% | 177 | mixed |
 | `0x82775350` | 28 | 8,684 | 1% | +1.29 | -5.16 | 100% / 0% | 83% | 63% | 218 | two-sided maker (queue edge) |
 | `0xcd4a4057` | 29 | 8,584 | 0% | +1.07 | – | 100% / 0% | 96% | 85% | 180 | two-sided maker (queue edge) |
 | `0xe4a4ca44` | 30 | 8,532 | 35% | +2.55 | +0.21 | 100% / 0% | 84% | 74% | 189 | pair builder, maker-led (queue edge) |
-| `0x19b38230` | taker list | 5,784 | 98% | +2.02 | +0.28 | 100% / 0% | 91% | 70% | 194 | pair taker (speed edge) |
+| `0x28cc505f` | 31 | 8,255 | 0% | +1.69 | – | 100% / 0% | 70% | 57% | 189 | two-sided maker (queue edge) |
+| `0x778359f1` | 32 | 8,137 | 0% | +3.08 | – | 0% / 100% | 47% | 40% | 202 | two-sided maker (queue edge) |
+| `0x9b040467` | 33 | 7,979 | 23% | +1.63 | -0.80 | 100% / 0% | 99% | 86% | 126 | pair builder, maker-led (queue edge) |
+| `0xf548517c` | 34 | 7,908 | 3% | +1.15 | -2.34 | 100% / 0% | 69% | 81% | 107 | two-sided maker (queue edge) |
+| `0x26d76c9b` | 35 | 7,533 | 0% | +7.34 | – | 100% / 0% | 37% | 27% | 183 | one-sided maker |
+| `0x941743de` | 36 | 7,517 | 0% | +1.55 | – | 100% / 0% | 71% | 59% | 187 | two-sided maker (queue edge) |
+| `0x51602be6` | 37 | 7,290 | 12% | +3.52 | +1.54 | 100% / 0% | 27% | 38% | 133 | mixed |
+| `0xa64552f2` | 38 | 7,195 | 1% | +1.31 | -1.18 | 100% / 0% | 77% | 54% | 191 | two-sided maker (queue edge) |
+| `0xb129a54d` | 39 | 7,080 | 0% | +1.48 | – | 100% / 0% | 71% | 58% | 192 | two-sided maker (queue edge) |
+| `0xe8d68fd2` | 40 | 6,827 | 49% | +1.80 | +1.69 | 100% / 0% | 24% | 21% | 326 | mixed |
+| `0x9590ab11` | 41 | 6,806 | 0% | +2.52 | – | 0% / 100% | 46% | 41% | 198 | two-sided maker (queue edge) |
+| `0xbc1fc906` | 42 | 6,801 | 4% | +1.18 | +0.25 | 100% / 0% | 50% | 41% | 183 | two-sided maker (queue edge) |
+| `0xcd30457c` | 43 | 6,788 | 0% | +1.77 | – | 61% / 39% | 80% | 61% | 181 | two-sided maker (queue edge) |
+| `0x0ae4a8d6` | 44 | 6,589 | 10% | +0.57 | +1.80 | 46% / 54% | 87% | 77% | 177 | pair builder, maker-led (queue edge) |
+| `0xc1b4bfdc` | 45 | 6,570 | 0% | +3.90 | – | 100% / 0% | 60% | 50% | 168 | two-sided maker (queue edge) |
+| `0xd8f1fbe1` | 46 | 6,555 | 0% | +1.72 | +4.23 | 84% / 16% | 34% | 40% | 194 | one-sided maker |
+| `0x998fc57b` | 47 | 6,392 | 0% | +2.39 | – | 100% / 0% | 60% | 49% | 187 | two-sided maker (queue edge) |
+| `0x79a5ad32` | 48 | 6,333 | 0% | +1.30 | – | 100% / 0% | 91% | 74% | 153 | two-sided maker (queue edge) |
+| `0xf074dc84` | 49 | 6,094 | 0% | +1.40 | – | 0% / 100% | 97% | 90% | 179 | two-sided maker (queue edge) |
+| `0x7e531479` | 50 | 5,997 | 0% | +0.81 | – | 0% / 100% | 97% | 89% | nan | two-sided maker (queue edge) |
+| `0xe419ed7a` | 51 | 5,863 | 13% | +6.03 | +6.67 | 100% / 0% | 5% | 3% | 457 | mixed |
+| `0x19b38230` | 52 | 5,784 | 98% | +2.02 | +0.28 | 100% / 0% | 91% | 70% | 194 | pair taker (speed edge) |
+| `0x06fb50e0` | 53 | 5,757 | 0% | +2.18 | – | 0% / 100% | 47% | 40% | 203 | two-sided maker (queue edge) |
+| `0x3708cef9` | 54 | 5,673 | 0% | +1.19 | – | 100% / 0% | 71% | 58% | 192 | two-sided maker (queue edge) |
+| `0x98e530ea` | 55 | 5,613 | 0% | +2.13 | – | 100% / 0% | 60% | 49% | 189 | two-sided maker (queue edge) |
+| `0x2a54d7c9` | 56 | 5,380 | 0% | +1.51 | – | 83% / 17% | 36% | 41% | 194 | one-sided maker |
+| `0x095fd7cc` | 57 | 5,314 | 50% | +3.36 | +1.97 | 100% / 0% | 72% | 70% | 164 | pair builder, maker-led (queue edge) |
+| `0xf70c7732` | 58 | 5,306 | 0% | +1.82 | – | 98% / 2% | 12% | 13% | 416 | one-sided maker |
 | `0x4343e9a7` | taker list | 5,171 | 100% | – | +6.09 | 100% / 0% | 6% | 0% | 357 | directional taker |
 | `0x2277c18f` | taker list | 5,123 | 100% | +0.89 | +0.21 | 100% / 0% | 0% | 0% | 23 | final-seconds taker (speed edge) |
 | `0x630f2f2f` | taker list | 4,604 | 91% | +31.84 | +8.35 | 99% / 1% | 0% | 1% | 322 | directional taker |
@@ -225,6 +256,8 @@ Per wallet or group, with the hypothesis and the verdict:
 | 13 | `0x0ca4e9d2`, `0xd84403ef` (10, 17) | BTC 5m pair builders in 30-share clips: both sides in 82–96% of markets, 77–84% of shares paired. Maker fills +2.1 to +2.9¢/$, taker fills −0.4 to +0.8¢/$ | Buy each side when it dips, hold the pair | Same as W5b (a level at 40¢ on both sides, cancelled 60–120 s before the end: strict −2.4¢, queue-front −1.3¢): **maker edge, skip** |
 | 14 | `0xba62d681`, `0x5178541f` (taker-led 10, 18) | Small takers ($13–16k in 18 days), +13 to +16¢/$, 10–38 markets a day, no fixed time or price pattern; `0xba62` made everything in 8 days and stopped | none found | **No rule**; sample too small to tell from luck |
 | 15 | `0x82aad706`, `0x6630185d` (excluded by the 10-day rule; +$73.6k in 9 days and +$9.9k in 10) | 88–90% of fills are small maker clips; the money is in a few hundred taker clips of 100–2,000 shares on BTC 5m/15m, 30–300 s before the end. `0x82aad706`'s large BTC 5m taker entries: median 104 s left, median price 76¢, 68% with the Binance move since the open, no reaction to the last 0.5–10 s; 43% of its quotes still there at +1 s. 64% of its P&L came on two days; its BTC 5m taker entries alone: +6.5¢/$, market-bootstrap 90% CI [−8.2, +18.8] | Late leader continuation: 60–120 s left, move since the open > 3 bp, buy the leader at 60–97¢ → W7 | **W7 fails at dev, 0 of 12 cells** (largest cell: 120 s left, 3–10 bp, 75–90¢: −0.70¢ [−4.84, +3.12], 244 fills). A size bettor with two very good days |
+| 16 | `0xe419ed7a`, `0xf70c7732` (51, 58) | Pre-open makers: 87–100% maker, buys at 49–50¢ on one side of BTC 5m, 60–150 s before the window opens, 130–390 markets a day, +6.0¢/$ on $69k and +2.8¢/$ on $241k | Before the open nothing has happened yet, so a resting bid near 50¢ might earn the half-spread without being picked off → M2 (all pre-open maker fills) | **No structural edge: M2 shows pre-open maker fills at 47–53¢ earn −0.21¢/share on 545k shares a day** (BTC 5m at 49.5–50.5¢: +0.83¢ [−0.31, +2.04]; under 49.5¢: −0.94¢). These two are above the population by selection of side or by luck; no public signal found for the side |
+| 17 | Queue ranks 31–58 (28 wallets) | Classified by footprint only (table above): 14 two-sided makers, 3 pair builders, 5 one-sided makers, 5 mixed, 1 pair taker; no new directional taker | — | Same classes as the top 30: queue or speed edge; not profiled further |
 
 **Rule tests so far** (fills valued at the book 1,000 ms after the signal, both books ≤ 2 s old, limit = seen ask + 1¢, ≥ 5 shares shown; bootstrap by window):
 
@@ -493,6 +526,28 @@ Settled P&L of those fills on BTC/ETH daily touch markets (before the 1% fee; wa
 
 - They are mostly **short** touch (73% of their dollars buy No), the opposite side from DT1's trades, and on the daily BTC/ETH markets they made about +$25k on $2.8M: nothing special. Their leaderboard profits come from elsewhere (weekly, monthly and "before 2027" touch markets) and from the accounting.
 - By position, the same tide as in DT1: long dips +54¢/$, short dips −23¢/$, long reaches −33¢/$, short reaches +12¢/$. In those weeks the direction decided everything.
+
+### M2 (descriptive): do makers earn the spread before the window opens?
+Maker fills at least 5 s before the window opens, each turned into "bought a token at q" and held to settlement (no fee; census 11-14..12-01):
+
+| market | price q | fills | shares | shares/day | ¢/share to settlement | 90% CI (window bootstrap) | days + | share of the 5 largest wallets |
+|---|---|---|---|---|---|---|---|---|
+| BTC 5m | [0.470, 0.495) | 278,460 | 4,559,543 | 253,308 | -0.94 | [-2.11, +0.17] | 28% of 18 | 25% |
+| BTC 5m | [0.495, 0.505) | 122,351 | 1,983,157 | 110,175 | +0.83 | [-0.31, +2.04] | 56% of 18 | 29% |
+| BTC 5m | [0.505, 0.530) | 80,833 | 1,561,927 | 86,774 | +1.43 | [-0.33, +3.11] | 67% of 18 | 25% |
+| BTC 15m | [0.470, 0.495) | 31,288 | 399,315 | 22,184 | -1.90 | [-3.91, +0.20] | 33% of 18 | 54% |
+| BTC 15m | [0.495, 0.505) | 13,141 | 157,388 | 8,744 | -0.31 | [-2.98, +2.39] | 39% of 18 | 46% |
+| BTC 15m | [0.505, 0.530) | 10,048 | 165,640 | 9,202 | -1.25 | [-4.73, +2.19] | 50% of 18 | 47% |
+| ETH 5m+15m | [0.470, 0.495) | 47,241 | 466,550 | 25,919 | -1.07 | [-2.42, +0.31] | 28% of 18 | 66% |
+| ETH 5m+15m | [0.495, 0.505) | 13,230 | 115,150 | 6,397 | -1.62 | [-3.47, -0.01] | 33% of 18 | 56% |
+| ETH 5m+15m | [0.505, 0.530) | 18,364 | 198,912 | 11,051 | +0.10 | [-1.51, +1.80] | 39% of 18 | 43% |
+| alts 5m+15m | [0.470, 0.495) | 19,407 | 141,820 | 7,879 | +0.09 | [-1.45, +1.70] | 60% of 10 | 67% |
+| alts 5m+15m | [0.495, 0.505) | 2,711 | 22,807 | 1,267 | +0.72 | [-2.09, +3.51] | 50% of 10 | 68% |
+| alts 5m+15m | [0.505, 0.530) | 4,086 | 33,181 | 1,843 | +0.22 | [-2.16, +2.79] | 50% of 10 | 53% |
+
+Lead time of these fills (s before the open), p10/p50/p90: [19.0, 62.0, 295.0]; all assets, q in [0.47, 0.53): 641,160 fills, 544,744 shares/day, -0.21¢/share.
+
+No. Fills below 49.5¢ lose about a cent on every market type, fills at 50¢ are within noise of zero, and the flow is concentrated (the five largest wallets take 25–68% of it).
 
 ### Validation reads used to fill the shadow slots (each read once)
 No rule reached the bar, so by the brief the slots go to the rules with the highest validation lower bound. For each plan I read validation once, for the dev cell with the highest lower bound:
