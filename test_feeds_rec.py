@@ -48,6 +48,7 @@ class T(unittest.TestCase):
         self.assertEqual(pb_rows({"channel": "price.crypto", "payload": {"symbol": "adausd", "value": "1"}}, 5), [])
         self.assertEqual(pb_rows({"channel": "price.equity", "payload": {"symbol": "btcusd"}}, 5), [])
         self.assertEqual(len(pb_subs()), 10)
+        self.assertTrue(all(x["filter"].get("provider") == "chainlink" for x in pb_subs()))
 
 
 if __name__ == "__main__":

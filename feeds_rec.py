@@ -1,7 +1,8 @@
 """Extra feed recorder (Dublin): Chainlink spot + 60 s TWAP (legacy RTDS), Coinbase, Deribit, Polymarket BTC 5m/15m depth.
 Hourly gzip JSONL under OUT/YYYY-MM-DD/<feed>-HH.jsonl.gz. Row: {"r": local ns, "x": venue ms, ...}. Read-only, no keys.
 Usage: python feeds_rec.py --out ~/feeds-rec [--keep-days 30] [--no-coinbase] [--no-deribit] [--no-pmbook] [--polybolt-creds FILE]
-  --polybolt-creds FILE  JSON {"apiKey","secret","passphrase"} (CLOB L2 API creds only, never a private key, chmod 600).
+  --polybolt-creds FILE  JSON {"apiKey","secret","passphrase","chainlink_api_key"} (CLOB L2 API creds + Chainlink API key,
+      never a private key, chmod 600). provider=chainlink is set on both channels, as PolyBolt requires.
       Legacy RTDS crypto_prices_chainlink / twap_sixty stopped delivering on 2026-11-30; reference prices now come from
       PolyBolt (wss://ws-live-v2.polymarket.com/ws, auth required). With the file, chainlink/twap60 rows come from PolyBolt
       (same row format, plus "src":"pb"); without it the legacy RTDS job runs as before.
@@ -132,7 +133,7 @@ def pb_subs():
     for sym in sorted(SYMS):
         s = sym.replace("/", "")
         out.append({"channel": "price.crypto", "filter": {"symbol": s, "provider": "chainlink"}})
-        out.append({"channel": "price.crypto.twap", "filter": {"symbol": s, "window_seconds": 60}})
+        out.append({"channel": "price.crypto.twap", "filter": {"symbol": s, "window_seconds": 60, "provider": "chainlink"}})
     return out
 
 
@@ -140,7 +141,10 @@ async def polybolt(out, creds, probe=False):
     c = json.loads(Path(creds).expanduser().read_text())
     auth = {"apiKey": c["apiKey"], "secret": c["secret"], "passphrase": c["passphrase"]}
     async with websockets.connect(POLYBOLT, open_timeout=10, ping_interval=20, max_size=None) as ws:
-        await ws.send(json.dumps({"op": "auth", "rid": "a1", "auth": auth}))
+        frame = {"op": "auth", "rid": "a1", "auth": auth}
+        if c.get("chainlink_api_key"):  # required for Chainlink-served channels (spot and TWAP); set once per connection
+            frame["chainlink_api_key"] = c["chainlink_api_key"]
+        await ws.send(json.dumps(frame))
         t_end = time.time() + 10
         while True:  # wait for the auth ack
             m = orjson.loads(await asyncio.wait_for(ws.recv(), max(0.1, t_end - time.time())))
@@ -174,8 +178,9 @@ async def polybolt(out, creds, probe=False):
                 continue
             if m.get("dropped"):
                 STATS["pb_dropped"] = STATS.get("pb_dropped", 0) + int(m["dropped"])
-            if m.get("op") == "error" or m.get("error"):
+            if m.get("op") == "error" or m.get("error"):  # e.g. chainlink_key_required 4010, provider_required 4011
                 log("polybolt error", str(m)[:200])
+                STATS["pb_errors"] = STATS.get("pb_errors", 0) + 1
             for feed, row in pb_rows(m, r):
                 last = r / 1e9
                 out.add(feed, row)
