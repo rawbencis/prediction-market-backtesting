@@ -1,6 +1,11 @@
 """Extra feed recorder (Dublin): Chainlink spot + 60 s TWAP (legacy RTDS), Coinbase, Deribit, Polymarket BTC 5m/15m depth.
 Hourly gzip JSONL under OUT/YYYY-MM-DD/<feed>-HH.jsonl.gz. Row: {"r": local ns, "x": venue ms, ...}. Read-only, no keys.
-Usage: python feeds_rec.py --out ~/feeds-rec [--keep-days 30] [--no-coinbase] [--no-deribit] [--no-pmbook]
+Usage: python feeds_rec.py --out ~/feeds-rec [--keep-days 30] [--no-coinbase] [--no-deribit] [--no-pmbook] [--polybolt-creds FILE]
+  --polybolt-creds FILE  JSON {"apiKey","secret","passphrase"} (CLOB L2 API creds only, never a private key, chmod 600).
+      Legacy RTDS crypto_prices_chainlink / twap_sixty stopped delivering on 2026-11-30; reference prices now come from
+      PolyBolt (wss://ws-live-v2.polymarket.com/ws, auth required). With the file, chainlink/twap60 rows come from PolyBolt
+      (same row format, plus "src":"pb"); without it the legacy RTDS job runs as before.
+  --probe  connect to PolyBolt with the creds, print the first frames for 30 s (secrets never printed), write nothing, exit
   --keep-days N  delete OUT/YYYY-MM-DD folders older than N days (checked at start and hourly; 0 = never)
   --no-coinbase / --no-deribit / --no-pmbook  do not open that stream (Chainlink and TWAP60 are always on)
 """
@@ -14,6 +19,7 @@ import orjson
 import websockets
 
 RTDS = "wss://ws-live-data.polymarket.com"
+POLYBOLT = "wss://ws-live-v2.polymarket.com/ws"
 CB = "wss://ws-feed.exchange.coinbase.com"
 DB = "wss://www.deribit.com/ws/api/v2"
 PM_WS = "wss://ws-subscriptions-clob.polymarket.com/ws/market"
@@ -96,6 +102,83 @@ async def rtds(out):
                     if p.get("symbol") in SYMS:
                         out.add(feed, {"r": r, "x": d.get("timestamp"), "s": p["symbol"].split("/")[0], "v": d.get("value"),
                                        "fa": d.get("full_accuracy_value"), "snap": 1})
+
+
+def pb_sym(s):
+    """PolyBolt symbol 'btcusd' -> recorder symbol 'btc' (None if not recorded)."""
+    s = (s or "").lower()
+    return s[:-3] if s.endswith("usd") and s[:-3] + "/usd" in SYMS else None
+
+
+def pb_rows(m, r):
+    """PolyBolt frame -> [(feed, row)]. Accepts the v1 envelope (channel/snapshot/payload) and the SDK form (topic/type)."""
+    ch = m.get("channel") or m.get("topic") or ""
+    feed = "twap60" if ch.endswith("twap") else "chainlink" if ch in ("price.crypto", "prices.crypto") else None
+    p = m.get("payload")
+    if not feed or not isinstance(p, dict):
+        return []
+    s = pb_sym(p.get("symbol"))
+    if not s:
+        return []
+    if m.get("snapshot") or m.get("type") == "subscribe" or "data" in p:
+        return [(feed, {"r": r, "x": d.get("timestamp"), "s": s, "v": d.get("value"), "fa": d.get("full_accuracy_value"),
+                        "snap": 1, "src": "pb"}) for d in p.get("data") or ()]
+    return [(feed, {"r": r, "x": p.get("timestamp"), "s": s, "v": p.get("value"), "fa": p.get("full_accuracy_value"),
+                    "ts": m.get("ts") or m.get("timestamp"), "seq": m.get("seq"), "src": "pb"})]
+
+
+def pb_subs():
+    out = []
+    for sym in sorted(SYMS):
+        s = sym.replace("/", "")
+        out.append({"channel": "price.crypto", "filter": {"symbol": s, "provider": "chainlink"}})
+        out.append({"channel": "price.crypto.twap", "filter": {"symbol": s, "window_seconds": 60}})
+    return out
+
+
+async def polybolt(out, creds, probe=False):
+    c = json.loads(Path(creds).expanduser().read_text())
+    auth = {"apiKey": c["apiKey"], "secret": c["secret"], "passphrase": c["passphrase"]}
+    async with websockets.connect(POLYBOLT, open_timeout=10, ping_interval=20, max_size=None) as ws:
+        await ws.send(json.dumps({"op": "auth", "rid": "a1", "auth": auth}))
+        t_end = time.time() + 10
+        while True:  # wait for the auth ack
+            m = orjson.loads(await asyncio.wait_for(ws.recv(), max(0.1, t_end - time.time())))
+            if probe:
+                print("auth reply:", str(m)[:300], flush=True)
+            if m.get("op") == "authed" or m.get("type") == "authed" or m.get("status") == "authed":
+                break
+            if m.get("op") == "error" or m.get("error"):
+                raise RuntimeError("polybolt auth failed: " + str(m.get("error") or m)[:200])
+        await ws.send(json.dumps({"op": "subscribe", "rid": "s1", "subscriptions": pb_subs()}))
+        last, stop = time.time(), time.time() + 30
+        while True:
+            try:
+                raw = await asyncio.wait_for(ws.recv(), 5)
+            except asyncio.TimeoutError:
+                raw = None
+            r = time.time_ns()
+            if probe:
+                if raw:
+                    print(str(raw)[:300], flush=True)
+                if time.time() > stop:
+                    return
+                continue
+            if r / 1e9 - last > 10:
+                raise RuntimeError("polybolt silent > 10 s")
+            if not raw:
+                continue
+            try:
+                m = orjson.loads(raw)
+            except orjson.JSONDecodeError:
+                continue
+            if m.get("dropped"):
+                STATS["pb_dropped"] = STATS.get("pb_dropped", 0) + int(m["dropped"])
+            if m.get("op") == "error" or m.get("error"):
+                log("polybolt error", str(m)[:200])
+            for feed, row in pb_rows(m, r):
+                last = r / 1e9
+                out.add(feed, row)
 
 
 def iso_ms(s):
@@ -292,7 +375,10 @@ async def housekeeping(out, keep=0):
 
 async def run(a):
     out = Out(a.out)
-    jobs = [keep("rtds", rtds, out), housekeeping(out, a.keep_days)]
+    if a.polybolt_creds:
+        jobs = [keep("polybolt", lambda o: polybolt(o, a.polybolt_creds), out), housekeeping(out, a.keep_days)]
+    else:
+        jobs = [keep("rtds", rtds, out), housekeeping(out, a.keep_days)]
     if not a.no_coinbase:
         jobs.append(keep("coinbase", coinbase, out))
     if not a.no_deribit:
@@ -300,7 +386,7 @@ async def run(a):
     if not a.no_pmbook:
         jobs.append(pm_sched(out))
     log("start", {"out": a.out, "keep_days": a.keep_days, "coinbase": not a.no_coinbase, "deribit": not a.no_deribit,
-                  "pmbook": not a.no_pmbook})
+                  "pmbook": not a.no_pmbook, "prices": "polybolt" if a.polybolt_creds else "rtds"})
     await asyncio.gather(*jobs)
 
 
@@ -311,4 +397,7 @@ if __name__ == "__main__":
     ap.add_argument("--no-coinbase", action="store_true")
     ap.add_argument("--no-deribit", action="store_true")
     ap.add_argument("--no-pmbook", action="store_true", help="also drops the BTC/ETH 1h pmbook1h stream")
-    asyncio.run(run(ap.parse_args()))
+    ap.add_argument("--polybolt-creds", default="", help="CLOB L2 API creds JSON for PolyBolt reference prices")
+    ap.add_argument("--probe", action="store_true", help="print PolyBolt frames for 30 s and exit (needs --polybolt-creds)")
+    a = ap.parse_args()
+    asyncio.run(polybolt(None, a.polybolt_creds, probe=True) if a.probe else run(a))

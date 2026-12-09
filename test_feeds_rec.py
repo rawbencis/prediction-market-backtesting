@@ -1,5 +1,5 @@
 import unittest
-from feeds_rec import apply_msg, slug_1h, top
+from feeds_rec import apply_msg, pb_rows, pb_subs, slug_1h, top
 
 
 class T(unittest.TestCase):
@@ -32,6 +32,22 @@ class T(unittest.TestCase):
         self.assertEqual(slug_1h("bitcoin", 1794733200), "bitcoin-up-or-down-november-15-2026-4am-et")  # 09:00 UTC
         self.assertEqual(slug_1h("ethereum", 1794762000), "ethereum-up-or-down-november-15-2026-12pm-et")  # 17:00 UTC
         self.assertEqual(slug_1h("bitcoin", 1794718800), "bitcoin-up-or-down-november-15-2026-12am-et")  # 05:00 UTC
+
+    def test_polybolt_rows(self):
+        up = {"v": 1, "channel": "price.crypto", "seq": 7, "ts": 1765000000123,
+              "payload": {"symbol": "btcusd", "timestamp": 1765000000000, "value": "91234.5", "full_accuracy_value": "91234.51"}}
+        (f, row), = pb_rows(up, 5)
+        self.assertEqual((f, row["s"], row["v"], row["x"], row["seq"], row["src"]), ("chainlink", "btc", "91234.5", 1765000000000, 7, "pb"))
+        tw = {"channel": "price.crypto.twap", "payload": {"symbol": "ethusd", "timestamp": 1, "value": "3000", "window_seconds": 60}}
+        self.assertEqual(pb_rows(tw, 5)[0][0], "twap60")
+        snap = {"channel": "price.crypto", "snapshot": True, "payload": {"symbol": "solusd", "data": [{"timestamp": 1, "value": "1"}, {"timestamp": 2, "value": "2"}]}}
+        rows = pb_rows(snap, 5)
+        self.assertEqual([r["snap"] for _, r in rows], [1, 1])
+        sdk = {"topic": "prices.crypto", "type": "update", "payload": {"symbol": "xrpusd", "timestamp": 1, "value": "2"}}
+        self.assertEqual(pb_rows(sdk, 5)[0][1]["s"], "xrp")
+        self.assertEqual(pb_rows({"channel": "price.crypto", "payload": {"symbol": "adausd", "value": "1"}}, 5), [])
+        self.assertEqual(pb_rows({"channel": "price.equity", "payload": {"symbol": "btcusd"}}, 5), [])
+        self.assertEqual(len(pb_subs()), 10)
 
 
 if __name__ == "__main__":
