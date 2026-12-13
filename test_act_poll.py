@@ -1,7 +1,7 @@
 import unittest
 import tempfile
 from pathlib import Path
-from act_poll import _b, commit, group, load, rows, windows
+from act_poll import _b, commit, group, journal, load, missing, rows, windows
 from act_rec import ACT_REC
 
 T = {"transaction_hash": "0x" + "ab" * 32, "proxy_wallet": "0x" + "11" * 20, "side": "BUY", "token_id": "1",
@@ -44,6 +44,14 @@ class T1(unittest.TestCase):
             h.write(b"x" * 10)
         self.assertEqual(load(root), {"btc-5-1796841600"})
         self.assertEqual(f.stat().st_size, n)
+
+    def test_missing(self):
+        root = Path(tempfile.mkdtemp())
+        journal(root, "M btc-5-1")
+        journal(root, "M eth-15-2")
+        journal(root, "D eth-15-2")
+        self.assertEqual(missing(root), {"btc-5-1"})
+        self.assertEqual(load(root), {"eth-15-2"})
 
 
 if __name__ == "__main__":
