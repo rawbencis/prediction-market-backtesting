@@ -13,6 +13,7 @@ Each market is appended under a journal (.act_poll_done: P/D lines); a crash mid
   python3 act_poll.py run  --out ~/shadow-rec [--since 2026-12-01T19:00]   (systemd: updown-act-poll; --since backfills
                                                                   first, oldest window first, then follows live)
   python3 act_poll.py check                                      (last closed BTC 5m window: fills, takers, wallets; writes nothing)
+  python3 act_poll.py missing --out ~/shadow-rec                 (markets not found on Gamma, by asset/tf/date; read-only)
   python3 act_poll.py backfill --out ~/shadow-rec --since 2026-12-01T19:00 [--until 2026-12-09T19:00]
 Read-only, no keys. ~2 requests/s max.
 """
@@ -33,7 +34,7 @@ from act_rec import ACT_REC, ASSETS
 
 GAMMA = "https://gamma-api.polymarket.com/markets?slug="
 DATA = "https://data-api.polymarket.com/v2/trades"
-LAG_S, LOOKBACK_S, GAP_S = 180, 3600, 0.5
+LAG_S, LOOKBACK_S, GAP_S, RETRY_S = 180, 3600, 0.5, 2 * 86400
 UA = {"User-Agent": "updown-census/1.0", "Accept-Encoding": "identity"}
 
 
@@ -146,6 +147,19 @@ def journal(root, line):
         os.fsync(f.fileno())
 
 
+def missing(root):
+    """Slugs journaled 'M' (not found on Gamma) and never completed."""
+    f = root / ".act_poll_done"
+    m, d = set(), set()
+    for ln in f.read_text().splitlines() if f.exists() else ():
+        p = ln.split()
+        if len(p) >= 2 and p[0] == "M":
+            m.add(p[1])
+        elif len(p) >= 2 and p[0] == "D":
+            d.add(p[1])
+    return m - d
+
+
 def load(root):
     """Completed slugs; truncate files of any market that was pending at a crash and mark it not done."""
     f = root / ".act_poll_done"
@@ -200,24 +214,27 @@ def loop(root, t_from, t_to=None):
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
         sys.exit("another act_poll writes to " + str(root) + "; stop it first (systemctl stop updown-act-poll)")
-    done = load(root)
-    n_rows = n_mk = miss = 0
+    done, miss = load(root), missing(root)
+    n_rows = n_mk = 0
     failed = []
     last_log = time.time()
     while True:
         hi = time.time() - LAG_S if not t_to else min(t_to, time.time() - LAG_S)
-        for a, tf, ep in windows(t_from, hi):
+        retry = [(a, int(tf), int(ep)) for a, tf, ep in (x.split("-") for x in miss - done)
+                 if int(ep) >= time.time() - RETRY_S]  # not-found markets: retried every pass for RETRY_S
+        for a, tf, ep in sorted(set(windows(t_from, hi) + retry), key=lambda x: x[2] + x[1] * 60):
             sl = f"{a}-{tf}-{ep}"
             if sl in done:
                 continue
             try:
                 by = fetch(a, tf, ep)
-                if by is None:  # not on Gamma (yet): retry on the next pass, never marked done
-                    miss += 1
+                if by is None:  # not on Gamma (yet): journal once, retry on later passes, never marked done
+                    if sl not in miss:
+                        miss.add(sl)
+                        journal(root, "M " + sl)
                     failed.append(sl)
                     continue
-                else:
-                    n_rows += commit(root, sl, by)
+                n_rows += commit(root, sl, by)
             except Exception as e:  # noqa: BLE001
                 print("err", sl, repr(e)[:160], flush=True)
                 failed.append(sl)
@@ -225,11 +242,11 @@ def loop(root, t_from, t_to=None):
             n_mk += 1
             done.add(sl)
             if time.time() - last_log > 60:
-                print(f"act-poll rows={n_rows} markets={n_mk} missing={miss} at={time.strftime('%F %T', time.gmtime(ep))}",
-                      flush=True)
+                print(f"act-poll rows={n_rows} markets={n_mk} missing={len(miss - done)} "
+                      f"at={time.strftime('%F %T', time.gmtime(ep))}", flush=True)
                 last_log = time.time()
         if t_to:
-            print(f"backfill done rows={n_rows} markets={n_mk} missing={miss} failed={len(failed)}", flush=True)
+            print(f"backfill done rows={n_rows} markets={n_mk} missing={len(miss - done)} failed={len(failed)}", flush=True)
             if failed:
                 print("failed:", " ".join(failed), flush=True)
                 sys.exit("backfill incomplete: rerun the same command (done markets are skipped)")
@@ -239,20 +256,42 @@ def loop(root, t_from, t_to=None):
         time.sleep(30)
 
 
+def report(root):
+    """Distinct missing markets by asset, timeframe and UTC date, plus Gamma lookups for a few of them."""
+    import collections
+    ms = sorted(missing(root), key=lambda x: int(x.split("-")[2]))
+    c = collections.Counter()
+    for sl in ms:
+        a, tf, ep = sl.split("-")
+        c[(a, tf + "m", time.strftime("%m-%d", time.gmtime(int(ep))))] += 1
+    print(f"missing markets: {len(ms)}")
+    for k, v in sorted(c.items()):
+        print(" ", *k, v)
+    for sl in ms[:2] + ms[-2:]:
+        a, tf, ep = sl.split("-")
+        slug = f"{a}-updown-{tf}m-{ep}"
+        ev = get("https://gamma-api.polymarket.com/events?slug=" + slug)
+        print(slug, time.strftime("%F %T", time.gmtime(int(ep))), "markets closed=true:", len(get(GAMMA + slug + "&closed=true")),
+              "plain:", len(get(GAMMA + slug)), "events:", len(ev),
+              "event markets:", [m.get("slug") for e in ev for m in e.get("markets") or []][:3])
+
+
 def iso(s):
     return calendar.timegm(time.strptime(s, "%Y-%m-%dT%H:%M"))
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["run", "backfill", "check"])
+    ap.add_argument("cmd", choices=["run", "backfill", "check", "missing"])
     ap.add_argument("--out", type=Path, default=Path.home() / "shadow-rec")
     ap.add_argument("--since", type=iso)
     ap.add_argument("--until", type=iso)
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     os.nice(5)
-    if a.cmd == "check":
+    if a.cmd == "missing":
+        report(a.out)
+    elif a.cmd == "check":
         ep = (int(time.time()) // 300 - 2) * 300
         sl = f"btc-updown-5m-{ep}"
         print("gamma closed=true:", len(get(GAMMA + sl + "&closed=true")), " plain:", len(get(GAMMA + sl)))
