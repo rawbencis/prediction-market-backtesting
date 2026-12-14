@@ -8,7 +8,15 @@ Per signal (BTC fut >= BP bp in 500 ms, 2 s debounce, 30-300 s left, seen ask 10
   pull_local_ms: ms on this box's clock from signal receipt until our feed first shows the ask above the seen ask
 Second table, per day: raw signals, Binance fut rows and hours covered, median Polymarket feed lag (local - exchange ms).
 If the lag shifts at the cut-over, exchange timestamps changed meaning and pull_ms / take_ms are not comparable across it.
-Usage: python nex/quote_decay.py --days 2026-12-01..2026-12-20 [--bp 8] [--rec ~/shadow-rec] [--out nex-decay.csv]
+Third table, in exchange time (needs sound exchange timestamps: check that the best-case feed lag is unchanged):
+  al<d>:   ask <= seen ask + SLIP c in the exchange's book at Binance trade time + d ms (a quote that was taken and
+           refilled counts as alive)
+  own:     the same at the earliest time an order from this box could match = bn_lag + 3 ms send + taker delay
+           (150 ms; 100 ms in nex100). own_ms is that time. Legacy orders also queued ~800 ms at signal time: ignored here
+  bn_lag:  ms from the Binance trade to its receipt on this box
+  taken / pulled / stays: ask rose above the seen ask with another taker's print within 25 ms of it / with no print /
+           did not rise within the next 400 book rows
+Usage: python nex/quote_decay.py --days 2026-12-01..2026-12-20 [--bp 8] [--slip 0] [--rec ~/shadow-rec] [--out nex-decay.csv]
 """
 
 import argparse
@@ -23,6 +31,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import dsim as d
 
 DELAYS = (100, 250, 500, 1000)
+XD = (100, 150, 200, 250, 300, 500)
+SEND_MS = 3
+HOLD = {"legacy": 150, "pause": 150, "nex150": 150, "nex100": 100}
 CUT = [(dt.datetime(2026, 12, 14, 6, 0), "pause"), (dt.datetime(2026, 12, 14, 8, 5), "nex150"),
        (dt.datetime(2026, 12, 18, 15, 0), "pause"), (dt.datetime(2026, 12, 18, 16, 0), "nex100")]  # fmt: skip
 
@@ -56,7 +67,7 @@ def ask(B, i, tok):
     return a or None
 
 
-def day_rows(day, rec, bp):
+def day_rows(day, rec, bp, slip=0.0):
     mk, pm, bn = d.load_day(day, rec, asset="btc", tf=5)
     rows, sigs = [], signals(bn, bp)
     fut = bn[(bn["src"] == 1) & (bn["a"] == 0)]
@@ -112,6 +123,19 @@ def day_rows(day, rec, bp):
         row["take_print_ms"] = (
             int(P["x_print"][j0 + k[0]] - T) if len(k) and P["x"][j0 + k[0]] - T < 5000 else ""
         )
+        lim = a0 + int(round(slip * 100))
+        xa = lambda t: ask(B, int(np.searchsorted(B["x"], t, "right")) - 1, tok)
+        for dl in XD:
+            a = xa(T + dl)
+            row[f"al_{dl}"] = int(a is not None and a <= lim)
+        row["bn_lag"] = round(lrx - T, 1)
+        row["own_ms"] = round(lrx - T + SEND_MS + HOLD[row["regime"]], 1)
+        a = xa(T + row["own_ms"])
+        row["al_own"] = int(a is not None and a <= lim)
+        pl, tk = row["pull_ms"], row["take_ms"]
+        row["end"] = (
+            "stays" if pl == "" else ("taken" if tk != "" and abs(tk - pl) <= 25 else "pulled")
+        )
         rows.append(row)
     return rows, diag
 
@@ -135,6 +159,18 @@ def line(label, rs):
     return out
 
 
+def xline(label, rs):
+    n = len(rs)
+    out = f"{label:19} {n:5}  "
+    for c in [f"al_{x}" for x in XD] + ["al_own"]:
+        v = np.mean([r[c] for r in rs])
+        out += f"{v:4.0%}±{(v * (1 - v) / n) ** 0.5:3.0%}  "
+    out += f"{np.median([r['own_ms'] for r in rs]):6.0f}  {np.median([r['bn_lag'] for r in rs]):6.0f}  "
+    return out + "  ".join(
+        f"{np.mean([r['end'] == e for r in rs]):5.0%}" for e in ("taken", "pulled", "stays")
+    )
+
+
 def summary(rows, diags):
     by, reg = {}, {}
     for r in rows:
@@ -146,6 +182,16 @@ def summary(rows, diags):
         print(line(f"{rg:7} {dy}", rs))
     for rg, rs in reg.items():
         print(line(f"{rg:7} ALL", rs))
+    print(
+        "\nexchange time         n  "
+        + "".join(f"al{x:<8}" for x in XD)
+        + "own       own_ms  bn_lag  taken  pulled  stays"
+    )
+    for (dy, rg), rs in sorted(by.items()):
+        if rg != "legacy":
+            print(xline(f"{rg:7} {dy}", rs))
+    for rg, rs in reg.items():
+        print(xline(f"{rg:7} ALL", rs))
     print("\nday         raw_sig  bn_rows  bn_hours   pm_rows  pm_lag_p50  pm_lag_p90 (ms)")
     for g in diags:
         print(
@@ -158,13 +204,19 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--days", required=True)
     p.add_argument("--bp", type=float, default=8.0)
+    p.add_argument(
+        "--slip",
+        type=float,
+        default=0.0,
+        help="cents above the seen ask our order would pay (live R-D3: 1)",
+    )
     p.add_argument("--rec", type=Path, default=d.REC)
     p.add_argument("--out", type=Path, default=Path("nex-decay.csv"))
     a = p.parse_args()
     rows, diags = [], []
     for dy in days(a.days):
         if (a.rec / dy).is_dir():
-            rs, g = day_rows(dy, a.rec, a.bp)
+            rs, g = day_rows(dy, a.rec, a.bp, a.slip)
             rows += [r for r in rs if r["regime"] != "pause"]
             diags.append(g)
     if not rows:
