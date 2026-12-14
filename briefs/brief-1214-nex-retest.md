@@ -78,3 +78,18 @@ Revival chance is my prior before any post-NEX data. "Speed" = died on send→ma
 - aicoin.com/en/article/560883
 - `py_clob_client_v2` 1.2.2 vs 1.2.3 wheel diff (PyPI), read 2026-12-14
 - `reports/dublin/2026-12-08-nex-retest-list.md` (earlier list, bars and commands)
+
+## Update 2026-12-14 ~22:30 UTC: first NEX read (17 signals, BTC 8 bp, Dublin recorder, `nex/quote_decay.py`)
+
+| Share of favoured quotes still in the exchange's book | Legacy 12-01..14 (4,712 signals) | NEX 12-14 (17 signals) |
+|---|---|---|
+| 100 ms after the Binance trade (about when Dublin receives it; `bn_lag` 107 ms) | 97% | 24% ± 10 |
+| 200 ms after | 90% | 6% ± 6 |
+| At the earliest moment a Dublin order could match (`own`, ~260 ms) | 81% (ignores the old ~800 ms queue) | 6% (1 of 17) |
+| Removed by another taker / cancelled by the maker / stays | 11% / 87% / 3% | 35% / 53% / 12% |
+
+- The 150 → 100 ms taker-delay cut on 12-18 cannot help: most quotes are gone before Dublin even receives the signal.
+- Dublin's Polymarket feed now arrives late in bursts (lag p50 10–100 ms, p90 80–470 ms minute to minute; best case still 8–9 ms, recorder at 9% CPU, load 0.17). Our seen ask is often stale; "still shown in our feed" overstates what is takeable.
+- Dublin receives Binance futures ≥ 101 ms after the trade (`fut_lag` p10 101, p50 up to 250 ms).
+- **Ranking change:** rows 1–9 of §2 (all Binance-triggered takers and the arb's Polymarket leg) drop to "closed unless this reverses"; no live R-D3 probe. Row 10 (F7i fast-pull maker) is not a clear win either: takers now remove 35% of these quotes, and a pull from Dublin starts 107 ms late. Confirm on ≥ 200 NEX signals before calling it final; rerun daily.
+- Still worth reading on NEX: the calibration sanity check (row 18), the one-touch shadow split at the cut-over (row 13), H1 1h/4h (12-16), and the R-D3 paper arms on dublin 2 split at 12-14 08:00 UTC as an independent check.
