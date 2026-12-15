@@ -596,6 +596,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C18 | The C15F / C17 maker quoting only the side the 5-level depth leans to, BTC 5m and 15m | 4 (at this box's latency) | 0 | 0.2 | BTC 5m worse than unfiltered (−1.5 to −1.9¢ at 1 s); 15m 20–85 fills |
 | C19 | BTC 5m mid move (2–3¢ in 300 ms) → take the same side on BTC 15m | 4 | 0 | 0.2 | Fills 80–96%, net −1.4 to −2.4¢: the 15m book has already moved |
 | C20 | Buy the BTC 5m favourite 2–10 s before its window starts (strike TWAP still forming) | 4 | 0 on the holdout (2 in-sample) | 0.2 | In-sample +3.8¢ [+0.5, +7.0]; 14-day legacy holdout −1.5¢ [−3.7, +0.7] on 1,381 fills |
+| C21 | Post-only quote against a 2–3¢ book move that Binance did not make, BTC 5m and 15m | 8 | 0 | 0.4 | BTC 5m 1 s markout −1.2 to −1.5¢: the move continues |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -1179,6 +1180,32 @@ the reason nothing tonight without a holdout is called more than a candidate.
 - The other four assets lose on both sides before the start (spreads 3–8¢); not tested as a rule.
 - The NEX 12-15 hours for this rule are read once at the end, as the plan says, for the sign only.
 
+### C21. Quote against a book move that Binance did not make (own idea; depth replay)
+
+Trigger: the UP mid moved 2 or 3¢ in 300 ms while Binance BTC moved less than 0.5 bp in the last second. Action: a
+post-only 5-share order against the move at the new touch, live 300 ms later, for 5 or 15 s, with C15F's 0.25 bp
+pull at 175 ms. NEX 12-14 09:00–24:00.
+
+| market | TH ¢ | TTL s | orders | fills | queue ahead at go-live (median) | 1 s markout ¢ | 5 s | 30 s | settlement ¢ [90% CI] |
+|---|---|---|---|---|---|---|---|---|---|
+| BTC 5m | 2 | 5 | 1,418 | 343 | 337 | −1.24 | −1.92 | −1.09 | +0.06 [−3.85, +3.97] |
+| BTC 5m | 2 | 15 | 1,418 | 411 | 423 | −1.21 | −1.81 | −1.53 | −0.67 [−4.51, +3.15] |
+| BTC 5m | 3 | 5 | 1,418 | 156 | 438 | −1.46 | −2.90 | −4.14 | −3.29 [−9.64, +2.92] |
+| BTC 5m | 3 | 15 | 1,418 | 187 | 578 | −1.45 | −2.91 | −3.33 | −1.66 [−7.73, +4.55] |
+| BTC 15m | 2 | 5 | 651 | 54 | 182 | −0.96 | +0.24 | −2.54 | +11.91 [+3.50, +20.21] |
+| BTC 15m | 2 | 15 | 651 | 69 | 202 | −1.22 | −0.08 | −3.38 | +6.77 [−0.98, +14.24] |
+| BTC 15m | 3 | 5 | 651 | 26 | 367 | −0.46 | −0.33 | −1.13 | −4.35 [−19.79, +11.32] |
+| BTC 15m | 3 | 15 | 651 | 30 | 367 | −0.73 | −0.38 | −2.22 | −4.73 [−17.76, +8.88] |
+
+(The order count is the mean of the four cells of a market.) 8 cells, **0 clear** (0.4 by chance; the 15m cells
+have 26–69 fills).
+
+- **A book move that Binance did not make is not noise.** Quoting against it marks out −1.2 to −1.5¢ at 1 s and
+  worse at 5 s on BTC 5m: the move continues. Either it is information from somewhere this box does not look
+  (another venue, the Chainlink stream itself), or flow that persists.
+- 300 ms after the move there are already 340–580 shares at the new touch. Others re-quote first; we queue behind.
+- The 15m settlement figure of +11.9¢ is 54 fills with negative markouts. Not a result.
+
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
 - **C1 / C4:** 5,211 signals (was 4,595 on 12-14 alone). Still 0 of 30, and no cell with its interval above zero.
@@ -1244,7 +1271,7 @@ Everything else stays where it was.
 | C5 | 12-14 08:05–24:00 | none |
 | C8X | none | 11-30, 12-01, 12-02, 12-03 (read once) |
 | C13 | 12-14 08:05–24:00 | 11-30..12-03, 12-09..12-13 and 12-14 00:00–06:00 |
-| C15, C15L, C15Q, C15F, C17, C18 (`~/feeds-rec/pmbook`) | 12-14 09:00–24:00 | C15, C15Q: 12-13 09:00–24:00; C17: 12-09..12-13 09:00–24:00 |
+| C15, C15L, C15Q, C15F, C17, C18, C21 (`~/feeds-rec/pmbook`) | 12-14 09:00–24:00 | C15, C15Q: 12-13 09:00–24:00; C17: 12-09..12-13 09:00–24:00 |
 | C16b, C16c | 12-14 09:00–24:00 | none |
 | C19 | 12-14 08:05–24:00 | 12-12, 12-13 |
 | B7 tables, C20 | 12-14 08:05–24:00 in-sample; 12-15 00:00–07:00 at the final read | in-sample 12-09..12-14 06:00; holdout 11-20..12-03 (pm files and `~/dublin-retest/winners.csv`, read-only) |
