@@ -1,0 +1,12 @@
+{
+ "name": "C20: buy the favourite on BTC 5m in the seconds BEFORE its window starts (the strike is a 60 s TWAP that is still forming)",
+ "registered": "2026-12-15 ~04:50 UTC. SEEN BEFORE FREEZING (this is in-sample for the days named): a descriptive calibration table (nex/b7_prestart.py, no fill model) of the UP book 30, 10 and 2 s before start against the result, legacy 12-09..12-13 and NEX 12-14. On legacy BTC the favourite's ask of 56-65c at 10 s before start won 64-67% (about +3 to +5c after the fee, SE 2.5-3.3c per bucket) and the cheap side paying 35-46c lost 5-6c with intervals below zero; NEX 12-14 has the same signs on 13-54 windows a bucket. On the other four assets both sides lose (spreads 3-8c). No number for any day before 12-09 or for 12-15, and no number with a fill model, has been computed.",
+ "mechanism": "the strike is the Chainlink 60 s TWAP ending at the start. If BTC moved during that minute, spot at the start is already beyond the strike by about half the move. The pre-start book seems to price only part of that. A taker who buys the favourite before the start is trading on public arithmetic, not on speed.",
+ "rule": "BTC 5m only. At S seconds before the window start (local clock), take the latest book row of that window received (not older than 2 s). Favourite = the token with mid > 50c. If LO < the favourite's seen ask <= HI: buy 5 shares, limit = seen ask + 1c. Match at decision + 153 ms; filled at the exchange-time ask at match if it is <= the limit and shows >= 5 shares. Hold to settlement. Fee 0.05 p (1 - p), no rebate. One order per window per cell.",
+ "grid": "S in {10, 2} x (LO, HI] in {(56, 65], (56, 75]} = 4 cells",
+ "bar": "net >= +1.0 c/share, 90% low > 0 resampling windows, >= 100 fills. 4 cells: 0.2 by chance",
+ "dev_data": "legacy 2026-12-09..12-13 and NEX 2026-12-14 08:05-24:00 (in-sample: the table above was seen)",
+ "holdout": "legacy 2026-11-20..2026-12-03 (14 days, same fee schedule since 11-20; winners from ~/dublin-retest/winners.csv, read-only), read ONCE, all four cells reported. Then NEX 2026-12-15 00:00-07:00 read once at the final chain (84 windows: cannot clear anything, shown for the sign).",
+ "what_it_cannot_show": "whether it survives on NEX: one NEX day is 192 windows and a standard error near 7c. A legacy pass is a statement about the old engine.",
+ "code": "nex/c20_prestart.py"
+}
