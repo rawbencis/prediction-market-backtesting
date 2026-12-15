@@ -48,7 +48,7 @@ window-clustered one; it is not counted. Operator decision 2 has the detail.
 **Closed tonight:** tight-limit takers everywhere (C1, C4: the 8% that fill are the losers), Polymarket as a signal for
 Binance (C2), joining the touch as a maker with or without a Binance pull (C3b: 1 s markout −0.9 to −2.3¢ on strict
 fills), a queue-aware maker on BTC 5m with any pull this box can make (C15 to C15F: −1.3¢ at best), the same maker on the thin books (C16b: −1.1 to −2.4¢), a post-only bid after the move (C7), last-seconds favourites (C5, C10: priced at 98–99¢), stream-stall
-sniping (C6), the 15m/5m payoff bound (C9b: it holds 99.9% of the time).
+sniping (C6), the 15m/5m payoff bound (C9b: it holds 99.9% of the time), one Polymarket book as the signal for another (C19: −1.4 to −2.4¢).
 
 
 
@@ -575,6 +575,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C16c | Improve-maker that cancels when the touch changes, ETH/SOL/XRP/DOGE 5m (second implementation of C3c) | 8 | 0 | 0.4 | 1 s markout −0.6 to 0.0¢; 5 s and 30 s negative |
 | C17 | The 0.25–0.5 bp fair-value-pull maker on BTC 15m (depth file) | 4 (at this box's latency) | 0 | 0.2 | 1 s markout −0.63¢, 30 s +0.29¢, settlement +5.4¢ [+0.9, +10.1] on 355 fills in the nearest cell; fails on the 1 s markout |
 | C18 | The C15F / C17 maker quoting only the side the 5-level depth leans to, BTC 5m and 15m | 4 (at this box's latency) | 0 | 0.2 | BTC 5m worse than unfiltered (−1.5 to −1.9¢ at 1 s); 15m 20–85 fills |
+| C19 | BTC 5m mid move (2–3¢ in 300 ms) → take the same side on BTC 15m | 4 | 0 | 0.2 | Fills 80–96%, net −1.4 to −2.4¢: the 15m book has already moved |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -1104,6 +1105,26 @@ times the five ask levels, an ask only in the opposite case. NEX 12-14 09:00–2
   maker can lean on; it is consistent with A4 (touch size up 25%, updates up 3.6 times: more quoted, less meant).
 - On BTC 15m the numbers lean the other way on 20–85 fills. Nothing can be read from that.
 
+### C19. The BTC 5m book as the signal for the BTC 15m book (own idea; no Binance leg)
+
+Signal: the BTC 5m mid, as this box receives it, has moved TH cents in 300 ms. Action: buy the same direction on
+BTC 15m at the seen ask + L, match 153 ms later, filled at the exchange-time ask if within the limit. The signal has
+no Binance feed lag in it. NEX 12-14 08:05–24:00 (64 fifteen-minute windows); legacy 12-12 and 12-13 beside it.
+
+| regime | TH ¢ | L ¢ | signals | 15m ask still at or below the seen ask at match | fills | paid over the seen ask ¢ | net ¢/share [90% CI] |
+|---|---|---|---|---|---|---|---|
+| NEX | 2 | 1 | 2,676 | 64% | 2,223 | +0.17 | −1.73 [−3.31, −0.14] |
+| NEX | 2 | 3 | 2,676 | 64% | 2,581 | +0.46 | −1.35 [−2.75, +0.18] |
+| NEX | 3 | 1 | 1,935 | 60% | 1,547 | +0.17 | −2.43 [−4.18, −0.63] |
+| NEX | 3 | 3 | 1,935 | 60% | 1,832 | +0.51 | −1.51 [−3.16, +0.12] |
+| legacy | 2 | 1 | 8,107 | 89% | 7,838 | −0.01 | −1.60 [−2.44, −0.72] |
+| legacy | 3 | 1 | 6,207 | 88% | 5,984 | −0.02 | −2.21 [−3.12, −1.25] |
+
+4 cells, **0 clear** (0.2 by chance). The order fills (80–96%), and it loses about the fee plus half the spread:
+the 15m book has already moved when the 5m move is visible here. One Polymarket book does not lead the other by
+anything this box can use, before or after NEX. Larger 5m moves lose more, which is what buying after the move at
+a price that already contains it looks like.
+
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
 - **C1 / C4:** 5,211 signals (was 4,595 on 12-14 alone). Still 0 of 30, and no cell with its interval above zero.
@@ -1171,6 +1192,7 @@ Everything else stays where it was.
 | C13 | 12-14 08:05–24:00 | 11-30..12-03, 12-09..12-13 and 12-14 00:00–06:00 |
 | C15, C15L, C15Q, C15F, C17, C18 (`~/feeds-rec/pmbook`) | 12-14 09:00–24:00 | C15, C15Q: 12-13 09:00–24:00; C17: 12-09..12-13 09:00–24:00 |
 | C16b, C16c | 12-14 09:00–24:00 | none |
+| C19 | 12-14 08:05–24:00 | 12-12, 12-13 |
 | C11, C17h (forward reads) | 12-15 03:00–07:00 (C11), 00:00–07:00 (C11 H3, C17h) | none |
 
 ### Deviations from the brief
