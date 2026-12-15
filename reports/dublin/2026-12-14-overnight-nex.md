@@ -573,6 +573,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C15, C15L, C15Q, C15F | Queue-aware maker on BTC 5m from the 5-level depth file: stationary; Binance pull; leave-when-thin; 0.25 bp fair-value pull | 6 + 4 + 8 + 4 (at this box's latency) | 0 | 1.1 | 1 s markout −2.1¢ stationary, −1.3¢ with the best pull at 175 ms, −0.8¢ at zero latency |
 | C16b | The 0.5–1 bp fair-value-pull maker on ETH/SOL/XRP/DOGE 5m, join and improve (best-level files; C16 void) | 16 (at this box's latency) | 0 | 0.8 | 1 s markout −1.1 to −2.4¢ in every cell |
 | C16c | Improve-maker that cancels when the touch changes, ETH/SOL/XRP/DOGE 5m (second implementation of C3c) | 8 | 0 | 0.4 | 1 s markout −0.6 to 0.0¢; 5 s and 30 s negative |
+| C17 | The 0.25–0.5 bp fair-value-pull maker on BTC 15m (depth file) | 4 (at this box's latency) | 0 | 0.2 | 1 s markout −0.63¢, 30 s +0.29¢, settlement +5.4¢ [+0.9, +10.1] on 355 fills in the nearest cell; fails on the 1 s markout |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -1042,6 +1043,32 @@ Binance pull. Fill model as C16b. A second implementation of C3c's rule, in exch
 - Candidate 2 stays on the list only because nothing better exists; I now expect its probe to show a 1 s markout
   near zero and no edge.
 - Limits: exchange-time decisions (this box's copy is 28 ms late at the median, 200 ms in busy minutes); one day.
+
+### C17. The fair-value-pull maker on BTC 15m (depth recording)
+
+C15F unchanged, on the BTC 15m market (the depth file holds it). NEX 12-14 09:00–24:00, 60 windows, about 3,450
+orders a cell; legacy 12-13 beside it. Rows at this box's latency (175 ms) and at zero latency:
+
+| day | D | TH bp | X ms | fills | fills per order | 1 s markout ¢ | 5 s | 30 s | settlement ¢ [90% CI] |
+|---|---|---|---|---|---|---|---|---|---|
+| NEX 12-14 | 0 | 0.25 | 0 | 308 | 8.9% | −0.35 | −0.16 | +0.39 | +4.15 [−0.78, +9.25] |
+| NEX 12-14 | 0 | 0.25 | **175** | 355 | 10.3% | **−0.63** | −0.35 | +0.29 | +5.36 [+0.88, +10.13] |
+| NEX 12-14 | 0 | 0.5 | **175** | 449 | 13.0% | −0.74 | −0.42 | −0.08 | +3.34 [−0.88, +7.61] |
+| NEX 12-14 | 1 | 0.25 | **175** | 156 | 4.5% | −0.96 | −0.74 | +1.07 | −0.82 [−6.55, +4.92] |
+| NEX 12-14 | 1 | 0.5 | **175** | 214 | 6.2% | −1.01 | −0.87 | +0.45 | −1.41 [−6.68, +4.01] |
+| legacy 12-13 | 0 | 0.25 | 175 | 740 | 20.2% | −0.71 | −1.07 | −1.76 | +0.19 [−2.58, +3.05] |
+| legacy 12-13 | 0 | 0.5 | 175 | 884 | 24.2% | −0.82 | −1.19 | −1.44 | +0.90 [−1.99, +3.71] |
+
+16 cells, 4 at this box's latency, **0 clear** (0.2 by chance): the 1 s markout is negative in all 16.
+
+- **This is the nearest any maker rule came tonight.** The 1 s markout is half the BTC 5m one (−0.63¢ against
+  −1.27¢ at 175 ms), the 30 s markout is positive in 15 of 16 NEX cells, and one cell has a settlement interval
+  above zero. It still fails the bar as written (1 s markout > 0), and I am not relaxing it after the read.
+- **Do not trust the settlement column.** 60 windows on one day; the D = 1 cells have the opposite sign; the same
+  rule on legacy 12-13 is +0.2¢ with 30 s markouts of −1.8¢. Read as inventory direction until another day says otherwise.
+- NEX fills half as often as legacy (10% against 20% of orders) and marks out no worse at 1 s and better at 30 s.
+- One forward read is frozen (`frozen/C17h_plan.json`): the D 0, 0.25 bp, 175 ms cell on 12-15 00:00–07:00, read once
+  after the final chain. Result below under "C17h".
 
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
