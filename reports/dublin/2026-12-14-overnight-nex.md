@@ -1303,7 +1303,7 @@ Everything else stays where it was.
 | C5 | 12-14 08:05–24:00 | none |
 | C8X | none | 11-30, 12-01, 12-02, 12-03 (read once) |
 | C13 | 12-14 08:05–24:00 | 11-30..12-03, 12-09..12-13 and 12-14 00:00–06:00 |
-| C15, C15L, C15Q, C15F, C17, C18, C21, C22 (`~/feeds-rec/pmbook`) | 12-14 09:00–24:00 | C15, C15Q: 12-13 09:00–24:00; C17: 12-09..12-13 09:00–24:00 |
+| C15, C15L, C15Q, C15F, C17, C18, C21, C22 (`~/feeds-rec/pmbook`) | 12-14 09:00–24:00 | C15, C15Q: 12-13 09:00–24:00; C15F, C17: 12-09..12-13 09:00–24:00 |
 | C16b, C16c | 12-14 09:00–24:00 | none |
 | C19 | 12-14 08:05–24:00 | 12-12, 12-13 |
 | B7 tables, C20 | 12-14 08:05–24:00 in-sample; 12-15 00:00–07:00 at the final read | in-sample 12-09..12-14 06:00; holdout 11-20..12-03 (pm files and `~/dublin-retest/winners.csv`, read-only) |
@@ -1333,7 +1333,7 @@ Everything else stays where it was.
    minutes off; the commit time of each file is the record.
 8. **Staged-diff check.** Between about 03:15 and 04:00 UTC seven commits went out without the grep for
    `secret|private|apikey|0x[0-9a-f]{64}` on the staged diff. I ran it over those commits afterwards: no hits.
-9. **Contrast days outside a plan.** C17's legacy contrast was widened from 12-13 to 12-09..12-13 after its NEX read,
+9. **Contrast days outside a plan.** The legacy contrasts of C17 and C15F were widened to 12-09..12-13 after their NEX reads,
    to see the day-to-day spread of the markouts. No bar is read on legacy days.
 
 ### Operator decisions
