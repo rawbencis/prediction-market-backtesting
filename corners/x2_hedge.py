@@ -128,6 +128,8 @@ def line(v, cl, days):
 def report(a):
     H = json.load(open(Path(a.out) / "h.json"))
     x = fills(a.files, nex=not a.legacy)
+    if a.from_ms:
+        x = x[x.lrx >= a.from_ms]
     hours = (x.lrx.max() - x.lrx.min()) / 3.6e6
     print(f"rows {len(x)}, {x.day.min()}..{x.day.max()}, {hours:.1f} hours; h* = { {g: v['h'] for g, v in H.items()} }")
     print("| cell | fills | fills a day | version | h | net c per entry share [90% CI] | sd c | mean / sd per fill | hedge not filled | hedge cost c per hedge share |")
@@ -221,6 +223,7 @@ def main():
     ap.add_argument("--tag", default="x")
     ap.add_argument("--out", default="cache/x2")
     ap.add_argument("--legacy", action="store_true")
+    ap.add_argument("--from-ms", type=float, default=0, help="report: only rows received at or after this ms (R1)")
     ap.add_argument("--hedge", default="btc", choices=["btc", "eth"])
     ap.add_argument("files", nargs="*")
     a = ap.parse_args()

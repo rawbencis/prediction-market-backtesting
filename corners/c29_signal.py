@@ -107,8 +107,38 @@ def lead(bp=4.0):
                   f"{np.median(leadsE) if leadsE else float('nan'):+.0f} | {len(lo)} | {len(extra)} | {false} |")  # fmt: skip
 
 
+def lead_exchange(bp=4.0):
+    """The same lead with the signal computed on Binance's own event clock E: free of this recorder's CPU throttling and of the path to Dublin."""
+    r = load()
+    print(f"\nBP {bp:g}, signals computed on Binance's event clock E. Lead = aggTrade signal E minus the other stream's signal E (ms; positive = the other stream fires first at the source).")
+    print("| symbol | other stream | aggTrade signals | matched | lead ms p10 | p25 | p50 | p75 | p90 | other first by >= 5 ms | by >= 20 ms |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    for s in (0, 1):
+        sg = {}
+        for k in (1, 0, 2):
+            o = stream(r, k, s)
+            o = o[np.argsort(o["E"], kind="stable")]
+            e = o["E"] * 1000
+            so = signals(e, price(o), bp)
+            sg[k] = (np.array([e[j] for j, _ in so]), np.array([d for _, d in so]))
+        la, da = sg[1]
+        for k in (0, 2):
+            lo, do = sg[k]
+            L = []
+            for i in range(len(la)):
+                c = np.nonzero((np.abs(lo - la[i]) <= 2_000_000) & (do == da[i]))[0]
+                if len(c):
+                    L.append((la[i] - lo[c[np.argmin(np.abs(lo[c] - la[i]))]]) / 1000.0)
+            L = np.array(L)
+            if not len(L):
+                continue
+            print(f"| {SYM[s]} | {KIND[k]} | {len(la)} | {len(L)} | " + " | ".join(f"{np.percentile(L, q):+.0f}" for q in (10, 25, 50, 75, 90)) + f" | {(L >= 5).mean():.0%} | {(L >= 20).mean():.0%} |")
+
+
 if __name__ == "__main__":
-    if sys.argv[1] == "delays":
+    if sys.argv[1] == "exchange":
+        lead_exchange(float(sys.argv[2]) if len(sys.argv) > 2 else 4.0)
+    elif sys.argv[1] == "delays":
         delays()
     else:
         for b in ([float(sys.argv[2])] if len(sys.argv) > 2 else [4.0, 2.0]):

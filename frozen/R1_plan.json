@@ -1,0 +1,10 @@
+{
+ "name": "R1: fresh-hours re-read of the BTC 8 bp chase cell that X2's control-variate re-read turned up",
+ "registered": "2026-12-15 ~10:40 UTC. The cell was not registered when first read (hours up to 12-15 08:58 UTC): +9.3c [+3.4, +15.1] unhedged, +4.7c [+0.4, +9.4] with the ETH control, 99 fills. This fixes it before any row after 09:00 is read.",
+ "cell": "BTC, 8 bp over 500 ms on Binance USD-M aggTrade (nex/decay_all.py signals, unchanged), 5m and 15m windows together, at most two fills per window and threshold, exchange ask at the signal 10-90c, fill at receipt + 153 ms if the ask is within 10c of it, at or below 95c and shows >= 5 shares; value at settlement after the 0.05 p(1-p) fee. Exactly corners/x2_hedge.py report's 'BTC 8 bp, 5m+15m (control leg: ETH)' line.",
+ "control": "opposite side of the ETH window with the same start at its mid, no fee, ratio 0.634 (frozen/X2_h_btc.json, fitted on the old engine).",
+ "data": "~/shadow-rec/2026-12-15 hours 09..17 (rows with local receipt >= 1797325200000, i.e. 09:00 UTC, none of which the first read contained), winners from Gamma. Read once after 18:05 UTC.",
+ "reported": "fresh hours alone and pooled with the first read: fills, unhedged and controlled mean with 90% bootstrap interval by window.",
+ "rule": "about 35 fresh fills are expected, so the fresh hours alone cannot pass a bar. Stated in advance: if the fresh controlled mean is <= 0 the cell is written down as chance (one of eight cells read unregistered); if it is > 0 the cell stays a candidate and the report gives the number of NEX days for the pooled 90% low to clear +1c. Nothing here is a verdict to trade on.",
+ "code": "nex/decay_all.py -> corners/x2_hedge.py join --hedge eth -> report --from-ms"
+}
