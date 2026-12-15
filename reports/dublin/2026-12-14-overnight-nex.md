@@ -83,6 +83,22 @@ All five registered pass conditions hold for each cell (net ≥ +2.0¢ at 150 ms
   Dublin order can match in most cases (Part B1), and the C1 read on NEX data shows filled signals losing. **The pass
   does not transfer to NEX and is not a case for a live probe now.**
 
+### R3TN. The same frozen rule on NEX hours (frozen/R3TN_plan.json; not a holdout; read once, 2026-12-15 02:50 UTC)
+
+The frozen evaluator, unchanged, on 12-14 08:05–24:00 UTC. The whole day does not fit the 700 MB cap, so it ran one
+hour at a time through directories of symlinks to the recorder files (`nex/r3tn_hours.sh`); output in `cache/r3t_nex`,
+nothing written to `~/r3t-out`.
+
+| cell | hold | attempts | fills | fill share (legacy holdout) | net ¢/share [90% CI] |
+|---|---|---|---|---|---|
+| 60–120 s × 20–30¢ | 150 ms | 31 | 4 | 13% (82%) | −0.16 [−23.4, +44.7] |
+| 60–120 s × 10–20¢ | 150 ms | 41 | 6 | 15% (90%) | +1.38 [−16.2, +36.4] |
+| R-D3 domain, 30–300 s × 10–90¢ (descriptive) | 150 ms | 2,049 | 516 | 25% | −0.50 [−3.52, +2.80] |
+
+**On NEX the rule fills 13–15% of its attempts where it filled 82–90%.** Ten fills in sixteen hours give no P&L
+number. At this rate the registered 100 fills per cell take about two weeks of NEX days, and they will be the quotes
+makers chose to leave, which is the selection that sank C1.
+
 ## 3. Part A — how NEX works for a trader on this box
 
 ### A1. What the documentation says (read 2026-12-15 00:00–00:15 UTC; full sourced notes in `cache/docs/nex_docs_notes.md`, not committed)
@@ -847,7 +863,7 @@ Numbering as in `~/briefs/brief-1214-nex-retest.md`. "Closed" = tonight's NEX da
 | 1 | R-D3 BTC 8 bp (FAK at the seen price) | **closed** as built | quote alive at our match 9% ± 4 (47 signals); C1: fills are the losing half. With a 10¢ limit: 21 fills, −2.3¢ ± 15: cannot judge |
 | 2 | R-D3 BTC 4 bp | **closed** as built; chase variant = candidate 2 | 16% alive; 3¢ limit −6.2¢; 10¢ limit +3.5¢ [−2.2, +8.9] |
 | 3 | R-D3 ETH/SOL/XRP 4–8 bp | 4 bp **closed** at the seen price; 8 bp **reopen (paper)** = candidate 1 | 4 bp: nothing left after T+210 ms; 8 bp with a wide limit: +5 to +11¢ at any latency, 27–75 fills, interval through 0 |
-| 4 | R3T late tail | legacy holdout **passed** (Part 0); on NEX **cannot judge** | the simulator's 82–90% fill share on legacy is the thing NEX removed; a NEX read needs the frozen evaluator with the NEX fill rules and ≥ 5 days |
+| 4 | R3T late tail | legacy holdout **passed** (Part 0); on NEX **closed as built** | R3TN: the frozen evaluator on NEX hours fills 13–15% of attempts (82–90% before): 10 fills in 16 hours. P&L cannot be judged; the fill share can |
 | 5 | Lighter × Polymarket arb | **cannot judge** | no Lighter data read. Against: the BTC 15m book reaches this box 163 ms late at p90 in the median minute, 36% of minutes worse than 250 ms |
 | 6 | PF1 | **cannot judge** | same |
 | 7 | Lead-lag fair-value taker | **closed** from Dublin | B1: 59–86% of the move is in the BTC mid between T+200 and T+300 ms, our match is at T+276; C2: Polymarket does not lead Binance |
