@@ -574,6 +574,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C16b | The 0.5–1 bp fair-value-pull maker on ETH/SOL/XRP/DOGE 5m, join and improve (best-level files; C16 void) | 16 (at this box's latency) | 0 | 0.8 | 1 s markout −1.1 to −2.4¢ in every cell |
 | C16c | Improve-maker that cancels when the touch changes, ETH/SOL/XRP/DOGE 5m (second implementation of C3c) | 8 | 0 | 0.4 | 1 s markout −0.6 to 0.0¢; 5 s and 30 s negative |
 | C17 | The 0.25–0.5 bp fair-value-pull maker on BTC 15m (depth file) | 4 (at this box's latency) | 0 | 0.2 | 1 s markout −0.63¢, 30 s +0.29¢, settlement +5.4¢ [+0.9, +10.1] on 355 fills in the nearest cell; fails on the 1 s markout |
+| C18 | The C15F / C17 maker quoting only the side the 5-level depth leans to, BTC 5m and 15m | 4 (at this box's latency) | 0 | 0.2 | BTC 5m worse than unfiltered (−1.5 to −1.9¢ at 1 s); 15m 20–85 fills |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -1069,6 +1070,25 @@ orders a cell; legacy 12-13 beside it. Rows at this box's latency (175 ms) and a
 - NEX fills half as often as legacy (10% against 20% of orders) and marks out no worse at 1 s and better at 30 s.
 - One forward read is frozen (`frozen/C17h_plan.json`): the D 0, 0.25 bp, 175 ms cell on 12-15 00:00–07:00, read once
   after the final chain. Result below under "C17h".
+
+### C18. The same maker, quoting only the side the depth leans to (BTC 5m and 15m)
+
+C15F / C17 at D 0, 0.25 bp, with one filter: a bid is sent only if the five displayed bid levels hold at least R
+times the five ask levels, an ask only in the opposite case. NEX 12-14 09:00–24:00.
+
+| market | R | X ms | fills | 1 s markout ¢ | 5 s | 30 s | settlement ¢ [90% CI] | same cell without the filter (1 s) |
+|---|---|---|---|---|---|---|---|---|
+| BTC 5m | 1.5 | 175 | 440 | −1.54 | −1.52 | −1.89 | −3.89 [−7.36, −0.31] | −1.27 |
+| BTC 5m | 3 | 175 | 106 | −1.88 | −2.04 | −5.49 | −13.30 [−21.27, −5.20] | −1.27 |
+| BTC 15m | 1.5 | 175 | 85 | −0.51 | +0.31 | +1.87 | +5.20 [−3.72, +13.36] | −0.63 |
+| BTC 15m | 3 | 175 | 20 | +0.93 | +3.85 | −0.31 | −9.35 [−26.67, +8.52] | −0.63 |
+
+8 cells, 4 at this box's latency, **0 clear** (0.2 by chance; the two 15m cells have under 100 fills).
+
+- On BTC 5m displayed depth is no help and probably a trap: quoting the heavy side marks out worse than quoting
+  both (−1.5 and −1.9¢ against −1.3¢) and loses at settlement. Size shown on NEX's 5m book is not a signal a slow
+  maker can lean on; it is consistent with A4 (touch size up 25%, updates up 3.6 times: more quoted, less meant).
+- On BTC 15m the numbers lean the other way on 20–85 fills. Nothing can be read from that.
 
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
