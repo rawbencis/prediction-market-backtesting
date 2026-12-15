@@ -1,6 +1,6 @@
 # Dublin overnight 2026-12-14 → 15: how NEX works, how participants react, where a niche could be
 
-Status: FINAL, 2026-12-15 07:30 UTC. Written as the night went; the first lines were rewritten last.
+Status: FINAL, 2026-12-15 07:25 UTC. Written as the night went; the first lines were rewritten last.
 Box `ip-172-31-25-97`, worktree `~/overnight-1214`, branch `research/overnight-1214`. Paper research, public data only.
 
 ## 0. First lines
@@ -44,7 +44,7 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 |---|---|---|---|---|
 | 1 | **Chase taker on BTC 5m (and ETH 5m) at 4 bp that matches before T+210 ms** (C8, C8L, C24) | From Dublin (T+255–276 ms): **zero**, +0.2¢ ± 0.4 by the book 1 s later; C8's +3.5¢ [−2.2, +8.9] at settlement was noise around that. Matched 50 ms sooner +3.2¢ [+2.2, +4.4]; 100 ms sooner +4.4¢ [+3.3, +5.7]; ETH 4 bp 100 ms sooner +2.2¢ [+1.3, +3.2]. A second Binance feed does not get us there (C24). Second day, unseen hours 12-15 03–07: +0.03¢ ± 0.5 from this box again; 50 ms sooner +1.2¢ [+0.6, +1.8] at 1 s and −0.3¢ at 5 s (C25: a third of the first day's figure). The takers ahead of us are over a hundred wallets sharing a few thousand shares a day (B2). The planned cut of the hold to 100 ms (12-18) does not hand this to us: the ask we miss by 50 ms is taken by other takers in 46–82% of BTC signals, and they stay ahead. Forecast after the cut: BTC +0.4¢ [+0.05, +0.76], ETH 4 bp +0.7¢ [+0.03, +1.57] at 1 s | value by the book 5 s later ≥ +1¢ with the 90% low above 0 on ≥ 500 fills at the match time actually achieved; then settlement | To be 50 ms ahead of the other takers, which this box is not and a shorter hold does not make it. **Two NEX days after 12-18 16:00 UTC** (recorder data, `nex/c8_markout.py … 100`) check the forecast; the ETH row is the one that could surprise. An **operator probe** of the send-to-match time confirms the hold. **Tokyo** adds nothing obvious: it hears Binance 100 ms sooner and loses about that on the order leg |
 | 2 | **Chase taker on ETH from this box: 8 bp on 5m and 15m now, 4 bp after the hold is cut** (C8, C13, C24) | 8 bp, both markets, 56 fills a day: +1.3¢ [+0.2, +2.6] by the book 1 s later, +3.1¢ [+1.3, +5.1] at 5 s, +0.2¢ at 30 s. Settlement −1.3¢ [−12.2, +9.4]: undecidable on one day. On 5m alone 29 fills: +1.4¢ at 1 s (through zero), +3.5¢ [+0.6, +7.2] at 5 s. A row selected from 56 re-read cells; its forward read on 12-15 03:00–07:00 is C25b. At 6 bp (C28, frozen before reading): 90 fills, +1.1¢ [+0.3, +2.1] at 1 s, +0.8¢ [−0.6, +2.2] at 5 s: consistent, not confirming. **Forward read on 12-15 03–07 (C25b): the later-book value repeated (19 fills, +1.8¢ at 1 s, +2.9¢ [+0.7, +5.5] at 5 s) and the same fills lost 22¢ at settlement. Both days: 84 fills, +3.1¢ [+1.6, +4.8] at 5 s, settlement −7.9¢ [−17.0, +1.3].** The two measures disagree; settlement is what a holder earns The old engine paid +8 to +9¢. At 4 bp: zero today; forecast after the hold cut +0.7¢ [+0.03, +1.57] at 1 s and +1.2¢ at 5 s on 144 fills a day (on ETH the 50 ms we miss is makers' cancels, not other takers) | settlement ≥ +1¢ with the low above 0 on ≥ 300 fills (the later-book value alone is not enough: it has now been positive twice beside a negative settlement) | **10 NEX days** of recorder data, at least two after 12-18 16:00 UTC (`nex/decay_all.py`, `nex/c8_markout.py`); nothing else |
-| 3 | **Taker on the next BTC 5m window before it starts, after a 4 bp Binance move** (C23) | 14-day legacy holdout: +1.0 to +2.0¢ at settlement, intervals through zero, 583–661 fills; +0.5¢ after the fee by the mid at the start. NEX 12-14: the quote survives 39% of the time, 28–37 fills. The 2 bp version cleared the bar on the NEX day and failed the holdout; on 12-15 it is +1.4 to +3.1¢ ± 10 on 56–65 fills, +2.1 to +2.4¢ ± 1.1 against the mid at the start before the 1.25¢ fee; 4 bp 13–20 fills | settlement ≥ +1¢ with the low above 0 and the mid at the start above the price paid by more than the fee, on ≥ 300 NEX fills | **10 NEX days** of recorder data (`nex/c23_prestart_bn.py`); the pre-start match time from the operator probe |
+| 3 | **Taker on the next BTC 5m window before it starts, after a 4 bp Binance move** (C23) | 14-day legacy holdout: +1.0 to +2.0¢ at settlement, intervals through zero, 583–661 fills; +0.5¢ after the fee by the mid at the start. NEX 12-14: the quote survives 39% of the time, 28–37 fills. The 2 bp version cleared the bar on the NEX day and failed the holdout; on 12-15 it is +1.4 to +3.1¢ ± 10 on 56–65 fills, +2.1 to +2.4¢ ± 1.1 against the mid at the start before the 1.25¢ fee; 4 bp 13–20 fills. Both NEX days pooled, 2 bp: 222 fills, +6.2¢ [+0.8, +11.5] at settlement, 0 to +0.4¢ after the fee against the mid at the start | settlement ≥ +1¢ with the low above 0 and the mid at the start above the price paid by more than the fee, on ≥ 300 NEX fills | **10 NEX days** of recorder data (`nex/c23_prestart_bn.py`); the pre-start match time from the operator probe |
 
 Not in the three: the improve-maker on XRP 5m (C3c's +2.2¢ did not survive a second implementation, C16c, nor
 unseen hours: 873 print fills on 12-15, −0.25¢ [−2.6, +2.0], 1 s markout −0.55¢, C11; closed); the fair-value-pull maker on BTC 15m (C17:
@@ -1583,8 +1583,15 @@ predicted (1 s markout near −0.6¢). The +5.4¢ at settlement on 12-14 was tha
 - C20 (favourite before the start): 35–45 fills a cell, −2.6 to +4.8¢, every interval ±13¢. 0 of 4.
 - C23 (pre-start taker after a Binance move): 2 bp 56–65 fills, +1.4¢ [−9.3, +11.9] and +3.1¢ [−6.6, +13.0];
   against the mid at the start +2.4¢ ± 1.1 and +2.1¢ ± 1.1 before a 1.25¢ fee. 4 bp: 13–20 fills, unreadable.
-  0 of 4. The 12-14 cell (+9.9¢) did not repeat at that size; the sign did. Candidate 3 stays where it was: a
-  possible +1¢ that needs ten days.
+  0 of 4. The 12-14 cell (+9.9¢) did not repeat at that size; the sign did.
+- **Both NEX days pooled (not a planned read; 12-14 was the dev day):** 2 bp, +3¢ limit: 222 fills, settlement
+  +6.17¢ [+0.79, +11.53]; 2 bp, +1¢: 188 fills, +5.21¢ [−0.56, +11.07]; 4 bp: 47–66 fills, +12.2¢ [+1.1, +22.8]
+  and +4.7¢ [−4.7, +14.4]. The same fills against the mid at the window start: +0.6 to +1.7¢ (SE 0.6–1.1) before
+  the 1.25¢ fee, so zero to +0.4¢ after it. The pooled 2 bp cell again meets the bar's wording at settlement, with
+  half its fills from the day that selected it; the low-noise measure still says about zero after the fee, and
+  the 14-day legacy holdout said −1.2¢. Settlement runs 5¢ above the markout on both days: the favoured side won
+  59–60% at a price of 53¢, which on 222 fills is 1.9 standard errors. Candidate 3 stays a candidate: ten NEX
+  days decide it, and it is the only taker idea tonight whose settlement and markout are both on the plus side.
 
 **C25 and C25b** (`frozen/C25_plan.json`, `frozen/C25b_plan.json`, `frozen/C25_amendment.json`; later-book value;
 forward = 03:00–07:00; 00:00–03:00 shown beside it because C8 had seen those hours at settlement)
@@ -1782,6 +1789,9 @@ Everything else stays where it was.
    believe clears it, and took the conservative option. If you want it anyway: the rule is `frozen/C23_plan.json`,
    the replay is `nex/c23_prestart_bn.py`, and the recorder already stores everything it needs, so a later replay
    of the NEX days gives the same record a shadow would.
+   Added 07:20 UTC: 12-15 alone is 0 of 4 (56–65 fills, +1.4 to +3.1¢ ± 10); both NEX days pooled the cell is
+   222 fills, +6.2¢ [+0.8, +11.5] at settlement and about 0 after the fee against the mid at the start. Same
+   choice: no shadow tonight. If you weigh settlement over the markout and the holdout, this is the one to run.
    Nothing else came near: the 8 bp chase on ETH/alts (75 alt fills, lower bound −4.5¢) is one day's outcomes (C13).
    Conservative choice taken: no shadow.
 3. **`dsim.PRINT_FALLBACK_MS` on NEX.** NEX prints carry the book change's own millisecond (A3). The replays tonight
