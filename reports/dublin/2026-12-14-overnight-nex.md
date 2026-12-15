@@ -616,6 +616,7 @@ day what settlement cannot.
 | C23, C23h | Binance-move taker on the next BTC 5m window in the 45 s before it starts | 4 | 1 on NEX dev (2 bp, +3¢: 113 fills, +9.9¢ [+2.5, +17.1]); 0 on the 14-day legacy holdout | 0.2 | Holdout: 2 bp −1.2¢, 4 bp +1 to +2¢ through zero; by the mid at the start, +0.5¢ after the fee at 4 bp. No shadow |
 | C24 | C8's chase with the earlier of two Binance feeds as the signal, BTC and ETH 5m | 4 | 0 | 0.2 | BTC 4 bp +0.1¢ ± 0.4 by the book 1 s later; ETH 8 bp +1 to +4¢ on 30 fills |
 | C26 | The 4 bp chase split by time left (150 s) and by price (35–65¢ or outside), BTC and ETH 5m | 8 | 0 | 0.3 | four cells have under 10 fills; the rest −0.3 to +0.5¢ at 1 s; best ETH early mid-price +1.35¢ [+0.01, +2.70] at 5 s but +0.5¢ at 1 s |
+| C27 | The chase on late signals only (30–150 s left), BTC and ETH 5m, 2 and 4 bp | 4 | 0 | 0.15 | quote alive at 250 ms 2–14%; we pay 3.5–4.7¢ over the ask at T; value at 1 s −0.3 to +0.2¢ |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -1480,6 +1481,23 @@ filter; fixed, no number had been seen). `nex/c26_report.py`, NEX 12-14, this bo
 - By price there is a lean (mid-range better than the wings by about 0.5¢ at 1 s on both assets) and no cell
   near the bar. Not pursued; no forward read.
 
+### C27. The chase on late signals only
+
+Frozen `frozen/C27_plan.json` before reading. `nex/c27_report.py`: signals with 30–150 s left, the first two of
+those in a window, 10¢ limit, this box's match with the 150 ms hold. NEX 12-14. (n) = fills with a later book.
+
+| asset | BP | signals | alive at 250 ms | fills | paid − ask at T ¢ | settlement ¢ [90% CI] | value at T+1 s ¢ [90% CI] | T+5 s | T+30 s |
+|---|---|---|---|---|---|---|---|---|---|
+| BTC | 2 | 164 | 7% | 126 | +4.08 | −4.38 [−10.87, +1.88] | −0.25 [−0.70, +0.18] (126) | −0.04 [−1.31, +1.28] (124) | −1.84 [−4.93, +1.24] (123) |
+| BTC | 4 | 47 | 2% | 23 | +4.70 | −0.21 [−10.14, +10.77] | −0.28 [−1.55, +1.03] (23) | +2.60 [−2.02, +8.99] (21) | +3.58 [−3.62, +12.27] (19) |
+| ETH | 2 | 175 | 14% | 147 | +3.51 | +1.48 [−4.50, +7.52] | +0.24 [−0.20, +0.67] (147) | −0.22 [−1.37, +0.90] (147) | −1.09 [−4.22, +2.06] (136) |
+| ETH | 4 | 39 | 10% | 25 | +3.72 | +9.87 [+1.07, +19.48] | +0.21 [−1.65, +2.58] (25) | +2.25 [−1.61, +6.78] (25) | +0.46 [−8.24, +9.48] (24) |
+
+- **0 of 4.** Late in the window makers are faster still: the quote seen at T is alive at 250 ms 2–14% of the
+  time (16% over the whole window), and the order pays 3.5–4.7¢ above it. What it buys is worth the price one
+  second later, no more. The 4 bp rows have 23–25 fills and say nothing; the ETH settlement interval above zero
+  is one cell of four on 25 fills, beside a 1 s value of +0.2¢.
+
 ### How to get the deciding numbers later
 
 `nex/decide.sh FIRST_DAY LAST_DAY` now runs all of the following and prints where to look. By hand, for the three
@@ -1550,6 +1568,7 @@ Everything else stays where it was.
 | C19 | 12-14 08:05–24:00 | 12-12, 12-13 |
 | C24, low-noise re-reads of C8L | 12-14 08:05–24:00 | re-reads: the ten legacy days of C13 |
 | C26 | 12-14 08:05–24:00 | none |
+| C27 | 12-14 08:05–24:00 | none |
 | C23, C23h | 12-14 08:05–24:00 (dev); 12-15 00:00–07:00 at the final read | contrast 12-09..12-14 06:00; holdout 11-20..12-03 (pm, bn, `~/dublin-retest/winners.csv`) |
 | B7 tables, C20 | 12-14 08:05–24:00 in-sample; 12-15 00:00–07:00 at the final read | in-sample 12-09..12-14 06:00; holdout 11-20..12-03 (pm files and `~/dublin-retest/winners.csv`, read-only) |
 | C11, C17h (forward reads) | 12-15 03:00–07:00 (C11), 00:00–07:00 (C11 H3, C17h) | none |
