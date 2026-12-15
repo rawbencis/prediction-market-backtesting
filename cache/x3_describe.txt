@@ -1,0 +1,135 @@
+fit btc-eth seconds (10, 120): n 372,242  const -0.004  d_btc +1.058  d_eth -1.084  residual sd 0.131 (R2 0.80)
+fit btc-eth seconds (120, 210): n 176,327  const -0.005  d_btc +1.323  d_eth -1.347  residual sd 0.197 (R2 0.88)
+fit btc-eth seconds (210, 271): n 34,036  const -0.011  d_btc +1.750  d_eth -1.798  residual sd 0.352 (R2 0.84)
+fit btc-sol seconds (10, 120): n 371,160  const +0.000  d_btc +1.053  d_sol -1.102  residual sd 0.158 (R2 0.84)
+fit btc-sol seconds (120, 210): n 165,212  const +0.003  d_btc +1.280  d_sol -1.306  residual sd 0.238 (R2 0.88)
+fit btc-sol seconds (210, 271): n 28,049  const +0.009  d_btc +1.698  d_sol -1.661  residual sd 0.417 (R2 0.81)
+fit eth-sol seconds (10, 120): n 372,115  const +0.004  d_eth +1.082  d_sol -1.102  residual sd 0.133 (R2 0.86)
+fit eth-sol seconds (120, 210): n 171,626  const +0.008  d_eth +1.314  d_sol -1.310  residual sd 0.201 (R2 0.90)
+fit eth-sol seconds (210, 271): n 30,738  const +0.014  d_eth +1.757  d_sol -1.654  residual sd 0.368 (R2 0.83)
+
+in-sample fit days | btc-eth | 13.66 days, 3808 windows, 582,605 valid seconds | pair cost c: mean 2.71, p10 1.91, p90 3.62
+| excess over cost >= c | share of seconds | episodes | episodes a day |
+|---|---|---|---|
+| 0 | 52.79% | 85,992 | 6,295 |
+| 1 | 39.09% | 72,352 | 5,297 |
+| 2 | 28.54% | 57,417 | 4,203 |
+| 3 | 20.80% | 43,991 | 3,220 |
+episodes starting at excess >= 1c: below cost one second later in 33% of 70,577
+episodes starting at excess >= 2c: below cost one second later in 27% of 55,908
+dislocation (signed, c) 1 s after an episode start at excess >= 1c: mean +3.75, median +3.49, n 70,577
+dislocation (signed, c) 5 s after an episode start at excess >= 1c: mean +2.51, median +2.40, n 67,387
+dislocation (signed, c) 30 s after an episode start at excess >= 1c: mean +1.87, median +1.78, n 54,500
+over 30 s after such a start: start dislocation 5.77c; btc mid moved +3.05c and eth mid +0.10c in the closing direction (n 72,341)
+
+in-sample fit days | btc-sol | 13.66 days, 3808 windows, 564,421 valid seconds | pair cost c: mean 2.99, p10 2.09, p90 3.92
+| excess over cost >= c | share of seconds | episodes | episodes a day |
+|---|---|---|---|
+| 0 | 58.18% | 98,804 | 7,233 |
+| 1 | 46.11% | 90,725 | 6,642 |
+| 2 | 36.02% | 77,694 | 5,688 |
+| 3 | 27.97% | 63,957 | 4,682 |
+episodes starting at excess >= 1c: below cost one second later in 36% of 88,441
+episodes starting at excess >= 2c: below cost one second later in 31% of 75,735
+dislocation (signed, c) 1 s after an episode start at excess >= 1c: mean +3.81, median +3.66, n 88,441
+dislocation (signed, c) 5 s after an episode start at excess >= 1c: mean +2.42, median +2.34, n 84,471
+dislocation (signed, c) 30 s after an episode start at excess >= 1c: mean +1.82, median +1.76, n 68,705
+over 30 s after such a start: start dislocation 6.47c; btc mid moved +2.35c and sol mid +0.28c in the closing direction (n 90,719)
+
+in-sample fit days | eth-sol | 13.66 days, 3808 windows, 574,479 valid seconds | pair cost c: mean 2.20, p10 1.36, p90 2.96
+| excess over cost >= c | share of seconds | episodes | episodes a day |
+|---|---|---|---|
+| 0 | 64.95% | 96,932 | 7,096 |
+| 1 | 50.29% | 92,451 | 6,768 |
+| 2 | 38.10% | 78,606 | 5,755 |
+| 3 | 28.39% | 62,714 | 4,591 |
+episodes starting at excess >= 1c: below cost one second later in 31% of 89,941
+episodes starting at excess >= 2c: below cost one second later in 25% of 76,469
+dislocation (signed, c) 1 s after an episode start at excess >= 1c: mean +3.10, median +3.00, n 89,941
+dislocation (signed, c) 5 s after an episode start at excess >= 1c: mean +2.31, median +2.23, n 85,960
+dislocation (signed, c) 30 s after an episode start at excess >= 1c: mean +1.72, median +1.65, n 70,412
+over 30 s after such a start: start dislocation 5.12c; eth mid moved +0.83c and sol mid +0.35c in the closing direction (n 92,445)
+
+old engine, out of sample 12-09..12-13 | btc-eth | 4.88 days, 1405 windows, 217,251 valid seconds | pair cost c: mean 2.67, p10 1.92, p90 3.49
+| excess over cost >= c | share of seconds | episodes | episodes a day |
+|---|---|---|---|
+| 0 | 51.96% | 31,935 | 6,546 |
+| 1 | 38.17% | 26,703 | 5,474 |
+| 2 | 27.71% | 21,084 | 4,322 |
+| 3 | 20.07% | 16,336 | 3,349 |
+episodes starting at excess >= 1c: below cost one second later in 33% of 26,047
+episodes starting at excess >= 2c: below cost one second later in 26% of 20,551
+dislocation (signed, c) 1 s after an episode start at excess >= 1c: mean +3.70, median +3.50, n 26,047
+dislocation (signed, c) 5 s after an episode start at excess >= 1c: mean +2.34, median +2.26, n 24,808
+dislocation (signed, c) 30 s after an episode start at excess >= 1c: mean +1.78, median +1.70, n 20,024
+over 30 s after such a start: start dislocation 5.80c; btc mid moved +3.02c and eth mid +0.13c in the closing direction (n 26,699)
+
+old engine, out of sample 12-09..12-13 | btc-sol | 4.88 days, 1405 windows, 208,240 valid seconds | pair cost c: mean 2.93, p10 2.09, p90 3.92
+| excess over cost >= c | share of seconds | episodes | episodes a day |
+|---|---|---|---|
+| 0 | 61.27% | 36,840 | 7,552 |
+| 1 | 49.74% | 35,088 | 7,192 |
+| 2 | 39.69% | 31,066 | 6,368 |
+| 3 | 31.36% | 26,146 | 5,359 |
+episodes starting at excess >= 1c: below cost one second later in 35% of 34,320
+episodes starting at excess >= 2c: below cost one second later in 31% of 30,350
+dislocation (signed, c) 1 s after an episode start at excess >= 1c: mean +3.87, median +3.73, n 34,320
+dislocation (signed, c) 5 s after an episode start at excess >= 1c: mean +2.44, median +2.34, n 32,792
+dislocation (signed, c) 30 s after an episode start at excess >= 1c: mean +1.91, median +1.80, n 27,013
+over 30 s after such a start: start dislocation 6.73c; btc mid moved +2.04c and sol mid -0.10c in the closing direction (n 35,086)
+
+old engine, out of sample 12-09..12-13 | eth-sol | 4.88 days, 1405 windows, 209,861 valid seconds | pair cost c: mean 2.15, p10 1.36, p90 2.98
+| excess over cost >= c | share of seconds | episodes | episodes a day |
+|---|---|---|---|
+| 0 | 67.00% | 35,488 | 7,274 |
+| 1 | 53.05% | 35,620 | 7,301 |
+| 2 | 41.14% | 31,196 | 6,395 |
+| 3 | 31.58% | 25,654 | 5,259 |
+episodes starting at excess >= 1c: below cost one second later in 31% of 34,679
+episodes starting at excess >= 2c: below cost one second later in 27% of 30,350
+dislocation (signed, c) 1 s after an episode start at excess >= 1c: mean +3.09, median +3.00, n 34,679
+dislocation (signed, c) 5 s after an episode start at excess >= 1c: mean +2.32, median +2.20, n 33,115
+dislocation (signed, c) 30 s after an episode start at excess >= 1c: mean +1.85, median +1.74, n 27,396
+over 30 s after such a start: start dislocation 5.47c; eth mid moved +0.54c and sol mid +0.05c in the closing direction (n 35,614)
+
+NEX 12-14 08:05 onward | btc-eth | 1.03 days, 297 windows, 42,304 valid seconds | pair cost c: mean 2.28, p10 1.83, p90 2.50
+| excess over cost >= c | share of seconds | episodes | episodes a day |
+|---|---|---|---|
+| 0 | 51.95% | 5,220 | 5,062 |
+| 1 | 37.09% | 4,017 | 3,895 |
+| 2 | 26.14% | 2,941 | 2,852 |
+| 3 | 18.47% | 2,120 | 2,056 |
+episodes starting at excess >= 1c: below cost one second later in 29% of 3,851
+episodes starting at excess >= 2c: below cost one second later in 18% of 2,810
+dislocation (signed, c) 1 s after an episode start at excess >= 1c: mean +3.43, median +3.26, n 3,851
+dislocation (signed, c) 5 s after an episode start at excess >= 1c: mean +2.97, median +2.74, n 3,602
+dislocation (signed, c) 30 s after an episode start at excess >= 1c: mean +2.71, median +2.53, n 2,826
+over 30 s after such a start: start dislocation 4.67c; btc mid moved +1.48c and eth mid -0.40c in the closing direction (n 4,017)
+
+NEX 12-14 08:05 onward | btc-sol | 1.03 days, 297 windows, 42,439 valid seconds | pair cost c: mean 2.48, p10 1.92, p90 2.98
+| excess over cost >= c | share of seconds | episodes | episodes a day |
+|---|---|---|---|
+| 0 | 60.39% | 7,462 | 7,236 |
+| 1 | 46.80% | 6,772 | 6,567 |
+| 2 | 35.45% | 5,639 | 5,468 |
+| 3 | 26.60% | 4,486 | 4,350 |
+episodes starting at excess >= 1c: below cost one second later in 35% of 6,568
+episodes starting at excess >= 2c: below cost one second later in 29% of 5,457
+dislocation (signed, c) 1 s after an episode start at excess >= 1c: mean +3.24, median +3.26, n 6,568
+dislocation (signed, c) 5 s after an episode start at excess >= 1c: mean +2.49, median +2.45, n 6,231
+dislocation (signed, c) 30 s after an episode start at excess >= 1c: mean +2.04, median +2.08, n 5,055
+over 30 s after such a start: start dislocation 5.60c; btc mid moved +0.48c and sol mid +0.42c in the closing direction (n 6,772)
+
+NEX 12-14 08:05 onward | eth-sol | 1.03 days, 297 windows, 41,263 valid seconds | pair cost c: mean 1.72, p10 1.32, p90 2.37
+| excess over cost >= c | share of seconds | episodes | episodes a day |
+|---|---|---|---|
+| 0 | 71.41% | 6,815 | 6,608 |
+| 1 | 55.79% | 7,023 | 6,810 |
+| 2 | 42.60% | 6,166 | 5,979 |
+| 3 | 32.09% | 5,073 | 4,919 |
+episodes starting at excess >= 1c: below cost one second later in 28% of 6,838
+episodes starting at excess >= 2c: below cost one second later in 22% of 5,990
+dislocation (signed, c) 1 s after an episode start at excess >= 1c: mean +2.79, median +2.74, n 6,838
+dislocation (signed, c) 5 s after an episode start at excess >= 1c: mean +2.07, median +2.04, n 6,514
+dislocation (signed, c) 30 s after an episode start at excess >= 1c: mean +1.60, median +1.53, n 5,281
+over 30 s after such a start: start dislocation 4.84c; eth mid moved +0.35c and sol mid +0.80c in the closing direction (n 7,022)

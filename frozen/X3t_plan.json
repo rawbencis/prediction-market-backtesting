@@ -1,0 +1,12 @@
+{
+ "name": "X3t: book-against-book pair trade, 5m windows (brief-1215-cross-asset.md, X3 'freeze and test')",
+ "registered": "2026-12-15, after the X3 description (cache/x3_describe.txt) and before any X3 P&L number.",
+ "why_not_closed": "X3 close rule not met: on NEX, episodes above cost + 1c number 3,900-6,800 a day per pair and 28-35% are gone one second later (less than half). Known before freezing: about 40-55% of all seconds are 'dislocated' by this measure and the dislocation is still 1.6-2.7c after 30 s, so most of it is model error (strike proxy, volatility), not a gap that closes.",
+ "signal": "X3 model and coefficients unchanged (fit days 2026-11-20..11-29, 12-01..12-04, refitted from the same panel by the same code). At each whole second s = 10..270 of a window, from the books as seen on this box at that instant (local receipt time; both books' last row at most 2 s old; both UP mids within 10-90c; both two-sided) and the Binance fair z known at that second: excess = |dislocation| - cost, cost = both half-spreads + both taker fees (0.05 p(1-p) BTC, 0.01 p(1-p) others). Enter at the first second with excess >= theta. One entry per window, pair and theta.",
+ "trade": "dislocation > 0 (A rich against B): buy A DOWN and B UP; < 0: buy A UP and B DOWN. Each leg: limit = ask seen + 1c; match at the decision instant + 153 ms in the exchange-time book; filled if 0 < ask <= limit and size shown >= 5; pays the ask at the match plus the fee. Hold to settlement. A pair with one leg filled keeps that leg to settlement (orphan) and counts in the mean.",
+ "value": "net cents per pair = sum over filled legs of (win - price - fee) * 100, over entries with at least one leg filled. Also reported, no bar: both legs' mids 5 s and 30 s after the match; selling both legs at the bid (fee paid) at the first later second where the signed dislocation is <= 0, else settlement.",
+ "cells": "pairs btc-eth (first), btc-sol, eth-sol x theta 1, 2, 3c = 9 cells.",
+ "data": "dev: old engine 2026-12-09..12-13 (not fit days). Test: NEX 2026-12-14 08:05 UTC onward through the hours on disk on 12-15. Both read once with this code.",
+ "bar": "on NEX: net >= +1.0c per pair, 90% interval low > 0 (bootstrap by window), >= 100 pairs, one-legged pairs <= 15% of pairs with a fill; and the same cell's dev mean > 0. Nine cells at one-sided 5%: 0.45 chance passes expected on NEX alone; a pass is a candidate for more NEX days, nothing more.",
+ "code": "corners/x3_test.py, test in tests/test_corners.py"
+}

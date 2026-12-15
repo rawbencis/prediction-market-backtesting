@@ -18,7 +18,10 @@ NEX = ["2026-12-14", "2026-12-15"]
 NEX_S = 1797235500
 BUCK = ((10, 120), (120, 210), (210, 271))  # seconds since the start = time left 290-180, 180-90, 90-30
 RATE = (0.05, 0.01, 0.01, 0.01, 0.01)
-ppf = np.vectorize(N.inv_cdf)
+try:
+    from scipy.special import ndtri as ppf
+except ImportError:  # slower, same numbers
+    ppf = np.vectorize(N.inv_cdf)
 
 
 def load(root, day):

@@ -74,10 +74,12 @@ def join(a):
                 up = int(r.tok) == 0
                 seen, ask, sz, mid = hedge_leg(l, lb, lk, x, b, k, bs, ks, int(r.lrx), up)
                 hw = np.nan if w is None else float((w == "DOWN") == up)
-                res[idx] = (seen, ask, sz, mid, hw)
-    h = pd.DataFrame.from_dict(res, orient="index", columns=["h_seen", "h_ask", "h_sz", "h_mid", "h_win"])
+                j5 = np.searchsorted(x, int(r.lrx) + HOLD_MS + 5000, "left") - 1  # the same leg's mid 5 s after the match (added after the first read)
+                m5 = (int(b[j5]) + int(k[j5])) / 2 if j5 >= 0 and b[j5] and k[j5] and int(r.lrx) + HOLD_MS + 5000 < (int(e) + int(tf) * 60) * 1000 else np.nan
+                res[idx] = (seen, ask, sz, mid, hw, (10000 - m5 if up else m5))
+    h = pd.DataFrame.from_dict(res, orient="index", columns=["h_seen", "h_ask", "h_sz", "h_mid", "h_win", "h_mid5"])
     s = s.join(h, how="inner")
-    keep = ["day", "reg", "asset", "tf", "bp", "T", "lrx", "e", "tok", "left", "ex_ask0", "am150", "as150", "win", "at_1000", "at_5000", "at_30000", "h_seen", "h_ask", "h_sz", "h_mid", "h_win"]
+    keep = ["day", "reg", "asset", "tf", "bp", "T", "lrx", "e", "tok", "left", "ex_ask0", "am150", "as150", "win", "at_1000", "at_5000", "at_30000", "h_seen", "h_ask", "h_sz", "h_mid", "h_win", "h_mid5"]
     s[[c for c in keep if c in s.columns]].to_csv(out / f"hx-{day}-{a.tag}.csv", index=False)
     print(day, a.tag, len(s), "rows")
 
@@ -94,6 +96,7 @@ def fills(files, nex):
     p = pd.to_numeric(x.am150) / 1e4
     x["pe"] = (x.win - p - 0.01 * p * (1 - p)) * 100
     x["hb"] = (x.h_win - x.h_mid / 1e4) * 100  # BTC leg at the mid, no fee
+    x["hb5"] = (x.h_win - x.h_mid5 / 1e4) * 100 if "h_mid5" in x.columns else np.nan  # the same leg entered at its mid 5 s later
     q = x.h_ask / 1e4
     x["hfill"] = (x.h_ask > 0) & (x.h_seen > 0) & (x.h_ask <= x.h_seen + 100) & (x.h_sz >= 5)
     x["ht"] = np.where(x.hfill, (x.h_win - q - 0.05 * q * (1 - q)) * 100, 0.0)
@@ -142,6 +145,12 @@ def report(a):
         for h in (hs, 1.0, 0.5):
             s, _ = line((f.pe + h * f.hb).values, f.cl.values, f.day.values)
             print(f"| {name} | {len(f)} | {nd:.0f} | control variate | {h} | {s} | | |")
+        g5 = f[f.hb5.notna()]
+        if len(g5) >= 20:
+            c = np.cov(g5.pe, g5.hb5)
+            for h, lab in ((hs, "h*"), (round(float(-c[0, 1] / c[1, 1]), 3), "in-sample h")):
+                s, _ = line((g5.pe + h * g5.hb5).values, g5.cl.values, g5.day.values)
+                print(f"| {name} | {len(g5)} | {nd:.0f} | control variate, BTC leg at its mid 5 s later ({lab}; BTC leg mean {g5.hb5.mean():+.2f}) | {h} | {s} | | |")
         for h in (hs, 1.0, 0.5):
             s, _ = line((f.pe + h * f.ht).values, f.cl.values, f.day.values)
             print(f"| {name} | {len(f)} | {nd:.0f} | tradable | {h} | {s} | {1 - f.hfill.mean():.0%} | {f.hcost.mean():.2f} |")
