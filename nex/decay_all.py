@@ -39,6 +39,7 @@ XD = (0, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500)
 OFFS = np.arange(-1000, 1001, 10)
 SEND_MS, MIN_SHOW = 3, 5.0
 SIG_ASSET = ""
+SIG_SRC = "1"  # C24: "both" = whichever Binance feed is received first
 TL = (110, 160, 210, 260, 310, 360, 460, 560, 1000, 2000, 5000, 10000, 30000)  # C8L, C13: exchange ask at Binance trade time + X
 COLS = (["day", "reg", "asset", "tf", "bp", "T", "lrx", "e", "tok", "left", "ask", "ex_ask0", "stale", "feedlag", "bn_lag"]
         + [f"al_{x}" for x in XD] + ["own150", "px150", "own100", "px100", "am150", "as150", "am100", "as100", "askF", "ownF150", "pxF150", "pull_ms", "take_dt", "win"]
@@ -79,6 +80,17 @@ def hour(day, hh, rec, W, ll):
             continue
         T, p, L = f["T"].astype(np.int64), f["p"], f["l"] / 1000.0
         sig = {bp: signals(T, p, L, bp) for bp in BPS}
+        if SIG_SRC == "both":
+            f0 = bn[(bn["src"] == 0) & (bn["a"] == (d.ASSETS.index(SIG_ASSET) if SIG_ASSET else ai))]
+            f0 = f0[np.argsort(f0["T"], kind="stable")]
+            if len(f0):
+                for bp in BPS:
+                    mg, last = [], -(10**15)
+                    for sg_ in sorted(sig[bp] + signals(f0["T"].astype(np.int64), f0["p"], f0["l"] / 1000.0, bp), key=lambda z: z[1]):
+                        if sg_[1] - last >= 2000:
+                            mg.append(sg_)
+                            last = sg_[1]
+                    sig[bp] = mg
         pa = pm[pm["a"] == ai]
         al_all = np.sort(pa["l"]) / 1000.0  # any pm row of the asset, local ms: stall detector
         for tf in (5, 15):
@@ -180,9 +192,10 @@ def main():
     ap.add_argument("--winners", default="cache/winners.csv")
     ap.add_argument("--hours", default="")
     ap.add_argument("--sigasset", default="")
+    ap.add_argument("--sigsrc", default="1")
     a = ap.parse_args()
-    global SIG_ASSET
-    SIG_ASSET = a.sigasset
+    global SIG_ASSET, SIG_SRC
+    SIG_ASSET, SIG_SRC = a.sigasset, a.sigsrc
     a.out.mkdir(parents=True, exist_ok=True)
     W = load_winners(a.winners)
     now_h = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d/%H")

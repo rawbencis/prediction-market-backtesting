@@ -1,0 +1,11 @@
+{
+ "name": "C24: the chase taker with the earlier of the two Binance feeds as its signal",
+ "registered": "2026-12-15 ~05:50 UTC. Known: the low-noise re-read of C8L (from this box, matched at about T+260 ms, the BTC 5m 4 bp chase is worth +0.25c [-0.12, +0.62] by the book 1 s later; matched 50 ms sooner +3.2c). A descriptive lead-lag between the recorder's two Binance BTC feeds on 12-14 09-24h: at 4 bp the other feed (src 0) crosses the threshold >= 20 ms earlier at this box in 35% of signals (p25 -104 ms, median -1 ms). C22: the second feed did nothing for a maker's pull. No taker number with src 0 as a signal has been computed.",
+ "rule": "C8's rule unchanged (Binance move >= BP bp in 500 ms; buy the favoured token; decision at local receipt; match +153 ms; filled at the exchange-time ask if <= the exchange ask at the signal + 10c, <= 95c, >= 5 shares; >= 30 s left; at most two signals a window), except the signal: the move is computed on each Binance feed (src 0, src 1) separately and whichever is received first fires; 2 s debounce on the merged stream. Each asset uses its own two feeds.",
+ "grid": "asset in {btc, eth} 5m x BP in {4, 8} = 4 cells",
+ "bar": "brief's bar: settlement net >= +1.0c, 90% low > 0 resampling windows, >= 100 fills. My added requirement, fixed now: the same fills valued at the book 5 s after the signal (ask minus the mean half-spread, minus price, minus fee) must also be >= +1.0c with the 90% low > 0. Both, or it does not clear. 4 cells: 0.2 by chance on settlement alone.",
+ "comparison": "the same cells with the one-feed signal, from cache/decay13, read with the same script",
+ "dev_data": "NEX 2026-12-14 08:05-24:00. NEX 12-15 00:00-07:00 once at the end if a cell clears or comes close.",
+ "limits": "one day; the 153 ms match time is the brief's model",
+ "code": "nex/decay_all.py --sigsrc both --out cache/decay24 ; nex/c24_report.py"
+}
