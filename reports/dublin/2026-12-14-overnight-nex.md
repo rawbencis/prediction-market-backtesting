@@ -803,16 +803,16 @@ it is inside the limit. Data: NEX 12-14 08:05 to 12-15 02:00, 5,141 signals.
   ~100 ms earlier, which is most of the hold.
 
 **Added 05:45 UTC: every C8 cell by the later book (`nex/c8_markout.py`, table in `cache/c8_markout.txt`; not
-pre-registered).** The fills of each cell with 40 or more of them (54 rows: five assets, 5m and 15m, 2/4/8 bp,
+pre-registered).** The fills of each cell with 40 or more of them (56 rows: five assets, 5m and 15m, 2/4/8 bp,
 limits of 1, 3 and 10¢), at this box's own match time, valued at the favoured token's ask one, five and thirty
 seconds after the signal minus the mean half-spread, the price paid and the fee:
 
 - **No row is positive with an interval above zero at 5 s or 30 s.** One is at 1 s (ETH 15m 2 bp, 1¢ limit:
   +0.49¢ [+0.09, +0.97], and −0.35¢ at 5 s).
-- BTC 5m: 2 bp −0.2 to −0.5¢; 4 bp with a 10¢ limit +0.21¢ [−0.14, +0.58] at 1 s, −0.25¢ at 5 s. BTC 15m: −0.1 to −0.8¢.
-- ETH: 2 bp −0.2 to −1.5¢; 4 bp +0.2 to +0.7¢ on 5m and +0.1 to +0.6¢ on 15m, every interval through zero.
-- SOL, XRP, DOGE: negative in every row but two, most with intervals below zero: SOL −0.4 to −2.1¢, XRP −0.5 to
-  −2.4¢, DOGE −1.4 to −3.7¢. The two exceptions are 40–75 fills with intervals through zero.
+- BTC 5m: 2 bp −0.2 to −0.8¢ (one +0.1¢ at 30 s); 4 bp with a 10¢ limit +0.21¢ [−0.14, +0.58] at 1 s, −0.25¢ at 5 s. BTC 15m: −0.05 to −1.0¢.
+- ETH 5m: 2 bp −0.2 to −1.5¢; 4 bp −0.0 to +1.8¢. ETH 15m at 4 bp +0.1 to +0.6¢. Every 4 bp interval is through zero.
+- SOL, XRP, DOGE: negative at 1 s in every row but two (SOL 15m 8 bp and XRP 15m 4 bp with a 10¢ limit, 40 and 75
+  fills, through zero), most with intervals below zero: SOL to −2.1¢, XRP to −2.4¢, DOGE −1.4 to −3.7¢.
 - So from this box, on the one NEX day, a Binance-move taker has no edge on any book at any limit; where the
   settlement column said otherwise it was noise. What the intervals allow at best is ETH at 4 bp, under +2¢.
 
