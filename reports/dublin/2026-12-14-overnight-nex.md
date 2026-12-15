@@ -41,6 +41,34 @@ share (BTC 5m 2 bp 17% → 36%) without a positive cell. C5: the leader's ask is
 C6: quotes vanish faster during stalls, not slower (BTC 2 bp alive at +100 ms: 34% in a stall, 56% outside).
 C3 proxy flags ETH 5m; the strict-fill replay C3b is running.
 
+## 3. Part A — how NEX works for a trader on this box
+
+### A1. What the documentation says (read 2026-12-15 00:00–00:15 UTC; full sourced notes in `cache/docs/nex_docs_notes.md`, not committed)
+
+Everything here is from Polymarket's own pages (docs.polymarket.com, status.polymarket.com, github.com/Polymarket) unless marked.
+
+| Topic | What the page says | What it does not say |
+|---|---|---|
+| Taker delay | Marketable orders on "selected crypto and finance up/down markets" are held 150 ms, re-validated, then matched or placed. "We plan to lower it to 100 ms" in the 12-18 15:00–16:00 UTC window. A held order "cannot be canceled or replaced". One reference page (`/clob-markets`) still says 250 ms (stale). | Whether a maker's cancel sent during the hold is processed before the held order is released (nothing says it is not; no "cancel priority" or batch wording anywhere). Whether 150 ms is exact or a minimum, and from which receipt point. |
+| Matching vs settlement | "NEX returns the matching result without waiting for an on-chain transaction." `MATCHED` trades have an empty transaction hash; the hash comes with `CONFIRMED`. Events can arrive out of order. | — |
+| Market stream | `book` and `price_changes[]` carry `epoch` (publisher instance) and `seq` (one counter per market, shared by both tokens, +1 per level change). The subscribe snapshot is unsequenced and "comes from a cache". A full `book` is sent after trades. `hash` goes empty on 12-29 ("helps the feed keep up as volume grows"). | Which clock stamps `timestamp`; any delivery-latency figure; batching or conflation; max tokens per connection; production connection limits (sandbox page: no limit on `/ws/market`, 50 per IP on `/beta/ws/market`). |
+| Rate limits | `/book` 1,500 requests / 10 s per IP, `/books` 500 / 10 s; throttled, not rejected. Per-signer order bucket 40/s (burst 60), cancel 80/s (burst 120) in the standard tier; the page does not say enforcement has begun. | Any WebSocket message limit. |
+| Fees | `fee = C × rate × p × (1 − p)`, takers only: 0.05 on BTC 5m/15m up/down, 0.01 on other crypto. Last change 11-20. `fee_rate_bps` on trades is "always 0 or empty". | — |
+| Maker rebate | By 30-day maker volume: 0% under $200k of weighted volume, 3% to $1M, up to 15% above $10M. A small maker gets nothing. | — |
+| Size, tick | Per market (`mos`, `mts`); sizes up to 6 decimals; a remainder below the minimum is cancelled. | — |
+| Incidents | Status page shows no incident on 12-14/15. A second maintenance ran 12-14 15:00:01–15:14:27 UTC "to roll out some V2 WebSocket infrastructure so it can handle more load following the Nex launch" (trading paused, sockets down). | Any acknowledgement of feed delay. |
+| Speed claims | Primary pages: "Over 200x faster place-order processing in early shadow tests", "100k commands/s". The 6.8 ms / 3.9 ms figures appear only in secondary press. | — |
+
+Could not be read: the X account (HTTP 402), the Telegram announcement channel, Discord.
+
+### A5. Fees, minimum size, tick, as observed
+
+- Hourly `clob-market` lines in the recorder log are identical before and after the cut-over: `mos` 5, `mts` 0.01, `itode`
+  true, `fd.r` 0.05 on BTC 5m, rewards min size 50 / max spread 4.5¢. Gamma: `orderMinSize` 5, tick 0.01.
+- `fee_rate_bps` is 0 on 100% of NEX prints and the transaction hash is empty on 100% (legacy prints carried both).
+  The fee therefore has to be computed from the schedule; the Data API census still carries a fee per taker fill.
+- Nothing observed contradicts the fee table. No rebate is assumed anywhere in this report.
+
 ## 7. Housekeeping (kept current)
 
 - **Start:** 2026-12-15 00:07 UTC. Disk 71 GB free of 145 GB; RAM 3.8 GB, 1.0 GB in swap; load 0.33.
