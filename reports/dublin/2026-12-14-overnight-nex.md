@@ -1635,6 +1635,16 @@ Everything else stays where it was.
    `secret|private|apikey|0x[0-9a-f]{64}` on the staged diff. I ran it over those commits afterwards: no hits.
 9. **Contrast days outside a plan.** The legacy contrasts of C17 and C15F were widened to 12-09..12-13 after their NEX reads,
    to see the day-to-day spread of the markouts. No bar is read on legacy days.
+10. **Measure not in the brief.** From 05:40 UTC taker cells are also valued by the favoured ask 1, 5 and 30 s
+    after the fill minus the half-spread (C8L re-read onward). The brief's bar is on settlement. The later-book
+    measure is not pre-registered for C8, C12, C13 or the 100 ms forecast; C24 to C28 froze it before reading. It
+    values a fill as if it could be sold at the mid, which it cannot: read it as a markout, not as P&L.
+11. **Forward-read plans corrected before reading.** C25 and C25b first said no 12-15 chase number existed; C8's dev
+    read had covered 12-15 00:00–02:00. `frozen/C25_amendment.json` moves both forward windows to 03:00 onward.
+12. **R3T evaluator pre-run.** At 05:57 UTC the frozen R3T evaluator was run on 12-15 hours 00–04 (complete hours)
+    to shorten the final chain. Its report was not printed until the final read.
+13. **C26's first run** printed an empty table (wrong regime label in the filter); fixed, then read. No number had
+    been seen.
 
 ### Operator decisions
 1. **Order probe (from A6), nothing run by me.** Six questions only a live 5-share order can answer are listed at the
