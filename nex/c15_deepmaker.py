@@ -26,6 +26,7 @@ COLS = ["day", "e", "D", "ttl", "pb", "X", "K", "dl", "side", "x", "px", "q0", "
 PULL = 0
 THIN = 0
 FAIR = 0
+TF = 5
 REPR = 0  # C16c: improve order cancelled when the touch changes
 ASSET = "btc"
 BIN = 0  # C16b: best-level files; a level other than the best is not visible
@@ -42,7 +43,7 @@ def cents(p):
 
 class Win:
     def __init__(self, e):
-        self.e, self.end = e, (e + 300) * 1000
+        self.e, self.end = e, (e + TF * 60) * 1000
         self.b, self.a = [], []  # [(cents, size)], best first
         self.mx, self.mm = [], []  # exchange ms, mid cents
         self.next = e * 1000 + STEP_MS
@@ -210,7 +211,7 @@ def run(a):
 
                 ai = d.ASSETS.index(ASSET)
                 pm, tr = np.fromfile(d.REC / a.day / f"pm-{h:02d}.bin", d.PM_DT), np.fromfile(d.REC / a.day / f"tr-{h:02d}.bin", d.TR_DT)
-                pm, tr = pm[(pm["a"] == ai) & (pm["tf"] == 5)], tr[(tr["a"] == ai) & (tr["tf"] == 5)]
+                pm, tr = pm[(pm["a"] == ai) & (pm["tf"] == TF)], tr[(tr["a"] == ai) & (tr["tf"] == TF)]
                 # one stream ordered by exchange ms, prints (kind 0) before book rows (kind 1) of the same ms
                 key = np.concatenate([tr["x"].astype(np.int64) * 2, pm["x"].astype(np.int64) * 2 + 1])
                 src = np.concatenate([np.arange(len(tr)), np.arange(len(pm))])
@@ -235,33 +236,33 @@ def run(a):
                     if kq & 1:
                         r_ = pm[iq]
                         e, x = int(r_["e"]), kq >> 1
-                        if not e * 1000 <= x < (e + 300) * 1000:
+                        if not e * 1000 <= x < (e + TF * 60) * 1000:
                             continue
                         w = wins.get(e) or wins.setdefault(e, Win(e))
                         w.book(x, [[r_["b"] / 1e4, r_["bs"]]] if r_["b"] else [], [[r_["k"] / 1e4, r_["ks"]]] if r_["k"] else [])
                     else:
                         r_ = tr[iq]
                         e, x = int(r_["e"]), kq >> 1
-                        if not e * 1000 <= x < (e + 300) * 1000:
+                        if not e * 1000 <= x < (e + TF * 60) * 1000:
                             continue
                         w = wins.get(e) or wins.setdefault(e, Win(e))
                         w.trade(x, "up" if r_["tok"] == 0 else "down", "BUY" if r_["sd"] == 0 else "SELL", r_["p"] / 1e4, float(r_["sz"]))
                     n += 1
                 nf = 0
                 for e, w in sorted(wins.items()):
-                    rows = w.rows(a.day, W.get(f"{ASSET}-updown-5m-{e}"))
+                    rows = w.rows(a.day, W.get(f"{ASSET}-updown-{TF}m-{e}"))
                     wr.writerows(rows)
                     fs.write(f"{a.day},{e},{w.sent}\n")
                     nf += len(rows)
                 print(a.day, ASSET, f"{h:02d}", n, "rows", len(wins), "windows", nf, "fills", flush=True)
                 continue
-            p = subprocess.Popen(f"zcat {f} | grep -F '{ASSET}-updown-5m-'", shell=True, stdout=subprocess.PIPE, bufsize=1 << 20)
+            p = subprocess.Popen(f"zcat {f} | grep -F '{ASSET}-updown-{TF}m-'", shell=True, stdout=subprocess.PIPE, bufsize=1 << 20)
             n = 0
             for ln in p.stdout:
                 j = orjson.loads(ln)
                 e = int(j["slug"].rsplit("-", 1)[1])
                 x = j["x"]
-                if not e * 1000 <= x < (e + 300) * 1000:
+                if not e * 1000 <= x < (e + TF * 60) * 1000:
                     continue
                 w = wins.get(e)
                 if w is None:
@@ -274,7 +275,7 @@ def run(a):
             p.wait()
             nf = 0
             for e, w in sorted(wins.items()):
-                rows = w.rows(a.day, W.get(f"{ASSET}-updown-5m-{e}"))
+                rows = w.rows(a.day, W.get(f"{ASSET}-updown-{TF}m-{e}"))
                 wr.writerows(rows)
                 fs.write(f"{a.day},{e},{w.sent}\n")
                 nf += len(rows)
@@ -347,7 +348,9 @@ if __name__ == "__main__":
     ap.add_argument("--asset", default="btc")
     ap.add_argument("--src", default="depth")
     ap.add_argument("--repr", type=int, default=0)
+    ap.add_argument("--tf", type=int, default=5)
     a = ap.parse_args()
+    TF = a.tf
     REPR = a.repr
     if REPR:
         STEP_MS = 1000

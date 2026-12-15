@@ -1,0 +1,12 @@
+{
+ "name": "C17: the C15F fair-value-pull maker on BTC 15m (depth recording)",
+ "registered": "2026-12-15 ~04:05 UTC. Known: C15 family on BTC 5m in full (stationary -2.1c at 1 s; 0.25 bp pull -0.8c at zero latency, -1.3c at this box's 175 ms), C16b/C16c on the thin 5m books, B3/B6 pooled maker markouts. No depth-replay number for BTC 15m has been computed.",
+ "why_not_priced": "a 15m token moves less per bp of BTC than a 5m one for most of its life, so the same Binance move is a smaller adverse move in cents and a 0.25 bp pull leaves more room; the 15m book is thinner, so the queue is shorter. Against it: the same fast makers quote both.",
+ "rule": "C15F unchanged except the market: BTC 15m, every 10 s, both sides, 5 shares, D in {0, 1} ticks behind the touch, TTL 30 s, mid 20-80c, >= 60 s left, not in the first 10 s, live 300 ms after the decision; cancel X ms after the first Binance USD-M BTC trade TH bp beyond the price at the decision, against the order.",
+ "fill_model": "C15's bounded FIFO queue from ~/feeds-rec/pmbook (5 levels)",
+ "grid": "D in {0, 1} x TH in {0.25, 0.5} bp x X in {0, 50, 100, 175} ms = 16 cells; the 4 at X = 175 (this box) are held to the bar",
+ "bar": "net >= +0.5c with 1 s markout > 0, 90% low > 0 resampling windows, >= 100 fills. 4 cells: 0.2 by chance",
+ "dev_data": "NEX 2026-12-14 hours 09-23 UTC (60 windows: settlement intervals will be wide; the 1 s markout is the number to read)",
+ "limits": "as C15; 60 windows",
+ "code": "nex/c15_deepmaker.py --fair 1 --tf 15 --out cache/c17"
+}
