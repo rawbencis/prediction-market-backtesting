@@ -29,8 +29,9 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 
 - Makers ranked 11–100 by volume, on BTC 5m: fills mark out +0.4 to +0.7¢/share at 2–30 s (top ten +0.15 to +0.46¢,
   everyone else negative). Their +$45k at settlement in 18 hours is mostly inventory that ended on the right side (B6).
-- Takers who arrive 150–500 ms after a Binance move and pay 5–8¢ through the old ask: +4 to +7¢/share on 2,400
-  BTC fills, spread over 350–400 wallets (no interval).
+- Possibly the takers who arrive 150–500 ms after a Binance move and pay 5–8¢ through the old ask: +4 to +7¢/share
+  on 2,400 BTC fills, spread over 350–400 wallets. No interval; my own replay of the same moves (C13) gives +2.3¢ at
+  T+0.26 s and 0 at T+0.56 s, each ±6¢. Not established.
 - Small takers pay: wallets outside the top 1,000 lose 2.1¢/share (1.2¢ before).
 
 **Top three niche candidates** (none proven, none likely; NEX data is 16–23 hours)
@@ -494,7 +495,8 @@ direction, not the size.
 
 - Before NEX the money was in the first 150 ms at the price on screen. **On NEX the fills come 150–500 ms after the
   move, 5–8¢ above the ask this box saw, and still settle +4 to +7¢/share** (no interval; 18 hours; a few hundred
-  wallets, not three). The fast taker did not disappear: it pays up and arrives later. This is what C8 tests.
+  wallets, not three). The fast taker did not disappear: it pays up and arrives later. This is what C8 tests; C8 and C13 put the same trade
+  at 0 to +3.5¢ with intervals of ±6¢, so the census figure is a direction, not a measurement.
 - No wallet dominates: the largest fast wallet on NEX has 869 shares in 53 fills (−17¢/share); the top eight range
   from −17 to +21¢/share.
 
@@ -541,7 +543,7 @@ share-weighted; tiers by NEX maker shares, the same wallets in both regimes). Le
 6. At settlement, maker profit moved from the top ten wallets to ranks 11–100; by markouts that is real only on BTC 5m (+0.4 to +0.7¢) and inventory luck elsewhere (B6).
 7. The maker population is the same; the taker population turned over by a tenth to a quarter.
 8. Taker order size, price and timing did not change.
-9. Fast takers still win after a Binance move, but 150–500 ms later and 5–8¢ through the book this box sees.
+9. Fast takers after a Binance move now fill 150–500 ms later and 5–8¢ through the book this box sees; whether they still win is not established (census +4 to +7¢ without an interval; replay 0 to +2¢ ± 6).
 10. All of this is 18 hours on the first day of a new engine, with a maintenance pause in the middle. Expect it to move.
 
 
