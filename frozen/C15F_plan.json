@@ -1,0 +1,10 @@
+{
+ "name": "C15F: the C15 maker with a fair-value pull (cancel when Binance has moved a fraction of a bp against the order since it was priced)",
+ "registered": "2026-12-15 ~03:45 UTC. Known: C15, C15L, C15Q in full, and a cut of C15 fills by queue ahead (no difference: -2.0 to -2.4c at 1 s in every bucket, including alone at the level). Reasoning that led here: near 50c a BTC 5m token moves about 4c per bp of BTC, so the 1-2 bp pulls of C15L (and the 2-4 bp pulls of C3b/C3c) react only after the token has moved several ticks. No number with a sub-bp pull has been computed.",
+ "rule": "C15 with TTL 30 s, D in {0, 1}. P0 = last Binance USD-M BTC trade price stamped at or before the decision. A bid is cancelled X ms after the first later Binance trade at or below P0 x (1 - TH); an ask X ms after the first trade at or above P0 x (1 + TH). If that lands before the order is live, the order never rests. Fill model = C15's bounded queue.",
+ "grid": "D in {0, 1} x TH in {0.25, 0.5} bp x X in {0, 50, 100, 175} ms = 16 cells. X = 175 is this box (123 ms Binance feed lag + about 50 ms cancel): those 4 cells are held to the maker bar; the others are a what-if curve.",
+ "bar": "X = 175 cells: net >= +0.5c with 1 s markout > 0, 90% low > 0 resampling windows, >= 100 fills. By chance: 0.2.",
+ "dev_data": "NEX 2026-12-14 hours 09-23 UTC",
+ "limits": "as C15; the order is re-sent only on the 10 s grid, so time in the market falls as TH falls; no inventory limit; one day",
+ "code": "nex/c15_deepmaker.py --fair 1 --out cache/c15f"
+}

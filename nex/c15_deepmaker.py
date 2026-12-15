@@ -25,6 +25,9 @@ LIVE_MS, STEP_MS = 300, 10_000
 COLS = ["day", "e", "D", "ttl", "pb", "X", "K", "dl", "side", "x", "px", "q0", "cap", "left", "mo1", "mo5", "mo30", "set"]
 PULL = 0
 THIN = 0
+FAIR = 0
+THS, FXS = (0.25, 0.5), (0, 50, 100, 175)
+BN = {}  # "T": ms array, "p": price array (Binance USD-M BTC, this hour)
 KS, DLS = (300, 800), (150, 400)
 PBS, XS = (1, 2), (0, 50, 100, 175, 250)
 SIG = {}  # (pb, X, side) -> sorted list of ms at which orders on that side are pulled
@@ -97,12 +100,18 @@ class Win:
             if not 20 <= mid <= 80:
                 continue
             busy = {(o["D"], o["ttl"], o["side"], o["cap"], o["pb"], o["X"], o["K"], o["dl"]) for o in self.pend + self.live}
-            for D in (0, 1) if PULL or THIN else DS:
-                for ttl in (30,) if PULL else (120,) if THIN else TTLS:
+            if FAIR:
+                i0 = int(np.searchsorted(BN["T"], t, "right")) - 1
+                if i0 < 0:
+                    continue
+                i1 = int(np.searchsorted(BN["T"], t + LIVE_MS + 30_000, "right"))
+                segT, segp, P0 = BN["T"][i0 + 1 : i1], BN["p"][i0 + 1 : i1], BN["p"][i0]
+            for D in (0, 1) if PULL or THIN or FAIR else DS:
+                for ttl in (30,) if PULL or FAIR else (120,) if THIN else TTLS:
                     for side, px in (("b", self.b[0][0] - D), ("a", self.a[0][0] + D)):
                         if not 1 <= px <= 99:
                             continue
-                        cfgs = [(1, pb, X, 0, 0) for pb in PBS for X in XS] if PULL else [(1, 0, 0, K, dl) for K in KS for dl in DLS] if THIN else [(1, 0, 0, 0, 0), (0, 0, 0, 0, 0)]
+                        cfgs = [(1, th, X, 0, 0) for th in THS for X in FXS] if FAIR else [(1, pb, X, 0, 0) for pb in PBS for X in XS] if PULL else [(1, 0, 0, K, dl) for K in KS for dl in DLS] if THIN else [(1, 0, 0, 0, 0), (0, 0, 0, 0, 0)]
                         for cap, pb, X, K, dl in cfgs:
                             if (D, ttl, side, cap, pb, X, K, dl) in busy:
                                 continue
@@ -112,7 +121,15 @@ class Win:
                                 pi = bisect.bisect_right(sg, t)
                                 if pi and t - sg[pi - 1] < 2000:
                                     continue  # a pull on this side in the last 2 s
-                            self.pend.append(dict(D=D, ttl=ttl, side=side, px=px, cap=cap, pb=pb, X=X, K=K, dl=dl, cx=10**18, pi=pi, tl=t + LIVE_MS, tx=t + LIVE_MS + ttl * 1000))
+                            cx = 10**18
+                            if FAIR:  # pb holds TH (bp): first Binance trade beyond P0 by TH against this side
+                                hit = np.flatnonzero(segp <= P0 * (1 - pb / 1e4)) if side == "b" else np.flatnonzero(segp >= P0 * (1 + pb / 1e4))
+                                if len(hit):
+                                    cx = int(segT[hit[0]]) + X
+                                if cx <= t + LIVE_MS:
+                                    self.sent += 1
+                                    continue  # cancelled before it rests
+                            self.pend.append(dict(D=D, ttl=ttl, side=side, px=px, cap=cap, pb=pb, X=X, K=K, dl=dl, cx=cx, pi=pi, tl=t + LIVE_MS, tx=t + LIVE_MS + ttl * 1000))
                             self.sent += 1
 
     def trade(self, x, tok, side, p, sz):
@@ -164,13 +181,14 @@ def run(a):
             if not f.exists():
                 continue
             wins = {}
-            if PULL:
+            if PULL or FAIR:
                 import dsim as d
 
                 bn = np.fromfile(d.REC / a.day / f"bn-{h:02d}.bin", d.BN_DT)
                 bn = bn[(bn["src"] == 1) & (bn["a"] == 0)]
                 bn = bn[np.argsort(bn["T"], kind="stable")]
                 T, pr = bn["T"].astype(np.int64), bn["p"]
+                BN["T"], BN["p"] = T, pr
                 jj = np.searchsorted(T, T - 500, "right") - 1
                 r = np.where(jj >= 0, (pr / pr[np.maximum(jj, 0)] - 1) * 1e4, 0.0)
                 for pb in PBS:
@@ -207,7 +225,8 @@ def report(p):
     x = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(f"{p}/fills-*.csv"))], ignore_index=True)
     s = pd.concat([pd.read_csv(f) for f in sorted(glob.glob(f"{p}/sent-*.csv"))], ignore_index=True)
     pull = "pb" in x.columns and (x.pb > 0).any()
-    sent = s.groupby("day").sent.sum() / ((2 * len(PBS) * len(XS)) if pull else (len(DS) * len(TTLS) * 2))  # per cell
+    ncell = x.groupby(["D", "pb", "X"]).ngroups if pull else len(DS) * len(TTLS) * 2
+    sent = s.groupby("day").sent.sum() / ncell  # per cell
     print("orders sent per cell (both sides):", sent.round(0).to_dict(), "| windows:", s.groupby("day").e.nunique().to_dict())
     print("| day | D ticks behind | TTL s | queue model | fills | fill share | queue ahead at go-live (median) | 1 s markout c | 5 s | 30 s | settlement c/share [90% CI] |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
@@ -264,6 +283,7 @@ if __name__ == "__main__":
     ap.add_argument("--report")
     ap.add_argument("--pull", type=int, default=0)
     ap.add_argument("--thin", type=int, default=0)
+    ap.add_argument("--fair", type=int, default=0)
     a = ap.parse_args()
-    PULL, THIN = a.pull, a.thin
+    PULL, THIN, FAIR = a.pull, a.thin, a.fair
     report(a.report) if a.report else run(a)
