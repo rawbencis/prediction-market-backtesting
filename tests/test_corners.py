@@ -185,6 +185,57 @@ def test_h1_evaluator_on_synthetic_recorder_files():
         assert h1.fv_up([100.0], 100.5, [1e-8], [30.0], 1.0, known_mean=[100.5])[0] < 1e-6  # the known half of the average already decides
 
 
+def test_h1_feed_file_cut_by_a_recorder_stop_and_feed_outage():
+    import gzip
+    import zlib
+
+    import h1_eval as h1
+    import orjson
+    import pytest
+
+    with tempfile.TemporaryDirectory() as tmp:
+        feeds, day = Path(tmp) / "feeds", "2026-11-25"
+        t0 = int(dt.datetime(2026, 11, 25, tzinfo=dt.timezone.utc).timestamp())
+        n = 2 * 86400
+        px = 100 * np.exp(np.cumsum(np.random.default_rng(1).normal(0, 1e-4, n)))  # 1 bp a second: sigma^2 = 1e-8
+        row = lambda i: orjson.dumps({"r": int((t0 + i + 1.5) * 1e9), "x": (t0 + i) * 1000, "s": "btc", "v": float(px[i])}) + b"\n"  # noqa: E731
+        (feeds / day).mkdir(parents=True)
+        (feeds / "2026-11-26").mkdir()
+        for hh in list(range(8)) + list(range(32, 48)):  # outage from 08:00 on the first day to 08:00 on the second
+            f = feeds / ("2026-11-26" if hh >= 24 else day) / f"chainlink-{hh % 24:02d}.jsonl.gz"
+            g = gzip.open(f, "ab", compresslevel=5)  # as feeds_rec.Out
+            if hh != 3:
+                g.writelines(row(i) for i in range(hh * 3600, hh * 3600 + 3600))
+                g.close()
+                continue
+            g.writelines(row(i) for i in range(hh * 3600, hh * 3600 + 1000))
+            g.flush()
+            g.writelines(row(i) for i in range(hh * 3600 + 1000, hh * 3600 + 1300))  # after the last flush: lost when the process is killed
+            cut = f.read_bytes()
+            g.close()
+            f.write_bytes(cut)
+            with gzip.open(f, "ab", compresslevel=5) as g:  # the restart appends a new member
+                g.writelines(row(i) for i in range(hh * 3600 + 1400, hh * 3600 + 3600))
+            with pytest.raises(zlib.error, match="invalid block type"), gzip.open(f) as g:  # what the box hit on 2026-12-15
+                for _ in g:
+                    pass
+        bad = {}
+        _, cv, cr = h1.feed_seconds(feeds, "chainlink", day, 2, bad)
+        v = cv["btc"]
+        assert bad.get("cut") == 1 and not bad.get("broken")
+        assert np.isfinite(v[3 * 3600 : 3 * 3600 + 1000]).all() and np.isfinite(v[3 * 3600 + 1400 : 4 * 3600]).all()  # both members are read
+        assert np.isnan(v[3 * 3600 + 1300 : 3 * 3600 + 1400]).all() and np.isnan(v[8 * 3600 : 32 * 3600]).all() and np.isfinite(v[32 * 3600 :n]).all()
+        ev = h1.evaluate(Path(tmp) / "hourly", feeds, [day, "2026-11-26"], log=lambda m: None)
+        P = ev["P"]["btc"]
+        last = 8 * 3600 - 1  # the last stamp before the outage; a price is used until it is STALE_S old, and again 2 s after the first new stamp
+        assert np.isfinite(P[last : last + h1.STALE_S + 1]).all() and np.isnan(P[last + h1.STALE_S + 1 : 32 * 3600 + 2]).all() and np.isfinite(P[32 * 3600 + 2])
+        for H in h1.HS:
+            s2 = ev["sig2"][("btc", H)]
+            assert np.isnan(s2[9 * 3600 : 32 * 3600]).all()  # no sigma from a dead feed
+            assert 0.5e-8 < ev["floor"][("btc", H)] < 1e-8  # the 5% floor is not dragged to zero by the outage
+            assert 0.5e-8 < s2[32 * 3600 + 300] < 2e-8  # and the return across the outage is not in sigma
+
+
 def test_d1_surface_digital_and_time_interpolation():
     import d1_gap as g
     from statistics import NormalDist

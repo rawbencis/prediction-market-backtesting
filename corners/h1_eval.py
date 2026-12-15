@@ -13,7 +13,9 @@ import argparse
 import datetime as dt
 import gzip
 import json
+import re
 import sys
+import zlib
 from pathlib import Path
 from statistics import NormalDist
 
@@ -27,6 +29,7 @@ KS = np.round(np.arange(0.5, 2.0001, 0.05), 2)
 THETAS = (2, 3, 5, 8)
 TAUS = ((60, 600), (600, 1800), (1800, 3600), (3600, 14400))
 DELAY_MS, SIZE, FEE = 190, 5.0, 0.01
+STALE_S = 10  # a reference price older than this is not used (the plan's tolerance for a reference gap)
 _Z = np.linspace(-9, 9, 36001)
 _PHI = np.array([NormalDist().cdf(z) for z in _Z])
 
@@ -41,30 +44,51 @@ def day_list(spec):
     return [(a + dt.timedelta(days=i)).isoformat() for i in range((b - a).days + 1)]
 
 
-def feed_seconds(feeds, kind, day0, n_days):
+def gz_lines(f, bad):
+    """Lines of an hourly recorder file. feeds_rec opens it in append mode, so every restart starts a new gzip member; after an unclean stop the
+    member before it has no end marker and gzip.open fails there (zlib.error: invalid block type), losing the rest of the hour. Each member starts
+    with the same header, which holds the file name, so the file is cut at those and each member is read for what it has."""
+    raw = f.read_bytes()
+    at = [m.start() for m in re.finditer(rb"\x1f\x8b\x08\x08.{6}" + re.escape(f.name[:-3].encode()) + rb"\x00", raw, re.S)]
+    if not at or at[0]:
+        at = [0] + at
+    for a, b in zip(at, at[1:] + [len(raw)]):
+        d = zlib.decompressobj(31)
+        try:
+            out = d.decompress(raw[a:b])
+        except zlib.error:
+            bad["broken"] = bad.get("broken", 0) + 1
+            continue
+        if not d.eof and b < len(raw):
+            bad["cut"] = bad.get("cut", 0) + 1
+        yield from out.split(b"\n")
+
+
+def feed_seconds(feeds, kind, day0, n_days, bad=None):
     """Per asset: value of the stream by stamp second (nan = no row) and its receive time (s), over n_days from day0 00:00 UTC, plus 5 h after."""
     t0 = int(dt.datetime.fromisoformat(day0).replace(tzinfo=dt.timezone.utc).timestamp())
     n = n_days * 86400 + 5 * 3600
     v = {a: np.full(n, np.nan) for a in ASSETS}
     r = {a: np.full(n, np.nan) for a in ASSETS}
+    bad = {} if bad is None else bad
     for i in range(n_days + 1):
         dd = (dt.date.fromisoformat(day0) + dt.timedelta(days=i)).isoformat()
         for hh in range(24):
             f = feeds / dd / f"{kind}-{hh:02d}.jsonl.gz"
             if not f.exists():
                 continue
-            try:
-                with gzip.open(f) as g:
-                    for ln in g:
-                        j = orjson.loads(ln)
-                        a = j.get("s")
-                        if a not in v:
-                            continue
-                        s = j["x"] // 1000 - t0
-                        if 0 <= s < n and np.isnan(v[a][s]):
-                            v[a][s], r[a][s] = j["v"], j["r"] / 1e9
-            except (EOFError, OSError):
-                pass
+            for ln in gz_lines(f, bad):
+                try:
+                    j = orjson.loads(ln)
+                    a = j.get("s")
+                    if a not in v:
+                        continue
+                    s = j["x"] // 1000 - t0
+                    if 0 <= s < n and np.isnan(v[a][s]):
+                        v[a][s], r[a][s] = j["v"], j["r"] / 1e9
+                except (ValueError, KeyError, TypeError, AttributeError):  # the last line of a cut member, or a row without a stamp or value
+                    if ln:
+                        bad["lines"] = bad.get("lines", 0) + 1
     return t0, v, r
 
 
@@ -86,7 +110,8 @@ def known(v, r, t0):
 
 
 def ewma_sigma2(p, half_min):
-    """EWMA of squared 1 s log returns of the known price path (nan-safe: a missing second contributes nothing)."""
+    """EWMA of squared 1 s log returns of the known price path. A second without a fresh price (nan) contributes nothing, and so does the first
+    return after it (it spans the gap); the value is nan there, so that an outage neither decays sigma to zero nor counts in the 5% floor."""
     lr = np.diff(np.log(p), prepend=np.nan)
     lam = 0.5 ** (1.0 / (half_min * 60.0))
     out = np.full(len(p), np.nan)
@@ -94,7 +119,7 @@ def ewma_sigma2(p, half_min):
     for i, x in enumerate(lr):
         if np.isfinite(x):
             s = x * x if not np.isfinite(s) else lam * s + (1 - lam) * x * x
-        out[i] = s
+            out[i] = s
     return out
 
 
@@ -153,14 +178,16 @@ def pm_window(hourly, ai, tf, e):
 
 def evaluate(hourly, feeds, days, cells=None, log=print):
     """Returns (samples for the log-loss fit, entries per (H, k) lazily computed by entries()). Everything per window, 1 s grid."""
-    t0, cv, cr = feed_seconds(feeds, "chainlink", days[0], len(days))
-    _, tv, tr_ = feed_seconds(feeds, "twap60", days[0], len(days))
+    bad = {}
+    t0, cv, cr = feed_seconds(feeds, "chainlink", days[0], len(days), bad)
+    _, tv, tr_ = feed_seconds(feeds, "twap60", days[0], len(days), bad)
     wins = load_windows(hourly, days)
     d0 = t0
     d1 = t0 + len(days) * 86400
     P, sig2 = {}, {}
     for a in ASSETS:
-        P[a], _ = known(cv[a], cr[a], t0)
+        P[a], last = known(cv[a], cr[a], t0)
+        P[a][np.arange(len(last)) - last > STALE_S] = np.nan  # no fair value, and no return for sigma, from a price that has stopped updating
         for H in HS:
             sig2[(a, H)] = ewma_sigma2(P[a], H)
     floor = {(a, H): np.nanpercentile(sig2[(a, H)], 5) if np.isfinite(sig2[(a, H)]).any() else np.nan for a in ASSETS for H in HS}
@@ -186,6 +213,9 @@ def evaluate(hourly, feeds, days, cells=None, log=print):
             excl["ref_gap"] += 1
             continue
         out.append(dict(asset=asset, tf=tf, e=e, ai=ai, up=w["up"], S0=S0, s0=s0, s1=s1, strike_known=np.ceil(tr_[asset][s0] - t0)))
+    fresh = {a: round(float(np.isfinite(P[a][: len(days) * 86400]).mean()), 3) for a in ASSETS}
+    log(f"feed files: members cut short by a recorder stop {bad.get('cut', 0)}, unreadable members {bad.get('broken', 0)}, unreadable lines {bad.get('lines', 0)}")
+    log(f"share of seconds with a chainlink price at most {STALE_S} s old: {fresh}")
     log(f"windows resolved {len(wins)}, usable {len(out)}, excluded {excl}")
     return dict(t0=t0, P=P, sig2=sig2, floor=floor, wins=out, cv=cv, excl=excl, hourly=hourly)
 
