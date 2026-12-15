@@ -619,6 +619,11 @@ day what settlement cannot.
 | C27 | The chase on late signals only (30–150 s left), BTC and ETH 5m, 2 and 4 bp | 4 | 0 | 0.15 | quote alive at 250 ms 2–14%; we pay 3.5–4.7¢ over the ask at T; value at 1 s −0.3 to +0.2¢ |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
+**Totals: 637 pre-registered cells, about 32 expected to clear by chance at 5% each, 11 cleared a dev or
+in-sample bar** (C3 6, C20 2, C8X 1, C13 legacy 1, C23 1), fewer than chance alone would give. None survived its
+second look (holdout, second implementation, or the later-book measure). Outside the count: the later-book
+re-reads of C8's 56 cells, of C12 and C13, and the 100 ms forecast, none pre-registered; C25/C25b forward reads.
+
 ### C1. Slow corners (frozen/C1_plan.json)
 
 Rule: Binance USD-M ≥ BP bp / 500 ms, buy the favoured token, ≥ 30 s left, first two signals per window, limit = seen
