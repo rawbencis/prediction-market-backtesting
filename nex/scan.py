@@ -134,8 +134,14 @@ def main():
             hh = f.stem[-2:]
             if f"{day}/{hh}" >= now_h:  # the hour being written
                 continue
-            lag, rate, book = pm_hour(np.fromfile(f, dtype=d.PM_DT), day, hh)
-            acc["lag"].append(lag), acc["rate"].append(rate), acc["book"].append(book)
+            raw = np.fromfile(f, dtype=d.PM_DT)
+            for ai in np.unique(raw["a"]):  # one asset at a time: a busy NEX hour does not fit in 700 MB as one frame
+                part = raw[raw["a"] == ai]
+                if len(part) < 2:
+                    continue
+                lag, rate, book = pm_hour(part, day, hh)
+                acc["lag"].append(lag), acc["rate"].append(rate), acc["book"].append(book)
+            del raw
             tf_ = a.rec / day / f"tr-{hh}.bin"
             t = tr_hour(np.fromfile(tf_, dtype=d.TR_DT), day, hh) if tf_.exists() else None
             if t is not None:
