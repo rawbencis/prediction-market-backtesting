@@ -32,17 +32,16 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
   BTC fills, spread over 350–400 wallets (no interval).
 - Small takers pay: wallets outside the top 1,000 lose 2.1¢/share (1.2¢ before).
 
-**Top three niche candidates** (none proven; all are 18–23 hours of data)
+**Top three niche candidates** (none proven, none likely; NEX data is 16–23 hours)
 
 | # | candidate | tonight | deciding number | needs |
 |---|---|---|---|---|
-| 1 | **Chase taker on big moves outside BTC:** Binance ≥ 8 bp on the asset, buy the favoured token of ETH 5m (and SOL/XRP/DOGE 5m) with a limit 6–10¢ above the seen ask (C8, C8L, C8X) | NEX at our real match time: ETH +8.0¢ on 27 fills, alts +5.3¢ on 75 fills, both intervals through 0 (alts −4.5 to +14); no decay with latency out to T+560 ms. Legacy simulator: ETH +13.0¢ then +5.2¢ [+0.9, +9.2] on four unseen days (passes); alts +6.3¢ then **+0.8¢ [−2.3, +3.8] on the unseen days (fails)** | net ≥ +1¢ with the 90% low above 0 on ≥ 600 fills | **6 NEX days** of recorder data (no new hardware); then an operator 5-share probe to see the fill price inside the hold |
-| 2 | **Chase taker on BTC 5m at 4 bp, 10¢ limit** (C8) | +3.5¢ [−2.2, +8.9], 145 fills; with a 3¢ limit −6.2¢ | the same on ≥ 1,500 fills; and the slope: each 50 ms earlier is worth about 1.5¢/share | **10 NEX days**; **Tokyo** (or any Binance feed 100 ms sooner) moves it from about +1.5¢ to about +5¢ on the one-day curve |
-| 3 | **Improve-maker on XRP 5m** (C3c; legacy F7i) | fills by prints: +2.2¢ [+0.8, +3.8] on 2,724 fills but 1 s markout −0.15¢; strict fills −0.5¢. The two fill models bracket the truth | 1 s markout > 0 and net ≥ +0.5¢ on real fills | **operator probe**: 5-share post-only quotes one tick inside the XRP 5m spread for a day, to learn which fill model is right. Forward read tonight: see C11 |
+| 1 | **Chase taker on BTC 5m at 4 bp with a 10¢ limit, from a faster box** (C8, C8L, C13) | From Dublin (match at about T+276 ms): +3.5¢ [−2.2, +8.9] on 145 fills; with a 3¢ limit −6.2¢. By match time on 12-14: +8.6¢ at T+110, +5.3¢ at T+160, +4.8¢ at T+210, +1.9¢ at T+260, 0 by T+560 | net ≥ +1¢ with the 90% low above 0 on ≥ 1,500 fills at the latency actually achieved | **Tokyo** (or any Binance feed about 100 ms sooner: the curve is worth about 1.5¢/share per 50 ms) **and 10 NEX days**; then an operator probe for the real fill price inside the hold. From Dublin alone I expect about +1 to +2¢ before any error in the fill model |
+| 2 | **Improve-maker on XRP 5m** (C3c; legacy F7i) | fills by prints: +2.2¢ [+0.8, +3.8] on 2,724 fills, but 1 s markout −0.15¢; strict fills −0.5¢. The two fill models bracket the truth | 1 s markout > 0 and net ≥ +0.5¢ on real fills | **operator probe**: 5-share post-only quotes one tick inside the XRP 5m spread for a day, to learn which fill model is right. Forward read tonight: see C11 |
+| 3 | **Chase taker at 8 bp on ETH 5m and SOL/XRP/DOGE 5m** (C8, C8X, C13) | NEX at our match time: ETH +8.0¢ on 27 fills, alts +5.3¢ on 75 fills, intervals through 0. **C13 says this is 12-14's outcomes** (it pays the same 30 s after the move; ten legacy days say that does not exist) | the same cells on fresh days: I expect about 0 | **6 NEX days** of recorder data, nothing else |
 
-**A shadow is not running.** Candidate 1 is the one I would shadow next; it did not reach 100 fills or a positive
-lower bound, so by the brief's bar it waits (Operator decision 2). One C12 cell passed the report's own interval
-and failed the window-clustered one; it is not counted (C12).
+**A shadow is not running.** No rule reached the bar. One C12 cell passed the report script's interval and failed the
+window-clustered one; it is not counted. Operator decision 2 has the detail.
 
 **Closed tonight:** tight-limit takers everywhere (C1, C4: the 8% that fill are the losers), Polymarket as a signal for
 Binance (C2), joining the touch as a maker with or without a Binance pull (C3b: 1 s markout −0.9 to −2.3¢ on strict
@@ -523,6 +522,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C3c | Improve-maker with a Binance pull | 72 | 0 | 3.6 | Strict fills mark out −0.6 to −1.7¢; XRP 5m is the open cell |
 | C8 | Chase taker: the C1 signal with a 3–10¢ limit | 54 | 0 | 2.7 | Fills come back, the edge is not measurable on 18 hours |
 | C8X | C8's 8 bp cells on four unseen legacy days (11-30..12-03) | 2 | 1 (ETH 5m) | 0.1 | Alts +0.8¢ (fails), ETH +5.2¢ (passes); old engine only |
+| C13 | 0.26–30 s after an 8 bp move: speed edge or slow edge | 15 + 15 | NEX 0; legacy 1 (BTC at 1 s) | 0.75 each | No slow edge on ten legacy days; the 12-14 profit at 8 bp is that day's outcomes |
 | C8L | Latency what-if for C8 (not a candidate) | — | — | — | 4 bp: value gone by T+260 ms; 8 bp alts/ETH: +6 to +11¢ at any latency |
 | C12 | BTC move as the trigger, chase taker on ETH/SOL/XRP/DOGE | 36 | 0 (1 on the narrower interval) | 1.8 | Alts 5m 4 bp +3.8¢, interval through 0 once the three assets are clustered together |
 | C9b | Nested strikes: 15m market + its last 5m market, basket that pays ≥ 1 | 9 | 0 | 0.45 | The bound holds 99.9% of the time; 13 triggers on NEX |
@@ -738,8 +738,8 @@ Net ¢/share; fills are 70–95% of signals at 4 bp and 50–90% at 8 bp. The po
 - **At 8 bp the alts and ETH do not depend on latency:** +6 to +11¢/share from T+260 to T+560 on 70 alt fills and 27
   ETH fills. The book takes more than half a second to finish a move that size; a slow taker who pays 4¢ through
   still buys under fair value. Same sign in C8 at this box's real match time (+5.3 to +6.5¢ on 60–75 fills,
-  interval from −4.5) and on the legacy days (+6.3¢ [+2.9, +9.5], 721 fills, simulator). **This is the cell with the
-  most support tonight and it needs no speed** (but see C8X: the alt half did not hold on four more legacy days). About 4 fills an hour; 600 fills (interval ±3¢) is 6 NEX days.
+  interval from −4.5) and on the legacy days (+6.3¢ [+2.9, +9.5], 721 fills, simulator). **C13 shows why: it is the day's outcomes, not an edge** (the same trade 30 s later pays the same on 12-14 and
+  nothing on ten legacy days; and see C8X). About 4 fills an hour; 600 fills (interval ±3¢) is 6 NEX days.
 - Limits: one day; exploratory on data already read for C8; the model takes the top ask only and assumes nobody else's
   queued taker order removes it first.
 
@@ -757,8 +757,42 @@ Days 11-30, 12-01, 12-02, 12-03 (legacy engine, same fees). Intervals resample w
   The cell earns on quiet days and gives it back when moves come in clusters.
 - **X2 passes**: ETH 5m at 8 bp is positive on all ten legacy days read, at about half the earlier size.
 - Both are old-engine numbers from a simulator that assumes the top ask is ours at match time. What they change:
-  candidate 1 should be read as **"8 bp, wide limit, ETH first, alts unproven"**, and its NEX evidence is 27 ETH
+  the 8 bp chase should be read as **"ETH first, alts unproven"** (and see C13), and its NEX evidence is 27 ETH
   fills and 75 alt fills.
+
+### C13. Speed edge or slow edge? Buying 0.26–30 s after the move (frozen/C13_plan.json)
+
+C8L found the 8 bp ETH and alt cells flat in latency on 12-14. If that were real, the same trade would pay seconds
+later and on every legacy day. Rule: buy the favoured token at the exchange's top ask X after the Binance trade,
+no limit (≤ 95¢, ≥ 5 shares, ≥ 30 s left). Legacy = ten days (11-30..12-03, 12-09..12-14 06:00); NEX = 12-14 08:05–24:00.
+Net ¢/share, windows resampled.
+
+| regime | group | BP | signals | T+0.26 s | T+0.56 s | T+1 s | T+2 s | T+5 s | T+30 s | win share |
+|---|---|---|---|---|---|---|---|---|---|---|
+| legacy | BTC 5m | 8 | 314 | +14.1 [+10.1, +18.0] | +13.7 | +11.0 [+6.8, +15.4] | +4.2 | −0.5 | +0.4 [−3.8, +4.4] | 71% |
+| legacy | BTC 5m | 4 | 1,369 | +11.5 [+9.5, +13.5] | +10.4 | +7.7 | +3.2 | +0.7 | +0.8 [−1.3, +2.7] | 66% |
+| legacy | ETH 5m | 8 | 658 | +8.3 [+5.2, +11.3] | +3.8 | −0.0 | −1.8 | −1.4 | −1.1 [−4.3, +2.0] | 68% |
+| legacy | SOL/XRP/DOGE 5m | 8 | 1,987 | +3.3 [+1.2, +5.4] | −1.6 | −2.1 | −2.3 | −1.9 | −2.1 [−4.2, −0.0] | 65% |
+| legacy | SOL/XRP/DOGE 5m | 4 | 9,688 | −1.3 | −2.7 | −2.5 | −2.3 | −1.9 | −2.0 [−2.8, −1.1] | 58% |
+| NEX | BTC 5m | 4 | 176 | +2.3 [−3.7, +8.1] | +0.4 | −0.0 | +0.2 | +1.2 | +1.2 [−4.2, +6.5] | 64% |
+| NEX | BTC 5m | 8 | 30 | −5.1 | −3.2 | −4.4 | −5.0 | −2.3 | −0.8 [−15.6, +13.4] | 61–64% |
+| NEX | ETH 5m | 4 | 171 | +1.0 | −0.2 | −1.0 | −0.9 | −1.6 | −1.5 [−7.4, +4.2] | 62% |
+| NEX | ETH 5m | 8 | 40 | +13.8 [+4.6, +21.8] | +10.7 | +11.5 | +11.9 | +14.4 | +12.5 [+0.9, +22.1] | **84%** |
+| NEX | SOL/XRP/DOGE 5m | 8 | 139 | +4.5 [−3.2, +11.5] | +4.8 | +5.0 | +5.8 | +6.0 | +2.7 [−6.1, +10.6] | **73%** |
+| NEX | SOL/XRP/DOGE 5m | 4 | 738 | −0.2 | −0.2 | +0.1 | +0.5 | +0.8 | +1.0 [−1.8, +3.8] | 60% |
+
+- **Ten legacy days say there is no slow edge.** Once the book has repriced (0.5 s on the alts, 1 s on ETH, 2–5 s on
+  BTC) the favoured token is fairly priced to within the fee and the spread, on 550 to 9,700 fills a cell. One legacy
+  cell meets the bar (BTC 8 bp at 1 s): that is the old engine's slow BTC book, the R-D3 edge, and it is gone by 5 s.
+- **So the 8 bp ETH/alt profit on 12-14 is that day's outcomes, not an edge.** A trade that pays the same 30 s after
+  the move is a bet that the move continues; on 12-14 the favoured side won 84% (ETH, 40 signals in 32 windows) and
+  73–76% (alts, 139 signals in 67 windows) where ten legacy days give 68% and 65%. A quarter of the signals fell in
+  22:00–24:00 UTC. The price paid was already the full move: at T+0.26 s the alt ask is +15¢ on NEX where the legacy
+  book ends up (+12¢) only after half a second.
+- **What is left on NEX is fast and small:** BTC 5m at 4 bp, +2.3¢ at T+0.26 s (interval through zero), nothing at
+  T+0.56 s. ETH and the alts at 4 bp have nothing at T+0.26 s.
+- The 8 bp ETH/alt chase therefore stays on the list (candidate 3) only as a number to check on more NEX days,
+  with zero as the expectation.
 
 ### C12. BTC as the trigger for the other books (frozen/C12_plan.json; own idea)
 
@@ -787,7 +821,7 @@ Data: NEX 12-14 08:05–24:00 (3,358 signals after the cap); legacy 12-11..12-13
   4. The same cell on three legacy days is +0.3¢ on 1,479 fills.
   5. By time of day on 12-14: −8.9¢ (08–12 UTC, 65 fills), +2.8, +4.0, +11.2¢ (20–24 UTC, 120 fills). The evening made it.
 - What is real in it: with a 6–10¢ limit 70–85% of these orders fill, and the win share of the fills is 65% at an
-  average price of 61¢. That is the same shape as candidate 1 at a smaller move, and it wants the same six days.
+  average price of 61¢. That is the same shape as the 8 bp chase (candidate 3) at a smaller move, with the same caveat (C13).
 - The BTC trigger does **not** beat the asset's own trigger where C8 was strongest (8 bp: −6¢ here against +5 to +6¢ there).
 
 ### C9 / C9b. Nested strikes (frozen/C9_plan.json void, frozen/C9b_plan.json; own idea)
@@ -861,15 +895,15 @@ Numbering as in `~/briefs/brief-1214-nex-retest.md`. "Closed" = tonight's NEX da
 | # | family | verdict | from tonight |
 |---|---|---|---|
 | 1 | R-D3 BTC 8 bp (FAK at the seen price) | **closed** as built | quote alive at our match 9% ± 4 (47 signals); C1: fills are the losing half. With a 10¢ limit: 21 fills, −2.3¢ ± 15: cannot judge |
-| 2 | R-D3 BTC 4 bp | **closed** as built; chase variant = candidate 2 | 16% alive; 3¢ limit −6.2¢; 10¢ limit +3.5¢ [−2.2, +8.9] |
-| 3 | R-D3 ETH/SOL/XRP 4–8 bp | 4 bp **closed** at the seen price; 8 bp **reopen (paper)** = candidate 1 | 4 bp: nothing left after T+210 ms; 8 bp with a wide limit: +5 to +11¢ at any latency, 27–75 fills, interval through 0 |
+| 2 | R-D3 BTC 4 bp | **closed** as built; chase variant = candidate 1 | 16% alive; 3¢ limit −6.2¢; 10¢ limit +3.5¢ [−2.2, +8.9] |
+| 3 | R-D3 ETH/SOL/XRP 4–8 bp | 4 bp **closed**; 8 bp **cannot judge, expect closed** (candidate 3) | 4 bp: nothing left at T+260 ms. 8 bp with a wide limit: +5 to +14¢ on 12-14 at any delay up to 30 s, which ten legacy days say is not an edge (C13) |
 | 4 | R3T late tail | legacy holdout **passed** (Part 0); on NEX **closed as built** | R3TN: the frozen evaluator on NEX hours fills 13–15% of attempts (82–90% before): 10 fills in 16 hours. P&L cannot be judged; the fill share can |
 | 5 | Lighter × Polymarket arb | **cannot judge** | no Lighter data read. Against: the BTC 15m book reaches this box 163 ms late at p90 in the median minute, 36% of minutes worse than 250 ms |
 | 6 | PF1 | **cannot judge** | same |
 | 7 | Lead-lag fair-value taker | **closed** from Dublin | B1: 59–86% of the move is in the BTC mid between T+200 and T+300 ms, our match is at T+276; C2: Polymarket does not lead Binance |
 | 8 | R-D2 late breakout | **cannot judge** | not run. Any taker now needs a limit several ¢ through the seen ask to fill at all |
 | 9 | M2 final-minute tail / OhioAI late tail | **closed** | C5, C10: the side the 60 s average favours wins 99–100% and its ask is ≤ 97¢ in 0–5% of cases |
-| 10 | F7i improve-maker with pulls | **cannot judge** (candidate 3) | pulls on Binance change nothing; strict fills lose 0.5–2.4¢; print fills on XRP 5m +2.2¢. Needs a live post-only probe |
+| 10 | F7i improve-maker with pulls | **cannot judge** (candidate 2) | pulls on Binance change nothing; strict fills lose 0.5–2.4¢; print fills on XRP 5m +2.2¢. Needs a live post-only probe |
 | 11 | Join-maker F3/F3i | **closed** | C3b: 0 of 90 cells, 1 s markout −0.9 to −2.3¢, BTC worst |
 | 12 | Lighter L1 | **cannot judge** | not touched; Lighter did not change |
 | 13 | One-touch MM | **closed** | C7 and C3b: a bid at the touch is filled when the move reverses (−1 to −2¢ at 1 s), whatever the cancel speed |
@@ -879,8 +913,9 @@ Numbering as in `~/briefs/brief-1214-nex-retest.md`. "Closed" = tonight's NEX da
 | 17 | Pascal × PM, Lighter TL1/LF1/CS1/HP1/TL1H | **cannot judge** | not touched |
 | 18 | Calibration deaths (about 20) | **stay closed; cannot be re-judged yet** | NEX calibration is ±5–15 points of noise on one day (B3); needs a week. "Sibling 15m/5m": the payoff bound holds (C9b). Any of these that compared spot with the boundary tick in the last minute used the wrong settlement price (60 s TWAP) |
 
-Reopened by tonight's data: **3 (8 bp, wide limit)**. Open pending a probe: **10 on XRP**. Open pending days and
-latency: **2 (wide limit)**. Everything else stays where it was.
+Reopened by tonight's data: **none outright**. Open pending a probe: **10 on XRP**. Open pending latency and days:
+**2 with a wide limit**. Open pending days, expected to close: **3 at 8 bp**. Closed by a direct read: **4 as built**.
+Everything else stays where it was.
 
 ## 7. Housekeeping (kept current)
 
@@ -905,17 +940,17 @@ latency: **2 (wide limit)**. Everything else stays where it was.
 
 ### Operator decisions
 0. **Order probe (from A6), nothing run by me.** Six questions only a live 5-share order can answer are listed at the
-   end of A6. Added tonight: (7) the price a marketable order with a 10¢ limit actually gets 150 ms after a ≥ 8 bp
-   Binance move on SOL/XRP/DOGE (candidate 1 assumes the top ask at match time); (8) how often a post-only quote one
-   tick inside the XRP 5m spread is filled by a taker rather than run over (candidate 3).
-2. **Shadow for candidate 1.** It did not clear the bar (75 fills, lower bound −2.2¢), so I did not start one. If you
+   end of A6. Added tonight: (7) the price a marketable order with a 10¢ limit actually gets 150 ms after a ≥ 4 bp
+   Binance BTC move (candidate 1 assumes the top ask at match time); (8) how often a post-only quote one
+   tick inside the XRP 5m spread is filled by a taker rather than run over (candidate 2).
+2. **No shadow.** Nothing cleared the bar. The closest (8 bp chase on ETH/alts: 75 alt fills, lower bound −4.5¢) is most likely one day's outcomes (C13), so I did not start one. If you
    want the days collected as a forward paper record instead of a later replay, the recorder already stores
    everything the replay needs; a shadow adds nothing but an earlier freeze. Conservative choice taken: no shadow.
 3. **`dsim.PRINT_FALLBACK_MS` on NEX.** NEX prints carry the book change's own millisecond (A3). The replays tonight
    set the fallback to 0 for NEX windows; the shared `dsim.py` still has the legacy value. Not edited.
 4. **Fresher book.** The stream is 200 ms late in busy minutes and `GET /book` is not. A poller at 5–10 requests/s per
    market is inside the documented limit. C4 and C6 found no P&L in it for takers tonight; it would matter for a
-   live candidate 1 or 2. No patch written.
+   live candidate 1. No patch written.
 5. **Strike and result are 60 s TWAPs.** Any live or shadow code that takes the tick at the window start as the
    strike is wrong by up to ~10 bp in a fast minute. I did not read the running shadows' code; worth a check.
 1. **R3T holdout, day 12-04.** Left out because the frozen evaluator needs more than 800 MB on that day (Binance file
