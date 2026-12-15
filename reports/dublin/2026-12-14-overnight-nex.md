@@ -141,7 +141,7 @@ and one IP), and how often stalls happen over a normal day (see the recorded tab
 
 - **Is the lag a burst queue? Yes, mostly.** Mean lag by top-of-book rows in the same second of the same market, BTC 5m
   on NEX: 18 ms at 1 row/s, 35 ms at 6–20, 87 ms at 21–50, 115 ms at 51–200, 208 ms above 200 rows/s. Legacy: 12–15 ms
-  at every rate. The quiet markets are late too when BTC is busy (60–90 ms at their own low rates), so part of the
+  at every rate from 2 rows/s up. The quiet markets are late too when BTC is busy (60–90 ms at their own low rates), so part of the
   queue is shared upstream of the market.
 - By hour on 12-14 the share of late market-minutes (p90 > 250 ms) ran 1% (09h), 24–59% (10h–14h), 13–18% after the
   15:00 maintenance (15h–17h), 20–31% (18h–23h).
@@ -360,7 +360,7 @@ Prints per recorded hour (`tr` rows; legacy 126 hours 12-09..12-14 06:00, NEX 16
 
 - **Dollar volume did not move on BTC or ETH** (BTC 5m $284k → $282k per hour). XRP 5m fell by a third, SOL and DOGE 5m
   by about 15%; one day, different hours of the week (12-14 was a Monday; the legacy days include a weekend).
-- BTC 5m is 93% of the dollar volume of the five 5m markets. The slow corners of B1 (SOL, XRP, DOGE) trade $2–7k an hour.
+- BTC 5m is 89% of the dollar volume of the five 5m markets. The slow corners of B1 (SOL, XRP, DOGE) trade $2–7k an hour.
 - Prints reach this box late too: BTC 5m print lag p90 770 ms against 12 ms before.
 
 (B2 and B5 follow below once the census runs finish.)
@@ -380,7 +380,9 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C3b | The same with strict queue fills (dsim) | 72 | 0 | 3.6 | ETH 5m does not survive the queue |
 | C5 | Last 5–20 s: take the leader when the ask ≤ 97¢ | 9 | 0 | 0.5 | 5–14 fills a day |
 | C6 | Take during stream stalls with a fresh snapshot | 21 | 0 | 1.1 | 188 signals; quotes vanish faster in a stall |
-| C3c, C7 | Improve-maker; post-only bid after a Binance move | 72 + 48 | pending | 3.6 + 2.4 | running |
+| C7 | Post-only bid on the favoured token right after a Binance move | 46 | 0 | 2.3 | Whoever sells to us then is right |
+| C3c | Improve-maker with a Binance pull | 72 | _pending_ | 3.6 | _running_ |
+| C8 | Chase taker: the C1 signal with a 3–10¢ limit | 54 | _pending_ | 2.7 | _running_ |
 
 ### C1. Slow corners (frozen/C1_plan.json)
 
@@ -479,6 +481,27 @@ Quotes alive at T+100 ms: BTC 2 bp 34% in a stall against 56% outside; SOL/XRP/D
 **Makers are faster in a stall, not slower** (stalls come with bursts of activity). Rule cells: 21 with any signal,
 the largest has 10 fills; pooled ≥ 4 bp: 14 fills, −8.2¢. Nothing to read. Needs many more stall minutes to say more;
 the stall share was much higher after 00:00 UTC on 12-15 (A2), so the 12-15 rerun matters here.
+
+### C7. Post-only bid after a Binance move (frozen/C7_plan.json, own idea)
+
+Reason to look: post-only orders are not held, so a bid placed 10–50 ms after this box sees the move could stand in
+front of sell orders that were sent before the move and are still in the 150 ms hold.
+Rule: on the C1 signal, post-only BUY 5 shares of the favoured token at the seen best bid (IMP 0) or one tick better
+(IMP 1), live C ms after receipt, cancelled 1 s later. Strict fills. Data: NEX 12-14 08:05 to 12-15 01:00.
+
+| group | BP | IMP | C ms | orders | filled | shares | 1 s markout ¢ | 5 s | settlement ¢ [90% CI] |
+|---|---|---|---|---|---|---|---|---|---|
+| BTC 5m | 2 | 0 | 10 | 2,198 | 119 (5%) | 590 | −2.02 | −3.69 | −6.44 [−13.44, +1.40] |
+| BTC 15m | 2 | 0 | 10 | 2,544 | 101 (4%) | 498 | −1.14 | −1.76 | +0.57 [−7.74, +9.37] |
+| ETH | 2 | 0 | 10 | 5,006 | 703 (14%) | 3,500 | −1.03 | −1.22 | −2.91 [−5.64, +0.08] |
+| ETH | 2 | 1 | 10 | 965 | 172 (18%) | 860 | −0.97 | −1.11 | −4.09 [−10.54, +2.33] |
+| SOL/XRP/DOGE | 2 | 0 | 10 | 33,924 | 5,428 (16%) | 27,095 | −1.50 | −1.56 | −2.59 [−3.73, −1.39] |
+| SOL/XRP/DOGE | 2 | 1 | 10 | 25,059 | 5,832 (23%) | 29,095 | −1.56 | −1.61 | −2.43 [−3.65, −1.16] |
+| SOL/XRP/DOGE | 4 | 0 | 50 | 5,327 | 737 (14%) | 3,676 | −1.19 | −1.43 | −0.85 [−3.85, +2.10] |
+
+0 of 46 cells with orders clear (2 of the 48 had none). In every cell with ≥ 100 fills the 1 s markout is −1 to −2¢ and
+C = 10 or 50 ms makes no difference. **The bid is filled when the move reverses, not by stale sellers.** With Binance
+arriving here 105–250 ms late the hold window has closed before our bid exists. A Tokyo signal would be a different test.
 
 ## 7. Housekeeping (kept current)
 
