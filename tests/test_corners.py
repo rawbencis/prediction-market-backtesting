@@ -238,6 +238,36 @@ def test_p5_level_life_and_print_times():
     assert list(xx) == [1_203_800, 1_204_100, 1_203_500] and list(exact) == [True, True, False]
 
 
+def test_p5r_queue_fill_and_cancels():
+    import p5_replay as pr
+
+    # best bid 50 until t=1000, then a new best bid 51 is born with 40 shares; asks at 53
+    X = np.array([0, 1000, 1005, 1400, 3000, 9000], dtype=np.int64)
+    bp = np.array([[50, 49, 48, 47, 46]] + [[51, 50, 49, 48, 47]] * 5, dtype=float)
+    bs = np.array([[100] * 5, [40, 100, 100, 100, 100], [60, 100, 100, 100, 100], [25, 100, 100, 100, 100], [25, 100, 100, 100, 100], [25, 100, 100, 100, 100]], dtype=float)
+    ap = np.tile(np.array([53, 54, 55, 56, 57], dtype=float), (6, 1))
+    asz = np.full((6, 5), 100.0)
+    dep = (X, bp, bs, ap, asz)
+    assert pr.size_at(bp, bs, 51, True).tolist() == [0.0, 40.0, 60.0, 25.0, 25.0, 25.0] and np.isinf(pr.size_at(bp, bs, 45, True)).all()
+
+    def prints(rows):  # (UP cents, hits bids, size, ms)
+        return tuple(np.array(v) for v in zip(*rows))
+
+    # live at 1010 behind 60; a 25-share print leaves 35, the update at 1400 caps the queue at 25, the 30-share print at 1500 runs through it and reaches us
+    p1 = prints([(51.0, True, 25.0, 1200), (51.0, True, 30.0, 1500), (51.0, True, 5.0, 1600), (53.0, False, 5.0, 1700)])
+    assert pr.sim(dep, p1, None, True, 51.0, 1000, 10, 5, "ttl") == (60.0, False, 1500)
+    assert pr.sim(dep, p1, None, True, 51.0, 1000, 10, 1, "ttl") == (60.0, False, 1500)  # 1 s TTL ends at 2010 + 10
+    assert pr.sim(dep, p1, None, True, 51.0, 1000, 10, 5, "thin")[2] is None  # 25 < half of 60 at t=1400: cancelled at 1410, before the fill
+    assert pr.sim(dep, p1, None, True, 51.0, 1000, 150, 5, "thin")[2] == 1500  # at C=150 the same cancel lands at 1550, after the fill
+    p2 = prints([(50.0, True, 5.0, 1300)])  # a print through our price fills at once
+    assert pr.sim(dep, p2, None, True, 51.0, 1000, 10, 5, "ttl")[2] == 1300
+    assert pr.sim(dep, p2, None, False, 52.0, 1000, 10, 5, "ttl")[1] is False and pr.sim(dep, p2, None, False, 51.0, 1000, 10, 5, "ttl")[1] is True and pr.sim(dep, p2, None, True, 53.0, 1000, 10, 5, "ttl")[1] is True  # a bid at the ask is rejected
+    bn = (np.array([900, 1100, 1250], dtype=np.int64), np.log(np.array([100.0, 100.0, 99.99])))  # Binance falls 1 bp at 1250 (receipt): pull lands at 1260
+    assert pr.sim(dep, p2, bn, True, 51.0, 1000, 10, 5, "thin+bn")[2] is None
+    trg = pr.triggers((X + 1_000_000 * 1000 + 10_000, bp, bs, ap, asz), 1_000_000)
+    assert trg == [(1_000_000 * 1000 + 11_000, True, 51.0)]
+
+
 def test_x2_hedge_leg_sides_and_staleness():
     import x2_hedge as x2
 

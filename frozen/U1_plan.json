@@ -1,0 +1,17 @@
+{
+ "name": "U1: C8-style taker on the unrecorded up/down series where the quote survives (brief-1215-corners Part 3 item 4)",
+ "registered": "2026-12-15 ~10:30 UTC, after the 96-minute survival read (cache/ud_survival_90min.txt) and before any P&L on these series.",
+ "survival_seen": "alive at our match (favoured ask at or below the seen ask + 1c, price only; receipt + 153 ms): HYPE 5m 58% +- 3 at 2 bp (n 309), 37% +- 5 at 4 bp (n 79); BNB 5m 47% +- 4 at 2 bp (n 179), 28% +- 11 at 4 bp (n 18). BTC daily: the recorder was on the wrong (not yet started) window until 10:28 UTC, so its survival is not known yet.",
+ "cells": [
+  "HYPE 5m, 2 bp: qualifies now (>= 50%).",
+  "BNB 5m, 2 bp: read only if its survival on the whole day's recording is >= 50% (n >= 100).",
+  "BTC daily, 2 bp and 4 bp: read only if survival on the live-window recording (10:28 -> 20:00 UTC) is >= 50% with n >= 30 signals whose favoured ask is 10-90c.",
+  "HYPE 5m and BNB 5m at 4 bp are shown beside them as a contrast, no bar (survival under 50%)."
+ ],
+ "signal": "the series' own Binance USD-M aggTrade move >= BP bp over 500 ms (by trade time, as recorded by corners/ud_rec.py), 2 s debounce.",
+ "entry": "favoured token's ask as seen on this box at the Binance receipt, 10-90c, >= 30 s left, book row at most 60 s old. Match at receipt + 3 ms + 150 ms in the exchange-time book: filled if the favoured ask is then at or below the seen ask + 1c; pays that ask. At most two fills per window. The recording has no size on price changes: the touch holds a median of 5-10 shares on the 5m series (REST polls), so this is a 5-share order at best and the fill is by price only.",
+ "value": "cents per share after the taker fee at the market's own rate: against the token's mid 1 s and 5 s after the match, and at settlement (Gamma). 90% interval by bootstrap over windows.",
+ "bar": "last night's: >= +1.0c at both 1 s and 5 s with the 90% low above 0, >= 40 fills; then settlement. Up to 4 cells with a bar: 0.2 expected by chance.",
+ "data": "cache/rec/ud, 2026-12-15 08:54 -> 20:00 UTC (NEX engine), read once after the recorder stops or at about 19:15 UTC.",
+ "code": "corners/ud_report.py (taker), test in tests/test_corners.py"
+}

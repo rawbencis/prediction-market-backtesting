@@ -58,8 +58,8 @@ def fav_ask(b, a, up):
 
 def window_of(tf, phase, t_s):
     if tf == "1d":
-        e = int((t_s - phase) // 86400) * 86400 + phase + 86400
-        return e, e
+        e = int((t_s - phase) // 86400) * 86400 + phase  # the slug's epoch is the start of the daily window
+        return e, e + 86400
     e = int(t_s // 300) * 300
     return e, e + 300
 

@@ -87,9 +87,9 @@ async def gamma(slug):
 
 def epochs(tf, phase):
     step, now = TF[tf], time.time()
-    if tf == "1d":  # the slug carries the end of the daily window
-        e = int((now - phase) // step) * step + phase + step
-        return e, e + step, e
+    if tf == "1d":  # the slug carries the START of the daily window (17:00 UTC); corrected 2026-12-15 10:30, before that the next window was recorded
+        e = int((now - phase) // step) * step + phase
+        return e, e + step, e + step
     e = int(now // step) * step
     return e, e + step, e + step
 
