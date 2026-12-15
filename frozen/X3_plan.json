@@ -1,0 +1,10 @@
+{
+ "name": "X3: book-against-book dislocation, BTC-ETH, BTC-SOL, ETH-SOL, 5m windows (brief-1215-cross-asset.md)",
+ "registered": "2026-12-15 ~09:25 UTC, before any X3 number.",
+ "panel": "per day, window and second s = 0..299: UP bid and ask of each asset in the exchange-time book at the second boundary; d_a = ln(P_a / K_a) / (sd10_a * sqrt(tau / 10)) with P_a the Binance USD-M price known on this box at that second, K_a the asset's Binance 60 s average ending at the window start (X1's strike proxy), sd10_a the sd of 10 s log returns over the 30 minutes before the start, tau = seconds left. Seconds 10..270 with both books two-sided and both mids within 10-90c.",
+ "model": "implied z of a book = inverse normal of its UP mid. Expected spread for a pair (A, B): ordinary least squares of (iz_A - iz_B) on d_A, d_B and a constant, fitted separately in three time-left buckets (290-180, 180-90, 90-30 s) on old-engine days 2026-11-20..11-29 and 12-01..12-04 only. Dislocation = observed spread - fitted spread, converted to cents on each leg by the normal density at that leg's implied z, and taken as the mean of the two legs' cent values.",
+ "cost": "all-in cost of the pair, measured per observation: both half-spreads plus both taker fees at the prices paid (0.05 p(1-p) BTC, 0.01 others).",
+ "describe": "old engine out of sample (2026-12-09..12-13) against NEX (12-14 08:05 onward): share of seconds and count a day (distinct episodes: a new episode starts when the excess was below the threshold one second before) with |dislocation| - cost >= 0, 1, 2, 3c; how long an episode stays above cost (seconds; 1 s grid, so 'under 300 ms' reads as 'gone at the next second'); the excess 1, 5, 30 s later; which leg's mid moved to close it (share of the closing in cents by leg) over 30 s.",
+ "close_rule": "if episodes above cost + 1c are gone at the next second in more than half the cases, or there are fewer than 20 a day on NEX, X3 closes at the description. Otherwise a test cell is frozen separately (X3t) before any P&L.",
+ "code": "corners/x3_panel.py, corners/x3_describe.py"
+}
