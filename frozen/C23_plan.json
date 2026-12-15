@@ -1,0 +1,11 @@
+{
+ "name": "C23: Binance-move taker on the NEXT BTC 5m window, in the 45 s before it starts",
+ "registered": "2026-12-15 ~05:35 UTC. Known: the report to C22. C20: before the start, a taker's order fills 96-98% of the time at the seen ask + 1c (unconditionally) and the favourite is fairly priced on a 14-day holdout. C1/C8: inside the window the quote is gone before our order matches after a Binance move. No number on Binance moves before the start has been computed.",
+ "why_not_priced": "before the start a Binance move changes the fair value by less (part of it goes into the strike, a 60 s TWAP still forming), so makers may guard those quotes less. Arithmetic against it: with 5 minutes to run a 4 bp gap is worth about 4-5c at most, and the fee and spread cost about 2c.",
+ "rule": "signal = C1's: Binance USD-M BTC has moved >= BP bp over the last 500 ms, at this box's receipt time, one signal per second per BP. If a BTC 5m window starts between 3 and 40 s after the signal: take the seen book of THAT window (not older than 2 s, both sides shown, mid 30-70c) and buy 5 shares of the side the move favours, limit = seen ask + L cents. Match at decision + 153 ms; filled at the exchange-time ask if within the limit and >= 5 shares shown. Hold to settlement. Fee 0.05 p (1 - p). At most one fill per window per cell (the first).",
+ "grid": "BP in {2, 4} x L in {1, 3} c = 4 cells",
+ "bar": "net >= +1.0c, 90% low > 0 resampling windows, >= 100 fills. 4 cells: 0.2 by chance",
+ "dev_data": "NEX 2026-12-14 08:05-24:00; legacy 12-09..12-13 beside it (contrast). NEX 12-15 00:00-07:00 once at the end for the sign.",
+ "limits": "192 NEX windows at most, so at most 192 fills a cell and a standard error near 4-5c: only a large edge can clear",
+ "code": "nex/c23_prestart_bn.py"
+}
