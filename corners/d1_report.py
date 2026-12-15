@@ -82,6 +82,64 @@ def main(path="cache/d1/gap.csv"):
         bp = (g.spot / g["index"] - 1) * 1e4
         print(f"\n{a}: Binance spot against the Deribit index, bp: mean {bp.mean():+.1f}, sd {bp.std():.1f}, min {bp.min():+.1f}, max {bp.max():+.1f} ({len(g)} samples)")
 
+        # what the basis is worth: probability per bp of the settlement price at the strike pair around spot ('above' markets)
+        ab = x[(x.asset == a) & (x.kind == "above")]
+        rows = []
+        for (t, ev), q in ab.groupby(["t", "event"]):
+            q = q.sort_values("lo")
+            j = np.searchsorted(q.lo.values, q.spot.iloc[0])
+            if 0 < j < len(q):
+                lo_, hi_ = q.iloc[j - 1], q.iloc[j]
+                rows.append((lo_.hours, (lo_.p - hi_.p) / (np.log(hi_.lo / lo_.lo) * 1e4) * 100))
+        if rows:
+            r = pd.DataFrame(rows, columns=["h", "c_bp"])
+            parts = []
+            for lab, lo_h, hi_h in (("< 3 h", 0, 3), ("3-8 h", 3, 8), ("8-32 h", 8, 32), ("32-56 h", 32, 56), ("> 56 h", 56, 999)):
+                q = r[(r.h >= lo_h) & (r.h < hi_h)]
+                if len(q):
+                    parts.append(f"{lab}: {q.c_bp.median():.2f} c per bp, so the mean basis is worth {q.c_bp.median() * abs(bp.mean()):.1f} c and 1 sd of it {q.c_bp.median() * bp.std():.2f} c")
+            print(f"{a}: model probability per bp of settlement price between the two strikes around spot, by time to resolution: " + "; ".join(parts))
+    settle(x, E)
+
+
+def settle(x, E, T=1797354000):
+    """Events resolving at 17:00 UTC today: value at settlement of entering at each episode start, and of every gap > 3c market-sample.
+    Outcome from the Binance spot 1 m candle that opens at 17:00:00 UTC (12:00 ET), its close; public klines."""
+    import time
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import net
+
+    if time.time() < T + 120:
+        print("\nsettlement: the 17:00 UTC candle has not closed yet")
+        return
+    close = {}
+    for a, sym in (("BTC", "BTCUSDT"), ("ETH", "ETHUSDT")):
+        k = net.getj(f"https://api.binance.com/api/v3/klines?symbol={sym}&interval=1m&startTime={T * 1000}&limit=1")
+        close[a] = float(k[0][4])
+    print(f"\nSettlement of the events resolving today 17:00 UTC (Binance 1 m candle opening 17:00:00, close: BTC {close['BTC']:.2f}, ETH {close['ETH']:.2f}); by my own reading of the candle, not Gamma's resolution")
+
+    def val(r):
+        c = close[r.asset]
+        yes = (c >= r.lo) and (c < r.hi) if r.kind == "range" else c > r.lo
+        if r.side == "yes":
+            return (float(yes) - r.ask - r.rate * r.ask * (1 - r.ask)) * 100
+        return (float(not yes) - (1 - r.bid) - r.rate * r.bid * (1 - r.bid)) * 100
+
+    print("| set | n | distinct markets | events | value at settlement c | value against the mid 60 min later is in the table above | near the strike (settle within 10 bp of a boundary) |")
+    print("|---|---|---|---|---|---|---|")
+    for name, q in (("episode starts, gap > 3c", E[E["T"] == T] if len(E) else E), ("episode starts, outside the band and >= $200", E[(E["T"] == T) & E.out_band & (E.usd >= 200)] if len(E) else E),
+                    ("every market-sample with gap > 3c", x[(x["T"] == T) & (x.gap > 0.03)]), ("every market-sample with gap > 1c", x[(x["T"] == T) & (x.gap > 0.01)]),
+                    ("every live market-sample, the side the model favours (no gap filter)", x[(x["T"] == T) & x.live])):  # fmt: skip
+        if not len(q):
+            print(f"| {name} | 0 | | | | | |")
+            continue
+        v = np.array([val(r) for r in q.itertuples()])
+        near = np.array([min(abs(np.log(close[r.asset] / b)) for b in (r.lo, r.hi) if np.isfinite(b) and b > 0) < 1e-3 for r in q.itertuples()])
+        byev = pd.Series(v).groupby([q.asset.values, q.kind.values]).mean()
+        print(f"| {name} | {len(q)} | {q.slug.nunique()} | {q.event.nunique()} | {v.mean():+.2f} (by event: {', '.join(f'{k[0]} {k[1]} {m:+.1f}' for k, m in byev.items())}) | | {near.mean():.0%} |")
+    print("Four events (BTC / ETH x above / range) on one settlement price each: this is four draws, two per asset on the same price, not a sample.")
+
 
 if __name__ == "__main__":
     main(*sys.argv[1:])
