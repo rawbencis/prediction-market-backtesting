@@ -4,6 +4,7 @@ Run with pytest, or directly: python tests/test_corners.py
 
 import csv
 import sys
+import datetime as dt
 import tempfile
 from pathlib import Path
 
@@ -128,6 +129,59 @@ def test_x3t_pair_sides_and_fills():
             else:
                 assert r["dis"] < 0 and r["a_side"] == "UP" and (r["a_px"], r["b_px"]) == (5000, 5100) and (r["a_win"], r["b_win"]) == (1, 0)
         assert len(rows) == 6
+
+
+def test_h1_evaluator_on_synthetic_recorder_files():
+    import gzip
+    import json
+
+    import h1_eval as h1
+
+    with tempfile.TemporaryDirectory() as tmp:
+        hourly, feeds, day = Path(tmp) / "hourly", Path(tmp) / "feeds", "2026-11-25"
+        t0 = int(dt.datetime(2026, 11, 25, tzinfo=dt.timezone.utc).timestamp())
+        n = 5 * 3600
+        px = np.full(n, 100.0)  # flat, so the fair value is exactly 50% until the jump
+        px[2 * 3600 + 600 :] *= 1.003  # 30 bp jump at 02:10:00
+        tw = np.array([px[max(0, i - 59) : i + 1].mean() for i in range(n)])
+        (feeds / day).mkdir(parents=True)
+        for kind, v in (("chainlink", px), ("twap60", tw)):
+            for hh in range(5):
+                with gzip.open(feeds / day / f"{kind}-{hh:02d}.jsonl.gz", "wt") as g:
+                    for i in range(hh * 3600, hh * 3600 + 3600):
+                        g.write(json.dumps({"r": int((t0 + i + 1.5) * 1e9), "x": (t0 + i) * 1000, "s": "btc", "v": float(v[i])}) + "\n")
+        (hourly / day).mkdir(parents=True)
+        e1, e2 = t0 + 2 * 3600, t0 + 3 * 3600
+        rows = [((e + i) * 1_000_000 - 50_000, (e + i) * 1000 - 60, 0, 60, e, 4900, 5000, 100.0, 100.0) for e in (e1, e2) for i in range(-600, 3600)]
+        pm = np.array(rows, dtype=h1.PM_DT)
+        pm["b"][(pm["e"] == e2) & (pm["l"] // 1_000_000 == e2 + 1200)] = 0  # a recorder drop in the second window
+        pm["k"][(pm["e"] == e2) & (pm["l"] // 1_000_000 == e2 + 1200)] = 0
+        for hh in range(1, 5):
+            m = pm[(pm["l"] // 1_000_000 >= t0 + hh * 3600 - (600 if hh == 1 else 0)) & (pm["l"] // 1_000_000 < t0 + hh * 3600 + 3600)]
+            m.tofile(hourly / day / f"pm-{hh:02d}.bin")
+        with open(hourly / day / "resolutions.jsonl", "w") as f:
+            for e in (e1, e2):
+                s0, s1 = e - t0, e - t0 + 3600
+                f.write(json.dumps({"slug": f"btc-updown-1h-{e}", "asset": "btc", "tf": 60, "epoch": e, "priceToBeat": float(tw[s0]), "finalPrice": float(tw[s1]),
+                                    "outcomePrices": json.dumps(["1", "0"] if tw[s1] >= tw[s0] else ["0", "1"])}) + "\n")  # fmt: skip
+        msgs = []
+        ev = h1.evaluate(hourly, feeds, [day], log=msgs.append)
+        assert len(ev["wins"]) == 2 and ev["excl"]["strike_mismatch"] == 0 and ev["excl"]["final_mismatch"] == 0
+        best = h1.fit(ev, log=msgs.append)
+        assert best is not None and best[1] in h1.HS and 0.5 <= best[2] <= 2.0
+        rows = h1.entries(ev, 15, 1.0)
+        assert ev["excl"].get("book_drop") == 1  # the second window is excluded and counted
+        assert len(rows) == 12 and all(r["e"] == e1 and r["tok"] == "up" and r["filled"] == 1 and r["px"] == 0.5 for r in rows)  # 4 thetas x 3 tau bands
+        assert all(abs(r["edge"] - (50 - 0.25)) < 1e-9 for r in rows)  # won at 50c, fee 0.01 * 0.5 * 0.5
+        taus = sorted({r["tau"] for r in rows})
+        assert taus == [599.0, 1799.0, 2998.0]  # jump stamped 02:10:00 is known 1.5 s later, at second 02:10:02
+        sel = h1.table(rows, log=msgs.append)
+        assert sel == []  # one window: no standard error, nothing can be selected
+        # the closed form: at the money, one hour left, v = sigma^2 * (3600 - 60 + 20)
+        from statistics import NormalDist
+
+        assert abs(h1.fv_up([100.0], 100.0, [1e-8], [3600.0], 1.0)[0] - NormalDist().cdf(-((1e-8 * 3560) ** 0.5) / 2)) < 1e-7
+        assert h1.fv_up([100.0], 100.5, [1e-8], [30.0], 1.0, known_mean=[100.5])[0] < 1e-6  # the known half of the average already decides
 
 
 def test_x2_hedge_leg_sides_and_staleness():
