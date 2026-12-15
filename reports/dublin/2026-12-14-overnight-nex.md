@@ -506,6 +506,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C3c | Improve-maker with a Binance pull | 72 | 0 | 3.6 | Strict fills mark out −0.6 to −1.7¢; XRP 5m is the open cell |
 | C8 | Chase taker: the C1 signal with a 3–10¢ limit | 54 | 0 | 2.7 | Fills come back, the edge is not measurable on 18 hours |
 | C8L | Latency what-if for C8 (not a candidate) | — | — | — | 4 bp: value gone by T+260 ms; 8 bp alts/ETH: +6 to +11¢ at any latency |
+| C12 | BTC move as the trigger, chase taker on ETH/SOL/XRP/DOGE | 36 | 0 (1 on the narrower interval) | 1.8 | Alts 5m 4 bp +3.8¢, interval through 0 once the three assets are clustered together |
 | C9b | Nested strikes: 15m market + its last 5m market, basket that pays ≥ 1 | 9 | 0 | 0.45 | The bound holds 99.9% of the time; 13 triggers on NEX |
 | C10 | Last 5–20 s with the contract's 60 s TWAP arithmetic | 36 | 0 | 1.8 | Winner known 99–100%, and priced: ask ≤ 97¢ in 0–5% |
 
@@ -719,6 +720,36 @@ Net ¢/share; fills are 70–95% of signals at 4 bp and 50–90% at 8 bp. The po
   most support tonight and it needs no speed.** About 4 fills an hour; 600 fills (interval ±3¢) is 6 NEX days.
 - Limits: one day; exploratory on data already read for C8; the model takes the top ask only and assumes nobody else's
   queued taker order removes it first.
+
+### C12. BTC as the trigger for the other books (frozen/C12_plan.json; own idea)
+
+B1 showed the alt books follow BTC and that the alt's own Binance trade reaches this box about 250 ms late against
+105–123 ms for BTC. Rule: on a Binance BTC move ≥ BP, buy the favoured token of ETH, SOL, XRP, DOGE as in C8.
+Data: NEX 12-14 08:05–24:00 (3,358 signals after the cap); legacy 12-11..12-13.
+
+| group | BP | L ¢ | signals | fills | paid − seen ¢ | net ¢/share [90% CI, asset × window] | legacy 12-11..13 |
+|---|---|---|---|---|---|---|---|
+| SOL/XRP/DOGE 5m | 2 | 6 | 1,103 | 955 | +1.57 | −2.01 [−4.33, +0.39] | |
+| SOL/XRP/DOGE 5m | 4 | 3 | 532 | 241 | +0.59 | +1.99 [−2.15, +6.05] | +0.01 [−2.2, +2.3] |
+| **SOL/XRP/DOGE 5m** | **4** | **6** | 532 | 370 | +2.03 | **+3.76 [+0.39, +7.33]** | +0.32 [−1.65, +2.30], 1,479 fills |
+| SOL/XRP/DOGE 5m | 4 | 10 | 532 | 454 | +3.18 | +2.59 [−0.67, +5.81] | +0.86 [−1.05, +2.69] |
+| SOL/XRP/DOGE 5m | 8 | 6 | 93 | 47 | +2.45 | −5.91 [−15.44, +3.26] | +3.46 [−0.76, +7.76] |
+| SOL/XRP/DOGE 15m | 4 | 6 | 323 | 282 | +2.07 | −7.53 [−12.12, −2.79] | +1.01 [−1.37, +3.39] |
+| ETH 5m | 4 | 6 | 165 | 110 | +2.80 | −0.22 [−6.95, +6.19] | +5.23 [+2.12, +8.27] |
+| ETH 5m | 8 | 10 | 31 | 19 | +2.63 | −0.13 | +12.32 [+5.88, +19.24] |
+
+- **One cell meets the bar as the report code computes it (alts 5m, 4 bp, 6¢: 370 fills, +3.76¢, low +0.39). I do not
+  count it, and no shadow was started.** Reasons, the first of which was written into the plan before the run:
+  1. The three assets fill on the same BTC move in the same five minutes. Resampling whole windows (108 of them)
+     gives **[−1.12, +8.52]**; resampling hours gives [−2.88, +8.95]. That is the brief's "window bootstrap", and it fails.
+  2. One of 36 cells, with 1.8 expected by chance.
+  3. The same signals on the same assets' 15m markets lose 7.5¢ with an interval below zero, and the 8 bp cell is
+     negative. There is no dose-response.
+  4. The same cell on three legacy days is +0.3¢ on 1,479 fills.
+  5. By time of day on 12-14: −8.9¢ (08–12 UTC, 65 fills), +2.8, +4.0, +11.2¢ (20–24 UTC, 120 fills). The evening made it.
+- What is real in it: with a 6–10¢ limit 70–85% of these orders fill, and the win share of the fills is 65% at an
+  average price of 61¢. That is the same shape as candidate 1 at a smaller move, and it wants the same six days.
+- The BTC trigger does **not** beat the asset's own trigger where C8 was strongest (8 bp: −6¢ here against +5 to +6¢ there).
 
 ### C9 / C9b. Nested strikes (frozen/C9_plan.json void, frozen/C9b_plan.json; own idea)
 
