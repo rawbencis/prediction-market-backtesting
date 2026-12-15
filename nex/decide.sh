@@ -14,7 +14,15 @@ $CAP $PY nex/c3b_maker.py --days $A..$B --assets xrp --tfs 5 --imp 1 --out $O/c3
 $CAP $PY nex/c3b_maker.py --report $O/c3c > $O/c3c.txt
 d=$A; while [ "$d" \< "$B" ] || [ "$d" = "$B" ]; do nex/r3tn_hours.sh $d 00 23; d=$(date -u -d "$d + 1 day" +%F); done
 $PY nex/r3tn_report.py > $O/r3tn.txt
-echo "candidate 1: grep '| btc 5m | 4 | 10 ' $O/c8.txt      (bar: >= +1.0c, low > 0, >= 1,500 fills)"
-echo "candidate 2: grep '| nex | xrp | 5 | no pull | 10 ' $O/c3c.txt   (bar: print-fill 1 s markout > 0 and net >= +0.5c)"
-echo "candidate 3: grep ' | 8 | 10 ' $O/c8.txt ; grep '| nex | .* | 8 |' $O/c13.txt   (expect about 0; a profit that does not decay to T+30 s is outcomes)"
+# Later-book reads (added 2026-12-15 05:50 UTC): far less noisy than settlement. One table per day and per hold.
+d=$A; while [ "$d" \< "$B" ] || [ "$d" = "$B" ]; do
+  [ -f $O/sig/sig-$d.csv ] && { $PY nex/c8_markout.py $O/sig/sig-$d.csv > $O/markout150-$d.txt; $PY nex/c8_markout.py $O/sig/sig-$d.csv 100 > $O/markout100-$d.txt; $CAP $PY nex/c8_hold100_forecast.py $O/sig/sig-$d.csv > $O/forecast100-$d.txt; }
+  d=$(date -u -d "$d + 1 day" +%F)
+done
+$CAP $PY nex/c23_prestart_bn.py $O/c23.csv $(d=$A; while [ "$d" \< "$B" ] || [ "$d" = "$B" ]; do echo $d; d=$(date -u -d "$d + 1 day" +%F); done)
+$PY nex/c23_prestart_bn.py --report $O/c23.csv > $O/c23.txt
+echo "candidate 1 (BTC 5m 4 bp chase): grep '| btc | 5 | 4 | 10 ' $O/markout1*-*.txt   (use the 100 files for days after 2026-12-18 16:00 UTC; need >= +1.0c at T+5 s with the low above 0)"
+echo "candidate 2 (ETH chase): grep -E '\\| eth \\| (5|15) \\| (4|8) \\| 10 ' $O/markout1*-*.txt"
+echo "candidate 3 (pre-start 4 bp taker): cat $O/c23.txt   (settlement >= +1.0c low > 0 and the mid at the start above the price paid by more than the 1.25c fee)"
+echo "older reads kept: $O/c8.txt (settlement), $O/c13.txt, $O/c3c.txt (XRP improve-maker, row '| nex | xrp | 5 | no pull | 10 ')"
 echo "R3T on NEX:  cat $O/r3tn.txt"

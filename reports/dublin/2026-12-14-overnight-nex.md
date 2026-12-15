@@ -1458,7 +1458,8 @@ later book, 30 fills a day, interval above zero at 5 s only).
 
 ### How to get the deciding numbers later
 
-For the three candidates, from the worktree, inside `tmux -L research`, each under the 700 MB cap, recorder files only:
+`nex/decide.sh FIRST_DAY LAST_DAY` now runs all of the following and prints where to look. By hand, for the three
+candidates, from the worktree, inside `tmux -L research`, each under the 700 MB cap, recorder files only:
 
 - Candidate 1 (after 12-18 16:00 UTC): `python nex/decay_all.py --days D1..D2 --out cache/decayN`, then
   `python nex/c8_markout.py cache/decayN/sig-DAY.csv 100` per day. Read BTC 5m, 4 bp, 10¢ limit, at T+5 s.
