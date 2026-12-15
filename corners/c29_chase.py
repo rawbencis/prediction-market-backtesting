@@ -105,7 +105,21 @@ def main():
     print("|---|---|---|---|---|---|---|---|---|---|")
     for sym in (0, 1):
         S = all_signals(r, sym)
-        for name in ("A", "B", "T", "F"):
+        # reference, no bar: the same aggTrade signal on updown-rec's receipt stamps (a recorder without my 15% CPU quota)
+        ub = []
+        for hh in sorted({int(x) for x in np.unique(r["l"] // 3_600_000_000 % 24)}):
+            f = d.REC / DAY / f"bn-{hh:02d}.bin"
+            if f.exists():
+                q = np.fromfile(f, d.BN_DT)
+                ub.append(q[(q["src"] == 1) & (q["a"] == sym) & (q["p"] > 0)])
+        if ub:
+            ub = np.concatenate(ub)
+            ub = ub[(ub["l"] >= r["l"].min()) & (ub["l"] <= r["l"].max())]
+            ub = ub[np.argsort(ub["l"], kind="stable")]
+            S["U"] = [(int(ub["l"][j]), sg) for j, sg in cs.signals(ub["l"], ub["p"].astype(float), BP)]
+        for name in ("A", "B", "T", "F", "U"):
+            if name not in S:
+                continue
             for sh in (0, 25, 50, 100):
                 if sh and name not in ("A", "F"):
                     continue

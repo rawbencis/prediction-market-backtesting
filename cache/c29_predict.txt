@@ -1,0 +1,9 @@
+6.18 h of recording
+| symbol | early threshold bp | early signals | go on to 4 bp within 1 s (same direction) | 4 bp signals | of them preceded by this early signal | ms gained p25 / p50 / p75 | false early signals per true one | AUC of move-so-far alone | AUC with imbalance and flow (second half, fitted on the first) | precision of the top third by that score |
+|---|---|---|---|---|---|---|---|---|---|---|
+| BTC | 2 | 1686 | 17% | 478 | 60% | 10 / 101 / 200 | 4.9 | 0.52 | 0.69 | 31% (base 19%) |
+| BTC | 2.5 | 1175 | 29% | 478 | 72% | 2 / 79 / 170 | 2.4 | 0.46 | 0.65 | 43% (base 30%) |
+| BTC | 3 | 854 | 46% | 478 | 82% | 0 / 9 / 97 | 1.2 | 0.47 | 0.61 | 58% (base 46%) |
+| ETH | 2 | 1476 | 13% | 327 | 60% | 9 / 123 / 222 | 6.5 | 0.48 | 0.65 | 22% (base 14%) |
+| ETH | 2.5 | 964 | 24% | 327 | 71% | 1 / 94 / 170 | 3.2 | 0.50 | 0.65 | 38% (base 25%) |
+| ETH | 3 | 645 | 41% | 327 | 81% | 0 / 12 / 120 | 1.4 | 0.43 | 0.65 | 55% (base 41%) |

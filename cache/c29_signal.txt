@@ -1,0 +1,33 @@
+rows 7,831,383, 6.18 h
+| stream | symbol | rows | receipt - event time E, ms: p10 | p50 | p90 | p99 | receipt - trade time T, ms: p10 | p50 | p90 | p99 | E - T, ms: p50 | p90 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| bookTicker | BTC | 1,040,488 | 100 | 115 | 201 | 7375 | 101 | 115 | 202 | 7375 | 0 | 1 |
+| bookTicker | ETH | 762,629 | 100 | 109 | 181 | 4392 | 100 | 109 | 181 | 4393 | 0 | 1 |
+| aggTrade | BTC | 971,698 | 100 | 111 | 256 | 687 | 102 | 132 | 258 | 688 | 1 | 83 |
+| aggTrade | ETH | 477,084 | 100 | 104 | 220 | 641 | 101 | 139 | 253 | 642 | 1 | 150 |
+| trade | BTC | 2,423,818 | 101 | 110 | 250 | 1528 | 101 | 111 | 250 | 1528 | 0 | 1 |
+| trade | ETH | 2,155,318 | 101 | 109 | 202 | 1118 | 101 | 109 | 203 | 1118 | 0 | 1 |
+
+BP 4, 6.18 h. Lead = aggTrade signal receipt minus the other stream's signal receipt (ms; positive = the other stream fires first). Match: same direction within 2 s.
+| symbol | other stream | aggTrade signals | matched | lead ms p10 | p25 | p50 | p75 | p90 | other fires first | lead in exchange event time E, p50 | other-stream signals | extra (no aggTrade signal within 2 s) | extra that are false (trade price 1 s later moved < half of BP from the reference) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BTC | bookTicker | 478 | 405 | -110 | -50 | -1 | +20 | +50 | 48% | +0 | 423 | 18 | 3 |
+| BTC | trade | 478 | 456 | -89 | -29 | -0 | +12 | +55 | 46% | +0 | 467 | 11 | 3 |
+| ETH | bookTicker | 327 | 279 | -89 | -28 | +0 | +20 | +59 | 53% | +0 | 301 | 22 | 8 |
+| ETH | trade | 327 | 304 | -91 | -41 | -0 | +11 | +44 | 46% | +0 | 323 | 19 | 4 |
+
+BP 2, 6.18 h. Lead = aggTrade signal receipt minus the other stream's signal receipt (ms; positive = the other stream fires first). Match: same direction within 2 s.
+| symbol | other stream | aggTrade signals | matched | lead ms p10 | p25 | p50 | p75 | p90 | other fires first | lead in exchange event time E, p50 | other-stream signals | extra (no aggTrade signal within 2 s) | extra that are false (trade price 1 s later moved < half of BP from the reference) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BTC | bookTicker | 1686 | 1556 | -59 | -21 | +0 | +11 | +39 | 53% | +0 | 1623 | 67 | 10 |
+| BTC | trade | 1686 | 1645 | -40 | -9 | -0 | +9 | +49 | 46% | +0 | 1691 | 46 | 4 |
+| ETH | bookTicker | 1476 | 1353 | -50 | -11 | +1 | +20 | +50 | 59% | +0 | 1440 | 87 | 12 |
+| ETH | trade | 1476 | 1435 | -40 | -9 | -0 | +11 | +61 | 48% | +0 | 1496 | 61 | 8 |
+
+BP 4, signals computed on Binance's event clock E. Lead = aggTrade signal E minus the other stream's signal E (ms; positive = the other stream fires first at the source).
+| symbol | other stream | aggTrade signals | matched | lead ms p10 | p25 | p50 | p75 | p90 | other first by >= 5 ms | by >= 20 ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| BTC | bookTicker | 475 | 423 | -15 | -3 | +0 | +0 | +2 | 8% | 3% |
+| BTC | trade | 475 | 469 | +0 | +0 | +0 | +0 | +1 | 7% | 3% |
+| ETH | bookTicker | 335 | 299 | -6 | -1 | +0 | +1 | +14 | 16% | 8% |
+| ETH | trade | 335 | 327 | +0 | +0 | +0 | +1 | +9 | 14% | 6% |

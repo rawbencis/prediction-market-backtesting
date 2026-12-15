@@ -1,0 +1,4 @@
+| symbol | trades matched (hours 09-14) | mine minus updown-rec, ms: p10 | p50 | p90 | p99 | mine later by > 20 ms | by > 100 ms | mine earlier by > 20 ms |
+|---|---|---|---|---|---|---|---|---|
+| BTC | 942,460 | -2.7 | +8.1 | +147.5 | +576.0 | 40% | 14% | 0.5% |
+| ETH | 463,313 | -2.8 | +3.0 | +113.9 | +535.7 | 34% | 11% | 0.4% |
