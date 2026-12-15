@@ -602,6 +602,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C21 | Post-only quote against a 2–3¢ book move that Binance did not make, BTC 5m and 15m | 8 | 0 | 0.4 | BTC 5m 1 s markout −1.2 to −1.5¢: the move continues |
 | C22 | The C15F / C17 maker with the pull on both Binance feeds | 2 (at this box's latency) | 0 | 0.1 | 1 s markout unchanged (−1.26¢ 5m, −0.66¢ 15m) |
 | C23, C23h | Binance-move taker on the next BTC 5m window in the 45 s before it starts | 4 | 1 on NEX dev (2 bp, +3¢: 113 fills, +9.9¢ [+2.5, +17.1]); 0 on the 14-day legacy holdout | 0.2 | Holdout: 2 bp −1.2¢, 4 bp +1 to +2¢ through zero; by the mid at the start, +0.5¢ after the fee at 4 bp. No shadow |
+| C24 | C8's chase with the earlier of two Binance feeds as the signal, BTC and ETH 5m | 4 | 0 | 0.2 | BTC 4 bp +0.1¢ ± 0.4 by the book 1 s later; ETH 8 bp +1 to +4¢ on 30 fills |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -1332,6 +1333,28 @@ fill per window, hold to settlement. Fee 0.05·p(1−p).
   in the first lines, as a cheap thing to keep replaying; I expect about +0.5¢ and it needs +1¢.
 - Limits: best level only; the 153 ms match time is the in-window model and has not been measured before the start.
 
+### C24. The chase taker with the earlier of the two Binance feeds as its signal
+
+The recorder's second Binance feed (src 0) crosses a 4 bp threshold at least 20 ms before the first at this box in
+35% of signals (median difference −1 ms, lower quartile −104 ms). Rule: C8 unchanged, the signal fires on whichever
+feed is received first. Bar fixed before the read: the brief's settlement bar **and** the same fills valued at the
+book 5 s after the signal ≥ +1.0¢ with the 90% low above zero. NEX 12-14, at this box's own match time, 10¢ limit:
+
+| signal | market | BP | signals | fills | settlement ¢ [90% CI] | value at T+1 s ¢ | T+5 s | T+30 s |
+|---|---|---|---|---|---|---|---|---|
+| either feed | BTC 5m | 4 | 194 | 155 | +3.57 [−2.27, +9.22] | +0.07 [−0.30, +0.45] | −0.18 [−1.06, +0.84] | +0.49 [−1.06, +2.10] |
+| one feed (C8) | BTC 5m | 4 | 175 | 135 | +1.84 [−4.32, +7.75] | +0.21 [−0.13, +0.58] | −0.25 [−1.24, +0.90] | +0.91 [−0.66, +2.56] |
+| either feed | ETH 5m | 4 | 188 | 158 | −0.21 [−5.91, +5.30] | +0.03 [−0.41, +0.51] | +0.16 [−0.77, +1.10] | −0.56 [−2.47, +1.38] |
+| one feed (C8) | ETH 5m | 4 | 170 | 139 | +0.63 [−5.71, +6.88] | +0.20 [−0.27, +0.71] | +0.65 [−0.42, +1.68] | +0.64 [−1.55, +2.76] |
+| either feed | ETH 5m | 8 | 42 | 30 | +6.22 [−6.88, +18.65] | +1.15 [−0.35, +3.37] | +4.18 [+1.59, +7.39] | +2.92 [−0.97, +7.21] |
+| one feed (C8) | ETH 5m | 8 | 39 | 29 | +10.89 [−1.14, +21.11] | +1.36 [−0.29, +3.64] | +3.50 [+0.70, +7.08] | +0.80 [−3.66, +5.61] |
+| either feed | BTC 5m | 8 | 31 | 16 | −7.75 [−24.66, +7.95] | +0.27 [−0.57, +1.39] | −0.69 [−2.56, +1.12] | −1.81 [−4.97, +1.98] |
+
+4 cells, **0 clear** (0.2 by chance). The second feed adds 19 signals and no value: the BTC 4 bp chase from this box
+is +0.1¢ ± 0.4 one second later with either signal. This also re-reads C8's own cell at this box's actual match
+time rather than a fixed T+260: the same zero. ETH at 8 bp is the only row with anything in it (+1 to +4¢ by the
+later book, 30 fills a day, interval above zero at 5 s only).
+
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
 - **C1 / C4:** 5,211 signals (was 4,595 on 12-14 alone). Still 0 of 30, and no cell with its interval above zero.
@@ -1400,6 +1423,7 @@ Everything else stays where it was.
 | C15, C15L, C15Q, C15F, C17, C18, C21, C22 (`~/feeds-rec/pmbook`) | 12-14 09:00–24:00 | C15, C15Q: 12-13 09:00–24:00; C15F, C17: 12-09..12-13 09:00–24:00 |
 | C16b, C16c | 12-14 09:00–24:00 | none |
 | C19 | 12-14 08:05–24:00 | 12-12, 12-13 |
+| C24, low-noise re-reads of C8L | 12-14 08:05–24:00 | re-reads: the ten legacy days of C13 |
 | C23, C23h | 12-14 08:05–24:00 (dev); 12-15 00:00–07:00 at the final read | contrast 12-09..12-14 06:00; holdout 11-20..12-03 (pm, bn, `~/dublin-retest/winners.csv`) |
 | B7 tables, C20 | 12-14 08:05–24:00 in-sample; 12-15 00:00–07:00 at the final read | in-sample 12-09..12-14 06:00; holdout 11-20..12-03 (pm files and `~/dublin-retest/winners.csv`, read-only) |
 | C11, C17h (forward reads) | 12-15 03:00–07:00 (C11), 00:00–07:00 (C11 H3, C17h) | none |
