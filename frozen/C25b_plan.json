@@ -1,0 +1,7 @@
+{
+ "name": "C25b: addendum to C25, the ETH 8 bp chase (5m and 15m together) on 2026-12-15 00:00-07:00",
+ "registered": "2026-12-15 ~05:52 UTC. Known: on 12-14 the ETH 8 bp chase with a 10c limit at this box's match (hold 150 ms), 5m and 15m together: 56 fills, +1.30c [+0.18, +2.60] by the book 1 s later, +3.08c [+1.33, +5.09] at 5 s, +0.24c at 30 s. This row was found by re-reading 56 cells with a new measure, so it is a selected row. No 12-15 number of any chase rule has been computed.",
+ "read": "the same selection and valuation on cache/decay11/sig-2026-12-15.csv, hours 00-06, hold 150 ms; clusters = market x window. Read once.",
+ "prediction": "about 15-25 fills; value at 5 s between -1 and +5c. PASS-SHAPE if the value at 1 s and at 5 s are both > 0; otherwise the 12-14 row is treated as selection.",
+ "limits": "too few fills to mean much either way; shown because the row was selected"
+}
