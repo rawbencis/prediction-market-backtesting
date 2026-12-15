@@ -1,0 +1,9 @@
+{
+ "name": "C17h: one forward read of the nearest C17 cell on the 12-15 hours",
+ "registered": "2026-12-15 ~04:12 UTC. Known: C17 on 12-14 in full (0 of 4 at the bar; cell D 0, TH 0.25 bp, X 175 ms: 355 fills, 1 s markout -0.63c, 30 s +0.29c, settlement +5.36c [+0.88, +10.13]). No C17 number for 12-15 and no pmbook line of 12-15 has been read.",
+ "cell": "BTC 15m, D = 0, TH = 0.25 bp, X = 175 ms, TTL 30 s (the C17 rule unchanged)",
+ "data": "NEX 2026-12-15 hours 00-06 UTC (28 windows), read once after the 07:00 hour file closes",
+ "what_counts": "This cannot clear the shadow bar (28 windows, and the dev cell failed on the 1 s markout). It is read to see whether the 12-14 shape repeats: PASS-SHAPE if 1 s markout > -0.3c and 30 s markout > 0 and settlement > 0; anything else is FAIL-SHAPE and C17 is closed as 12-14's direction. Prediction: FAIL-SHAPE (1 s markout near -0.6c, settlement of either sign).",
+ "also_shown_not_counted": "legacy 2026-12-13 hours 09-23 for the whole C17 grid, as contrast",
+ "code": "nex/c15_deepmaker.py --fair 1 --tf 15 --day 2026-12-15 --hours 00-06 --out cache/c17h"
+}
