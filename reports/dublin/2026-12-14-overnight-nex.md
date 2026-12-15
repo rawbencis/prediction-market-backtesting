@@ -1040,6 +1040,11 @@ Data: NEX 12-14 08:05–24:00 (3,358 signals after the cap); legacy 12-11..12-13
   average price of 61¢. That is the same shape as the 8 bp chase at a smaller move, with the same caveat (C13).
 - The BTC trigger does **not** beat the asset's own trigger where C8 was strongest (8 bp: −6¢ here against +5 to +6¢ there).
 
+**Added 05:50 UTC, by the later book (`nex/c8_markout.py` on the C12 signals rebuilt with long horizons,
+`cache/c12_markout.txt`; not pre-registered):** the 5m 4 bp cells with a 10¢ limit are worth −0.4¢ (ETH), −0.9¢
+(SOL), −1.8¢ (DOGE) and −2.0¢ (XRP) one second after the signal and −2.0 to −3.8¢ at 5 s, every interval below
+zero at 5 s, 143–155 fills each. The +3.8¢ at settlement that almost cleared was noise. C12 is closed.
+
 ### C9 / C9b. Nested strikes (frozen/C9_plan.json void, frozen/C9b_plan.json; own idea)
 
 The 15m window E and the 5m window E+600 of one asset end at the same instant on the same price. If the 5m strike is
