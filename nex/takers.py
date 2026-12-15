@@ -45,7 +45,7 @@ def add_pnl(f, W):
     w = slug.map(W)
     won = np.where(w.isna(), np.nan, ((w == "UP") == (f.tok == 0)).astype(float))
     f["pnl"] = np.where(f.sd == 0, won - f.p, f.p - won) * f.sz - f.fee
-    f["left"] = f.e + f.tf * 60 - f.ts
+    f["left"] = f.e + f.tf.astype(np.int64) * 60 - f.ts
     return f
 
 
