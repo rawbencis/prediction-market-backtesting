@@ -1,0 +1,7 @@
+{
+ "name": "C25: forward read of the later-book valuation of the chase taker on 2026-12-15 00:00-07:00 (both holds)",
+ "registered": "2026-12-15 ~05:50 UTC. Known: the later-book re-reads on NEX 12-14 (BTC 5m 4 bp, 10c limit: hold 150 ms +0.21c [-0.14, +0.58] at 1 s and -0.25c at 5 s; hold 100 ms +3.06c [+2.09, +4.17] at 1 s and +2.07c [+0.87, +3.39] at 5 s; ETH 5m 4 bp hold 100: +1.13 / +1.78). Those re-reads were not pre-registered. No C8-type number for 12-15 has been computed (C1/C4/C6/C2 were re-read on 12-15 00-03; they are different rules).",
+ "read": "nex/c8_markout.py on cache/decay11/sig-2026-12-15.csv (all complete hours 00-06), with and without the 100 argument. Rows: BTC 5m 4 bp 10c limit; ETH 5m 4 bp 10c limit. Columns: value at T+1 s and T+5 s.",
+ "predictions": "BTC hold 150: between -0.6 and +0.7c at 1 s (zero). BTC hold 100: >= +1.5c at 1 s and > 0 at 5 s. ETH hold 100: > 0 at 1 s. If BTC hold 100 is below +1.0c at 1 s the 12-14 re-read was flattered by selection and candidate 1 is weakened accordingly.",
+ "limits": "7 night hours with frequent feed stalls (A2): about 70-100 BTC signals. Read once."
+}
