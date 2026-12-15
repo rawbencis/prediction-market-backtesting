@@ -42,8 +42,11 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 | 2 | **Improve-maker on XRP 5m** (C3c; legacy F7i) | fills by prints: +2.2¢ [+0.8, +3.8] on 2,724 fills, but 1 s markout −0.15¢; strict fills −0.5¢. The two fill models bracket the truth. A second implementation (C16c): 1 s markout −0.26¢, 5 s −1.28¢, settlement +2.2¢ [−1.5, +6.2] on 286 fills; left without a cancel for 30 s (C16b) −2.1¢ at 1 s | 1 s markout > 0 and net ≥ +0.5¢ on real fills | **operator probe**: 5-share post-only quotes one tick inside the XRP 5m spread for a day, to learn which fill model is right. Forward read tonight: see C11 |
 | 3 | **Chase taker at 8 bp on ETH 5m and SOL/XRP/DOGE 5m** (C8, C8X, C13) | NEX at our match time: ETH +8.0¢ on 27 fills, alts +5.3¢ on 75 fills, intervals through 0. **C13 says this is 12-14's outcomes** (it pays the same 30 s after the move; ten legacy days say that does not exist) | the same cells on fresh days: I expect about 0 | **6 NEX days** of recorder data, nothing else |
 
-**A shadow is not running.** No rule reached the bar. One C12 cell passed the report script's interval and failed the
-window-clustered one; it is not counted. Operator decision 2 has the detail.
+**A shadow is not running.** One cell reached the bar on the NEX dev day: C23, a Binance-move taker on the next
+BTC 5m window before it starts (113 fills, +9.9¢ [+2.5, +17.1]). Its 14-day legacy holdout, frozen before it was
+read, failed (−1.2¢ at 2 bp), and the fills' markout against the mid says the true figure is about 0 after the fee.
+I chose not to start a shadow on it; Operator decision 2. One C12 cell passed a too-narrow interval and failed the
+window-clustered one; not counted.
 
 **Closed tonight:** tight-limit takers everywhere (C1, C4: the 8% that fill are the losers), Polymarket as a signal for
 Binance (C2), joining the touch as a maker with or without a Binance pull (C3b: 1 s markout −0.9 to −2.3¢ on strict
@@ -598,6 +601,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C20 | Buy the BTC 5m favourite 2–10 s before its window starts (strike TWAP still forming) | 4 | 0 on the holdout (2 in-sample) | 0.2 | In-sample +3.8¢ [+0.5, +7.0]; 14-day legacy holdout −1.5¢ [−3.7, +0.7] on 1,381 fills |
 | C21 | Post-only quote against a 2–3¢ book move that Binance did not make, BTC 5m and 15m | 8 | 0 | 0.4 | BTC 5m 1 s markout −1.2 to −1.5¢: the move continues |
 | C22 | The C15F / C17 maker with the pull on both Binance feeds | 2 (at this box's latency) | 0 | 0.1 | 1 s markout unchanged (−1.26¢ 5m, −0.66¢ 15m) |
+| C23, C23h | Binance-move taker on the next BTC 5m window in the 45 s before it starts | 4 | 1 on NEX dev (2 bp, +3¢: 113 fills, +9.9¢ [+2.5, +17.1]); 0 on the 14-day legacy holdout | 0.2 | Holdout: 2 bp −1.2¢, 4 bp +1 to +2¢ through zero; by the mid at the start, +0.5¢ after the fee at 4 bp. No shadow |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -1238,6 +1242,40 @@ test had used. C15F / C17 at D 0, 0.25 bp, with the order cancelled on the first
 information. (Settlement is positive with an interval above zero in all four rows and in the one-feed rows too:
 12-14's direction, as the five legacy days under C17 show.)
 
+### C23 and C23h. Binance-move taker on the next window, before it starts (own idea; **one NEX cell clears the dev bar, the legacy holdout fails**)
+
+C20 showed that a taker's order fills before the start. Rule: C1's Binance signal (BP bp in 500 ms); if a BTC 5m
+window starts 3–40 s later, buy the favoured side of that window at the seen ask + L, match 153 ms later, first
+fill per window, hold to settlement. Fee 0.05·p(1−p).
+
+| data | BP | L ¢ | signals | ask still there at match | fills | paid ¢ | won | net ¢/share [90% CI] | fill price against the mid at the start ¢ (SE) |
+|---|---|---|---|---|---|---|---|---|---|
+| **NEX 12-14 (dev)** | 2 | 1 | 396 | 46% | 98 | 52.8 | 64.3% | +10.24 [+2.43, +17.62] | −0.32 (0.85) |
+| **NEX 12-14 (dev)** | 2 | 3 | 396 | 46% | **113** | 53.5 | 64.6% | **+9.91 [+2.52, +17.14]** | +0.99 (0.84) |
+| NEX 12-14 (dev) | 4 | 1 | 90 | 39% | 28 | 54.3 | 64.3% | +8.75 [−6.50, +23.21] | +1.59 (1.33) |
+| NEX 12-14 (dev) | 4 | 3 | 90 | 39% | 37 | 54.8 | 59.5% | +3.43 [−9.80, +16.43] | +3.05 (1.10) |
+| legacy 12-09..12-14 06:00 (contrast) | 2 | 3 | 3,410 | 59% | 867 | 52.3 | 56.6% | +3.06 [+0.29, +5.82] | not computed |
+| legacy 12-09..12-14 06:00 (contrast) | 4 | 1 | 653 | 56% | 221 | 51.7 | 63.8% | +10.90 [+5.74, +16.37] | not computed |
+| **legacy holdout 11-20..12-03** (C23h, read once) | 2 | 1 | 10,260 | 67% | 1,810 | 51.5 | 51.4% | −1.38 [−3.23, +0.47] | +1.15 (0.21) |
+| **legacy holdout** | 2 | 3 | 10,260 | 67% | 2,006 | 51.8 | 51.8% | −1.21 [−3.09, +0.60] | +1.09 (0.20) |
+| **legacy holdout** | 4 | 1 | 2,576 | 62% | 583 | 51.7 | 53.9% | +0.95 [−2.48, +4.34] | +1.77 (0.39) |
+| **legacy holdout** | 4 | 3 | 2,576 | 62% | 661 | 52.0 | 55.2% | +2.02 [−1.15, +5.23] | +1.87 (0.36) |
+
+- **By the letter, the NEX (2 bp, +3¢) cell clears the shadow bar**: 113 fills, +9.9¢, interval above zero, and six
+  legacy days agreed with it. I did not start a shadow. Before reading anything further I froze a 14-day legacy
+  holdout with a pass rule (`frozen/C23h_plan.json`), and it **failed**: 2 bp loses 1.2–1.4¢, 4 bp is +1 to +2¢
+  with intervals through zero.
+- **The low-noise check says the same.** The last column is the favoured token's mid at the window start minus the
+  price paid. On the holdout it is +1.1¢ at 2 bp and +1.8¢ at 4 bp, measured to ±0.2–0.4¢. The fee at these prices
+  is 1.25¢. So the book does move toward the fill (the pre-start quote is a little stale, and stays fillable 62–67%
+  of the time on legacy, 39–46% on NEX), and what is left after the fee is about −0.1¢ at 2 bp and +0.5¢ at 4 bp.
+  A win rate of 64% at 53¢ would need a mid at the start near 64¢; it was 54¢. The +10¢ is settlement noise on
+  113 windows of one day, the same thing as C20.
+- What survives: at 4 bp the pre-start taker is roughly break-even to slightly positive after the fee on 14 legacy
+  days (+0.5¢ by the mid, +1 to +2¢ ± 3 at settlement). On NEX the quote survives less often (39%). Candidate 3
+  in the first lines, as a cheap thing to keep replaying; I expect about +0.5¢ and it needs +1¢.
+- Limits: best level only; the 153 ms match time is the in-window model and has not been measured before the start.
+
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
 - **C1 / C4:** 5,211 signals (was 4,595 on 12-14 alone). Still 0 of 30, and no cell with its interval above zero.
@@ -1306,6 +1344,7 @@ Everything else stays where it was.
 | C15, C15L, C15Q, C15F, C17, C18, C21, C22 (`~/feeds-rec/pmbook`) | 12-14 09:00–24:00 | C15, C15Q: 12-13 09:00–24:00; C15F, C17: 12-09..12-13 09:00–24:00 |
 | C16b, C16c | 12-14 09:00–24:00 | none |
 | C19 | 12-14 08:05–24:00 | 12-12, 12-13 |
+| C23, C23h | 12-14 08:05–24:00 (dev); 12-15 00:00–07:00 at the final read | contrast 12-09..12-14 06:00; holdout 11-20..12-03 (pm, bn, `~/dublin-retest/winners.csv`) |
 | B7 tables, C20 | 12-14 08:05–24:00 in-sample; 12-15 00:00–07:00 at the final read | in-sample 12-09..12-14 06:00; holdout 11-20..12-03 (pm files and `~/dublin-retest/winners.csv`, read-only) |
 | C11, C17h (forward reads) | 12-15 03:00–07:00 (C11), 00:00–07:00 (C11 H3, C17h) | none |
 
@@ -1341,9 +1380,15 @@ Everything else stays where it was.
    end of A6. Added tonight: (7) the price a marketable order with a 10¢ limit actually gets 150 ms after a ≥ 4 bp
    Binance BTC move (candidate 1 assumes the top ask at match time); (8) how often a post-only quote one
    tick inside the XRP 5m spread is filled by a taker rather than run over (candidate 2).
-2. **No shadow.** Nothing cleared the bar. The closest (8 bp chase on ETH/alts: 75 alt fills, lower bound −4.5¢) is most likely one day's outcomes (C13), so I did not start one. If you
-   want the days collected as a forward paper record instead of a later replay, the recorder already stores
-   everything the replay needs; a shadow adds nothing but an earlier freeze. Conservative choice taken: no shadow.
+2. **No shadow, although one cell met the bar's wording.** C23 (2 bp, +3¢) on NEX 12-14: 113 fills, +9.9¢
+   [+2.5, +17.1]. Against it: its legacy holdout failed (2,006 fills, −1.2¢ [−3.1, +0.6]); on NEX the fills are
+   +1.0¢ ± 0.8 against the mid at the start, before a 1.25¢ fee; C20 passed the same way in-sample an hour earlier
+   and failed its holdout. The brief allows one shadow "if something clears the bar"; I read that as something I
+   believe clears it, and took the conservative option. If you want it anyway: the rule is `frozen/C23_plan.json`,
+   the replay is `nex/c23_prestart_bn.py`, and the recorder already stores everything it needs, so a later replay
+   of the NEX days gives the same record a shadow would.
+   Nothing else came near: the 8 bp chase on ETH/alts (75 alt fills, lower bound −4.5¢) is one day's outcomes (C13).
+   Conservative choice taken: no shadow.
 3. **`dsim.PRINT_FALLBACK_MS` on NEX.** NEX prints carry the book change's own millisecond (A3). The replays tonight
    set the fallback to 0 for NEX windows; the shared `dsim.py` still has the legacy value. Not edited.
 4. **Fresher book.** The stream is 200 ms late in busy minutes and `GET /book` is not. A poller at 5–10 requests/s per
