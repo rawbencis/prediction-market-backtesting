@@ -5,7 +5,7 @@ Box `ip-172-31-25-97`, worktree `~/overnight-1214`, branch `research/overnight-1
 
 ## 0. First lines
 
-**Nothing tonight is deployable and no shadow was started: no rule cleared the bar.** NEX data is 12-14 08:05 UTC
+**Nothing tonight is deployable and no shadow was started.** One cell met the wording of the bar on the NEX day and failed a holdout frozen before it was read (C23). NEX data is 12-14 08:05 UTC
 to 12-15 about 07:00 (one trading day and one night, with a maintenance pause at 15:00). Every NEX number below is
 from that sample.
 
@@ -29,18 +29,27 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 
 - Makers ranked 11–100 by volume, on BTC 5m: fills mark out +0.4 to +0.7¢/share at 2–30 s (top ten +0.15 to +0.46¢,
   everyone else negative). Their +$45k at settlement in 18 hours is mostly inventory that ended on the right side (B6).
-- Possibly the takers who arrive 150–500 ms after a Binance move and pay 5–8¢ through the old ask: +4 to +7¢/share
-  on 2,400 BTC fills, spread over 350–400 wallets. No interval; my own replay of the same moves (C13) gives +2.3¢ at
-  T+0.26 s and 0 at T+0.56 s, each ±6¢. Not established.
+  What they do that my replays do not is unknown: a resting order with the best pull I could build from Binance
+  marks out −0.8¢ at zero latency and −1.3¢ from this box (C15F), and NEX made that 0.5¢ worse than the old engine.
+- Takers whose orders match within about 200 ms of a Binance move. The same order matched at T+160 ms is worth
+  +4.4¢ [+3.3, +5.7] by the book one second later, at T+210 ms +3.2¢ [+2.2, +4.4], at this box's T+260 ms +0.25¢
+  [−0.12, +0.62] (BTC 5m, 4 bp, 136–156 fills, one day; C8L re-read). On the old engine the T+260 ms order was
+  worth +9¢. A quarter of the favoured asks are gone within 4 ms of the Binance stamp, so the winners are not
+  reacting to the trade feed this box has.
 - Small takers pay: wallets outside the top 1,000 lose 2.1¢/share (1.2¢ before).
 
 **Top three niche candidates** (none proven, none likely; NEX data is 16–23 hours)
 
 | # | candidate | tonight | deciding number | needs |
 |---|---|---|---|---|
-| 1 | **Chase taker on BTC 5m at 4 bp with a 10¢ limit, from a faster box** (C8, C8L, C13) | From Dublin (match at about T+260–276 ms): at settlement +3.5¢ [−2.2, +8.9] on 145 fills; valued at the book 1 s later **+0.25¢ [−0.12, +0.62]**, so about zero. Matched 50 ms sooner **+3.2¢ [+2.2, +4.4]**, 100 ms sooner +4.4¢ [+3.3, +5.7] (154–156 fills, one day). The old engine paid +9¢ at our latency | net ≥ +1¢ with the 90% low above 0 on ≥ 1,500 fills at the latency actually achieved | **An order that matches before T+210 ms**: a Binance signal 50–100 ms sooner or a shorter hold. First the **operator probe** (send-to-match time of a 5-share marketable order; question 1 in A6), since 150 ms is assumed, not measured; then **Tokyo** only if the arithmetic works (a Tokyo box gains 100 ms on the signal and may lose it on the order leg); then 5 NEX days of replay. From Dublin as it is: about 0 |
-| 2 | **Improve-maker on XRP 5m** (C3c; legacy F7i) | fills by prints: +2.2¢ [+0.8, +3.8] on 2,724 fills, but 1 s markout −0.15¢; strict fills −0.5¢. The two fill models bracket the truth. A second implementation (C16c): 1 s markout −0.26¢, 5 s −1.28¢, settlement +2.2¢ [−1.5, +6.2] on 286 fills; left without a cancel for 30 s (C16b) −2.1¢ at 1 s | 1 s markout > 0 and net ≥ +0.5¢ on real fills | **operator probe**: 5-share post-only quotes one tick inside the XRP 5m spread for a day, to learn which fill model is right. Forward read tonight: see C11 |
-| 3 | **Chase taker at 8 bp on ETH 5m and SOL/XRP/DOGE 5m** (C8, C8X, C13) | NEX at our match time: ETH +8.0¢ on 27 fills, alts +5.3¢ on 75 fills at settlement, intervals through 0. **C13 says this is 12-14's outcomes**, and valued at the book 1 s later it is −0.8¢ [−2.1, +0.6] on the alts and +1.3¢ [−0.3, +3.5] on ETH (30 fills) | the same cells on fresh days: I expect about 0 | **6 NEX days** of recorder data, nothing else |
+| 1 | **Chase taker on BTC 5m (and ETH 5m) at 4 bp that matches before T+210 ms** (C8, C8L, C24) | From Dublin (T+255–276 ms): **zero**, +0.2¢ ± 0.4 by the book 1 s later; C8's +3.5¢ [−2.2, +8.9] at settlement was noise around that. Matched 50 ms sooner +3.2¢ [+2.2, +4.4]; 100 ms sooner +4.4¢ [+3.3, +5.7]; ETH 4 bp 100 ms sooner +2.2¢ [+1.3, +3.2]. A second Binance feed does not get us there (C24) | value by the book 5 s later ≥ +1¢ with the 90% low above 0 on ≥ 500 fills at the match time actually achieved; then settlement | **Operator probe** first: send-to-match time of a 5-share marketable order (150 ms is assumed, not measured). **Tokyo** only if that arithmetic works: a Tokyo box hears Binance 100 ms sooner and may lose it on the order leg. Then 5 NEX days of replay |
+| 2 | **Chase taker on ETH 5m at 8 bp, from this box** (C8, C13, C24) | 30 fills a day. By the later book +1.2 to +1.4¢ at 1 s, +3.5 to +4.2¢ [+0.7, +7.4] at 5 s, +0.8 to +2.9¢ at 30 s (through zero); at settlement +6 to +11¢ through zero, on a day when the favoured side won 84%. The old engine paid +8 to +9¢ | later-book value ≥ +1¢ with the low above 0 on ≥ 300 fills | **10 NEX days** of recorder data (`nex/decay_all.py`, `nex/c24_report.py`); nothing else |
+| 3 | **Taker on the next BTC 5m window before it starts, after a 4 bp Binance move** (C23) | 14-day legacy holdout: +1.0 to +2.0¢ at settlement, intervals through zero, 583–661 fills; +0.5¢ after the fee by the mid at the start. NEX 12-14: the quote survives 39% of the time, 28–37 fills. The 2 bp version cleared the bar on the NEX day and failed the holdout | settlement ≥ +1¢ with the low above 0 and the mid at the start above the price paid by more than the fee, on ≥ 300 NEX fills | **10 NEX days** of recorder data (`nex/c23_prestart_bn.py`); the pre-start match time from the operator probe |
+
+Not in the three: the improve-maker on XRP 5m (C3c's +2.2¢ did not survive a second implementation: 1 s markout
+−0.3¢, 5 s −1.3¢, C16c; only a live post-only probe could reopen it); the fair-value-pull maker on BTC 15m (C17:
+−0.6¢ at 1 s, the same as on five legacy days); the 8 bp chase on SOL/XRP/DOGE (−0.8¢ [−2.1, +0.6] by the book one
+second later; closed).
 
 **A shadow is not running.** One cell reached the bar on the NEX dev day: C23, a Binance-move taker on the next
 BTC 5m window before it starts (113 fills, +9.9¢ [+2.5, +17.1]). Its 14-day legacy holdout, frozen before it was
