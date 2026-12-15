@@ -1,0 +1,10 @@
+{
+ "name": "C28: dose-response check of candidate 2: the ETH chase at 6 bp",
+ "registered": "2026-12-15 ~06:22 UTC. Known on NEX 12-14, ETH, 10c limit, this box's match (150 ms hold), by the later book: 4 bp 5m about 0 at 1 s; 8 bp 5m+15m +1.30c [+0.18, +2.60] at 1 s, +3.08c [+1.33, +5.09] at 5 s on 56 fills (a selected row). No 6 bp number exists (the signal files hold 2, 4 and 8 bp).",
+ "cells": "ETH, 6 bp, 10c limit, hold 150 ms, first two signals a window, left >= 30 s, ask at T in [10c, 90c], size >= 5: (a) 5m, (b) 15m, (c) both together. Same valuation as C25b (half-spread 53.5 on 5m, 42.8 on 15m, in 1e-4 $).",
+ "data": "NEX 12-14 08:05-24:00 (signals rebuilt with BPS = (6,) into cache/decay6; nex/decay_all.py unchanged, the threshold is set by the caller).",
+ "prediction": "if the 8 bp row is real and the edge grows with the move, 6 bp together sits between: value at 1 s in [0, +1.3c], at 5 s in [+0.5, +3c], about 90-110 fills. SUPPORTS candidate 2 if both 1 s and 5 s are > 0 with the 5 s low above 0; AGAINST if either is <= 0.",
+ "bar": "none of its own: a consistency check. Row (c) is the read; (a) and (b) are shown.",
+ "cells_by_chance": "1 read cell",
+ "code": "nex/c28_report.py"
+}
