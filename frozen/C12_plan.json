@@ -1,0 +1,13 @@
+{
+ "name": "C12 (own idea) BTC as the trigger for the other books: chase taker on ETH/SOL/XRP/DOGE when Binance BTC moves",
+ "registered": "2026-12-15 ~02:40 UTC. Known: C8 and C8L in full (own-symbol trigger; 8 bp alt cells positive, 4 bp cells flat), B1 (40-45% of an alt's move is already in its book when the alt's own Binance trade completes the move: the alt books follow BTC, and the alt's own Binance trade reaches this box about 250 ms late against 105-123 ms for BTC). No number with a BTC trigger on another asset's book has been computed.",
+ "why_not_priced": "if alt makers reprice off BTC, the BTC trade is the earliest public signal and this box receives it sooner than the alt's own trade. Against it: the makers who reprice off BTC are exactly the fast ones; a BTC move does not always carry the alt.",
+ "rule": "signal = Binance USD-M BTC move >= BP bp in 500 ms, 2 s debounce; for each of ETH, SOL, XRP, DOGE (5m and 15m) buy 5 shares of the token favoured by the sign of the BTC move, limit = seen ask + L; filters as C8 (>= 30 s left, seen ask 10-90c, stream not stale, first 2 signals per window).",
+ "fill_model": "as C8: match at receipt + 3 + 150 ms at the exchange-time top ask if <= limit, <= 95c, >= 5 shares; fee 0.01 p(1-p). 100 ms beside it.",
+ "grid": "group in {eth 5m, eth 15m, sol/xrp/doge 5m, sol/xrp/doge 15m} x BP in {2, 4, 8} x L in {3, 6, 10}c = 36 cells",
+ "bar": "net >= +1.0 c/share, 90% window-cluster bootstrap low > 0, >= 100 fills",
+ "cells_by_chance": "36 cells: 1.8 by chance; the three assets of one group fill on the same BTC move, so fills inside a window and across assets are correlated; the bootstrap clusters on asset x window only, which understates the interval. Reported beside it: the interval clustered on the BTC signal time.",
+ "dev_data": "NEX 2026-12-14 08:05-24:00 (12-15 kept for C11); legacy 12-11..12-13 as contrast",
+ "holdout": "none tonight",
+ "code": "nex/decay_all.py --sigasset btc + nex/c8_report.py"
+}

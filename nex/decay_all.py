@@ -38,6 +38,7 @@ BPS = (2, 4, 8)
 XD = (0, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500)
 OFFS = np.arange(-1000, 1001, 10)
 SEND_MS, MIN_SHOW = 3, 5.0
+SIG_ASSET = ""
 TL = (110, 160, 210, 260, 310, 360, 460, 560)  # C8L: exchange ask at Binance trade time + X
 COLS = (["day", "reg", "asset", "tf", "bp", "T", "lrx", "e", "tok", "left", "ask", "ex_ask0", "stale", "feedlag", "bn_lag"]
         + [f"al_{x}" for x in XD] + ["own150", "px150", "own100", "px100", "am150", "as150", "am100", "as100", "askF", "ownF150", "pxF150", "pull_ms", "take_dt", "win"]
@@ -70,7 +71,9 @@ def hour(day, hh, rec, W, ll):
     tr = np.fromfile(trf, d.TR_DT) if trf.exists() else np.zeros(0, d.TR_DT)
     rows = []
     for ai, asset in enumerate(d.ASSETS):
-        f = bn[(bn["src"] == 1) & (bn["a"] == ai)]
+        if SIG_ASSET and asset == SIG_ASSET:
+            continue
+        f = bn[(bn["src"] == 1) & (bn["a"] == (d.ASSETS.index(SIG_ASSET) if SIG_ASSET else ai))]  # C12: another asset's Binance trades as the trigger
         f = f[np.argsort(f["T"], kind="stable")]
         if not len(f):
             continue
@@ -176,7 +179,10 @@ def main():
     ap.add_argument("--out", type=Path, default=Path("cache/decay"))
     ap.add_argument("--winners", default="cache/winners.csv")
     ap.add_argument("--hours", default="")
+    ap.add_argument("--sigasset", default="")
     a = ap.parse_args()
+    global SIG_ASSET
+    SIG_ASSET = a.sigasset
     a.out.mkdir(parents=True, exist_ok=True)
     W = load_winners(a.winners)
     now_h = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d/%H")
