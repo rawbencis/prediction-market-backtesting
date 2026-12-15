@@ -22,8 +22,10 @@ from nex.winners import load as load_winners
 FEEDS = Path.home() / "feeds-rec"
 DS, TTLS = (0, 1, 2), (30, 120)
 LIVE_MS, STEP_MS = 300, 10_000
-COLS = ["day", "e", "D", "ttl", "pb", "X", "side", "x", "px", "q0", "cap", "left", "mo1", "mo5", "mo30", "set"]
+COLS = ["day", "e", "D", "ttl", "pb", "X", "K", "dl", "side", "x", "px", "q0", "cap", "left", "mo1", "mo5", "mo30", "set"]
 PULL = 0
+THIN = 0
+KS, DLS = (300, 800), (150, 400)
 PBS, XS = (1, 2), (0, 50, 100, 175, 250)
 SIG = {}  # (pb, X, side) -> sorted list of ms at which orders on that side are pulled
 
@@ -54,8 +56,11 @@ class Win:
         if self.b and self.a:
             self.mx.append(x), self.mm.append((self.b[0][0] + self.a[0][0]) / 2)
         for o in self.live:
+            lv = self.level(o["side"], o["px"])
             if o["cap"]:
-                o["q"] = min(o["q"], self.level(o["side"], o["px"]))
+                o["q"] = min(o["q"], lv)
+            if o["K"] and lv < o["K"] and o["cx"] > x + o["dl"]:
+                o["cx"] = x + o["dl"]  # C15Q: the level thinned; our cancel lands dl ms later
         self.clock(x)
 
     def clock(self, x):
@@ -69,6 +74,8 @@ class Win:
                 if (o["side"] == "b" and self.a and o["px"] >= self.a[0][0]) or (o["side"] == "a" and self.b and o["px"] <= self.b[0][0]):
                     continue  # post-only would cross
                 o["q"] = o["q0"] = self.level(o["side"], o["px"])
+                if o["K"] and o["q0"] < o["K"]:
+                    o["cx"] = x + o["dl"]
                 self.live.append(o)
             self.pend = keep
         # C15L: pulls on Binance moves (checked at most every 5 ms of exchange time)
@@ -79,7 +86,7 @@ class Win:
             self.pend = [o for o in self.pend if alive(o)]
         # expire
         if self.live:
-            self.live = [o for o in self.live if x < o["tx"] and x < self.end - 30_000]
+            self.live = [o for o in self.live if x < o["tx"] and x < o["cx"] and x < self.end - 30_000]
         # new orders on the 10 s grid
         while x >= self.next:
             t = self.next
@@ -89,14 +96,15 @@ class Win:
             mid = (self.b[0][0] + self.a[0][0]) / 2
             if not 20 <= mid <= 80:
                 continue
-            busy = {(o["D"], o["ttl"], o["side"], o["cap"], o["pb"], o["X"]) for o in self.pend + self.live}
-            for D in (0, 1) if PULL else DS:
-                for ttl in (30,) if PULL else TTLS:
+            busy = {(o["D"], o["ttl"], o["side"], o["cap"], o["pb"], o["X"], o["K"], o["dl"]) for o in self.pend + self.live}
+            for D in (0, 1) if PULL or THIN else DS:
+                for ttl in (30,) if PULL else (120,) if THIN else TTLS:
                     for side, px in (("b", self.b[0][0] - D), ("a", self.a[0][0] + D)):
                         if not 1 <= px <= 99:
                             continue
-                        for cap, pb, X in [(1, pb, X) for pb in PBS for X in XS] if PULL else [(1, 0, 0), (0, 0, 0)]:
-                            if (D, ttl, side, cap, pb, X) in busy:
+                        cfgs = [(1, pb, X, 0, 0) for pb in PBS for X in XS] if PULL else [(1, 0, 0, K, dl) for K in KS for dl in DLS] if THIN else [(1, 0, 0, 0, 0), (0, 0, 0, 0, 0)]
+                        for cap, pb, X, K, dl in cfgs:
+                            if (D, ttl, side, cap, pb, X, K, dl) in busy:
                                 continue
                             pi = 0
                             if PULL:
@@ -104,7 +112,7 @@ class Win:
                                 pi = bisect.bisect_right(sg, t)
                                 if pi and t - sg[pi - 1] < 2000:
                                     continue  # a pull on this side in the last 2 s
-                            self.pend.append(dict(D=D, ttl=ttl, side=side, px=px, cap=cap, pb=pb, X=X, pi=pi, tl=t + LIVE_MS, tx=t + LIVE_MS + ttl * 1000))
+                            self.pend.append(dict(D=D, ttl=ttl, side=side, px=px, cap=cap, pb=pb, X=X, K=K, dl=dl, cx=10**18, pi=pi, tl=t + LIVE_MS, tx=t + LIVE_MS + ttl * 1000))
                             self.sent += 1
 
     def trade(self, x, tok, side, p, sz):
@@ -133,7 +141,7 @@ class Win:
         out = []
         for f in self.fills:
             sg = 1 if f["side"] == "b" else -1
-            r = dict(day=day, e=self.e, D=f["D"], ttl=f["ttl"], pb=f["pb"], X=f["X"], side=f["side"], x=f["x"], px=f["px"], q0=round(f["q0"], 1), cap=f["cap"], left=round((self.end - f["x"]) / 1000, 1))
+            r = dict(day=day, e=self.e, D=f["D"], ttl=f["ttl"], pb=f["pb"], X=f["X"], K=f["K"], dl=f["dl"], side=f["side"], x=f["x"], px=f["px"], q0=round(f["q0"], 1), cap=f["cap"], left=round((self.end - f["x"]) / 1000, 1))
             for h, nm in ((1000, "mo1"), (5000, "mo5"), (30000, "mo30")):
                 j = bisect.bisect_right(self.mx, f["x"] + h) - 1
                 r[nm] = round(sg * (mm[j] - f["px"]), 2) if j >= 0 and f["x"] + h <= min(self.end, mx[-1]) else ""
@@ -204,6 +212,22 @@ def report(p):
     print("| day | D ticks behind | TTL s | queue model | fills | fill share | queue ahead at go-live (median) | 1 s markout c | 5 s | 30 s | settlement c/share [90% CI] |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")
     ok, n = [], 0
+    if "K" in x.columns and (x.K > 0).any():
+        per = s.groupby("day").sent.sum() / (2 * len(KS) * len(DLS))
+        print("| day | D | K shares | DL ms | fills | fills per order sent | queue ahead at go-live (median) | 1 s markout c | 5 s | 30 s | settlement c/share [90% CI] |")
+        print("|---|---|---|---|---|---|---|---|---|---|---|")
+        for (day, D, K, dl), g in x.groupby(["day", "D", "K", "dl"]):
+            z = g.dropna(subset=["set"])
+            lo, hi = boot(z["set"].values.astype(float), z.e.values) if len(z) >= 20 else (np.nan, np.nan)
+            m1 = pd.to_numeric(g.mo1, errors="coerce").mean()
+            if day == "2026-12-14":
+                n += 1
+                if len(z) >= 100 and z["set"].mean() >= 0.5 and m1 > 0 and lo > 0:
+                    ok.append((D, K, dl))
+            print(f"| {day} | {D} | {K} | {dl} | {len(g)} | {len(g) / per[day]:.1%} | {g.q0.median():.0f} | {m1:+.2f} | {pd.to_numeric(g.mo5, errors='coerce').mean():+.2f} | "
+                  f"{pd.to_numeric(g.mo30, errors='coerce').mean():+.2f} | {z['set'].mean():+.2f} [{lo:+.2f}, {hi:+.2f}] |")  # fmt: skip
+        print(f"\nNEX cells: {n}; clearing the bar: {len(ok)} {ok}; expected by chance: 0.4")
+        return
     if pull:
         print("| D | PB bp | X ms | fills | fills per order sent (all cells pooled denominator) | 1 s markout c | 5 s | 30 s | settlement c/share [90% CI] |")
         print("|---|---|---|---|---|---|---|---|---|")
@@ -239,6 +263,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default="cache/c15")
     ap.add_argument("--report")
     ap.add_argument("--pull", type=int, default=0)
+    ap.add_argument("--thin", type=int, default=0)
     a = ap.parse_args()
-    PULL = a.pull
+    PULL, THIN = a.pull, a.thin
     report(a.report) if a.report else run(a)

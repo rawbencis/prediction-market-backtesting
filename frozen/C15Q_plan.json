@@ -1,0 +1,11 @@
+{
+ "name": "C15Q: the C15 maker that leaves when its price level thins (a book-only signal)",
+ "registered": "2026-12-15 ~03:35 UTC. Known: C15 (stationary: -2.0 to -2.7c at 1 s) and C15L in full (a pull on a 1-2 bp Binance move, even at zero latency, only reaches -1.4c; at this box's 175 ms -1.8 to -2.0c; 0 of 4). No number with a size-based cancel has been computed.",
+ "why": "in C15 an order fills when prints exhaust the queue ahead or trade through the price, that is when its level is being eaten. Real resting fills on BTC 5m mark out about +0.1c (B3), so real makers are mostly gone by then. The public signal for that is the displayed size at one's own price. It needs no Binance feed; it needs the Polymarket book in time, and this box gets it 28 ms late at the median and 200 ms late in busy minutes.",
+ "rule": "C15 with TTL 120 s, D in {0, 1}. The order is only kept while the displayed size at its price is >= K shares: the first book update that shows less starts a cancel that takes effect DL ms later (feed age + cancel time), whatever the book does in between. An order that goes live into a level already below K is cancelled the same way. Fill model = C15's bounded queue (a rigorous upper bound on the queue ahead).",
+ "grid": "D in {0, 1} x K in {300, 800} shares x DL in {150, 400} ms = 8 cells",
+ "bar": "net >= +0.5c with 1 s markout > 0, 90% low > 0 resampling windows, >= 100 fills. By chance: 0.4.",
+ "dev_data": "NEX 2026-12-14 hours 09-23 UTC; legacy 2026-12-13 hours 09-23 beside it",
+ "limits": "as C15: our 5 shares are not in the recorded book and nobody reacts to them; 5 levels; one day. A fill here means prints consumed everything that was ahead of us while >= K shares were still displayed, so it is a front-of-queue fill by construction; how often that happens is the question.",
+ "code": "nex/c15_deepmaker.py --thin 1 --out cache/c15q"
+}
