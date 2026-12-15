@@ -42,7 +42,7 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 
 | # | candidate | tonight | deciding number | needs |
 |---|---|---|---|---|
-| 1 | **Chase taker on BTC 5m (and ETH 5m) at 4 bp that matches before T+210 ms** (C8, C8L, C24) | From Dublin (T+255–276 ms): **zero**, +0.2¢ ± 0.4 by the book 1 s later; C8's +3.5¢ [−2.2, +8.9] at settlement was noise around that. Matched 50 ms sooner +3.2¢ [+2.2, +4.4]; 100 ms sooner +4.4¢ [+3.3, +5.7]; ETH 4 bp 100 ms sooner +2.2¢ [+1.3, +3.2]. A second Binance feed does not get us there (C24). **If the hold is 100 ms and not 150 (the brief gives both), this box itself is at T+205–225: +3.1¢ [+2.1, +4.2] at 1 s, +2.1¢ [+0.9, +3.4] at 5 s, 151 fills a day** | value by the book 5 s later ≥ +1¢ with the 90% low above 0 on ≥ 500 fills at the match time actually achieved; then settlement | **Operator probe** first: send-to-match time of a 5-share marketable order (150 ms is assumed, not measured). **Tokyo** only if that arithmetic works: a Tokyo box hears Binance 100 ms sooner and may lose it on the order leg. Then 5 NEX days of replay |
+| 1 | **Chase taker on BTC 5m (and ETH 5m) at 4 bp that matches before T+210 ms** (C8, C8L, C24) | From Dublin (T+255–276 ms): **zero**, +0.2¢ ± 0.4 by the book 1 s later; C8's +3.5¢ [−2.2, +8.9] at settlement was noise around that. Matched 50 ms sooner +3.2¢ [+2.2, +4.4]; 100 ms sooner +4.4¢ [+3.3, +5.7]; ETH 4 bp 100 ms sooner +2.2¢ [+1.3, +3.2]. A second Binance feed does not get us there (C24). **If the hold is 100 ms and not 150 (the brief gives both), this box itself is at T+205–225: +3.1¢ [+2.1, +4.2] at 1 s, +2.1¢ [+0.9, +3.4] at 5 s, 151 fills a day** | value by the book 5 s later ≥ +1¢ with the 90% low above 0 on ≥ 500 fills at the match time actually achieved; then settlement | **NEX days after 12-18 16:00 UTC**, when the documentation says the hold drops to 100 ms: rerun `nex/c8_markout.py` on two of them (recorder data only). An **operator probe** of the send-to-match time confirms the hold. **Tokyo** adds nothing obvious: it hears Binance 100 ms sooner and loses about that on the order leg |
 | 2 | **Chase taker on ETH 5m at 8 bp, from this box** (C8, C13, C24) | 30 fills a day. By the later book +1.2 to +1.4¢ at 1 s, +3.5 to +4.2¢ [+0.7, +7.4] at 5 s, +0.8 to +2.9¢ at 30 s (through zero); at settlement +6 to +11¢ through zero, on a day when the favoured side won 84%. The old engine paid +8 to +9¢ | later-book value ≥ +1¢ with the low above 0 on ≥ 300 fills | **10 NEX days** of recorder data (`nex/decay_all.py`, `nex/c24_report.py`); nothing else |
 | 3 | **Taker on the next BTC 5m window before it starts, after a 4 bp Binance move** (C23) | 14-day legacy holdout: +1.0 to +2.0¢ at settlement, intervals through zero, 583–661 fills; +0.5¢ after the fee by the mid at the start. NEX 12-14: the quote survives 39% of the time, 28–37 fills. The 2 bp version cleared the bar on the NEX day and failed the holdout | settlement ≥ +1¢ with the low above 0 and the mid at the start above the price paid by more than the fee, on ≥ 300 NEX fills | **10 NEX days** of recorder data (`nex/c23_prestart_bn.py`); the pre-start match time from the operator probe |
 
@@ -834,8 +834,14 @@ this box then matches at about T+205–225 ms):
   zero; with 100 ms it is worth +2 to +3¢ a share by the later book, interval above zero at 1 s and 5 s, 151 fills
   a day, and ETH at 4 bp +1 to +2¢. No cell clears the brief's bar under either hold (every settlement interval
   runs through zero on one day). The alts lose under both.
-- The brief gives both figures and A6 could not measure the hold from public data. One timed 5-share marketable
-  order settles it (Operator decision 1, question 1).
+- The documentation says the hold is 150 ms now and "we plan to lower it to 100 ms" in the 12-18 15:00–16:00 UTC
+  window (A1). So the 100 ms table is a forecast for after that hour, with one caveat it cannot price: every
+  faster taker also arrives 50 ms sooner then, and takes the ask this replay still finds at T+210. The quote's
+  survival at T+210 today (88%) is an upper bound for then.
+- **The cheap decisive read: rerun this table on the first two NEX days after 12-18 16:00 UTC**
+  (`nex/decay_all.py --days …`, then `nex/c8_markout.py FILE` with the 150 column renamed in meaning: the
+  recorder's own match time is then receipt + 103 ms, the `100` argument). A6 could not measure the hold from
+  public data; one timed 5-share marketable order would confirm it (Operator decision 1, question 1).
 
 ### C8L. What an earlier signal would be worth (frozen/C8L_plan.json; a what-if, not a candidate cell)
 
