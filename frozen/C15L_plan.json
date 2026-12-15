@@ -1,0 +1,11 @@
+{
+ "name": "C15L: the C15 maker with a pull on Binance moves, at several pull latencies (what a maker needs)",
+ "registered": "2026-12-15 ~03:25 UTC. Known: C15 in full (0 of 6: a stationary order 0-2 ticks behind the touch fills 60-90% of the time and marks out -2.0 to -2.7c at 1 s on NEX, -1.7 to -2.5c on legacy 12-13; the depth file does not double-report trades), B1 (makers pull a median 64-95 ms after the Binance trade; this box hears that trade 102-123 ms late), C3b (pulls at this box's latency change nothing, with back-of-queue fills). No number with a pull in the depth replay has been computed.",
+ "question": "real makers' fills on BTC 5m mark out about +0.1c (B3) and my stationary order -2c. Is the difference the pull, and how fast must it be? This box could pull about 175 ms after the Binance trade (123 ms feed lag + about 50 ms to cancel).",
+ "rule": "C15 with TTL 30 s, D in {0, 1}. Pull: when Binance USD-M BTC has moved >= PB bp over the last 500 ms (every trade that satisfies it, no debounce), orders on the endangered side (asks after an up move, bids after a down move), working or still on their way, are gone X ms after that trade's stamp; no new order on that side for 2 s. Fill model = C15's bounded queue.",
+ "grid": "D in {0, 1} x PB in {1, 2} bp x X in {0, 50, 100, 175, 250} ms = 20 cells. The four X = 175 cells are 'this box' and are held to the maker bar; the rest is a what-if curve.",
+ "bar": "X = 175 cells: net >= +0.5c with 1 s markout > 0, 90% low > 0 resampling windows, >= 100 fills. By chance: 0.2.",
+ "dev_data": "NEX 2026-12-14 hours 09-23 UTC",
+ "limits": "as C15; a pull at X = 0 is not reachable by anyone; cancels are assumed to work instantly at T + X (cancels are not held on NEX, per the docs)",
+ "code": "nex/c15_deepmaker.py --pull 1 --out cache/c15l"
+}
