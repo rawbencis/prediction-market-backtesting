@@ -571,6 +571,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C12 | BTC move as the trigger, chase taker on ETH/SOL/XRP/DOGE | 36 | 0 (1 on the narrower interval) | 1.8 | Alts 5m 4 bp +3.8¢, interval through 0 once the three assets are clustered together |
 | C9b | Nested strikes: 15m market + its last 5m market, basket that pays ≥ 1 | 9 | 0 | 0.45 | The bound holds 99.9% of the time; 13 triggers on NEX |
 | C10 | Last 5–20 s with the contract's 60 s TWAP arithmetic | 36 | 0 | 1.8 | Winner known 99–100%, and priced: ask ≤ 97¢ in 0–5% |
+| C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
 
@@ -920,6 +921,19 @@ the average favours if the required move of the remaining ticks is ≥ R bp (2, 
   disagrees with my estimate of the average, the book is right. 0 of 36.
 - What it changes: any rule or calibration in the archive that compares **spot** with **the tick at the window
   start** measures the wrong thing in the last minute (C5 above did; its conclusion stands because C10 replaces it).
+
+### C14 / C14b. A resting bid for the decided side (frozen/C14_plan.json, frozen/C14b_plan.json; own idea)
+
+Holders who want out before the end sell the near-certain winner at the bid. Rule: at 20 and 10 s left, when the
+average has decided by ≥ 5 or ≥ 10 bp, post-only bid one tick above the favoured token's best bid if that is ≤ 98¢.
+
+- **C14 as frozen could not be read:** it asked for a two-sided book, and with the result decided the book is
+  one-sided in 96–100% of decisions (nobody offers the winner). 13 orders on NEX.
+- **C14b** (only a bid required; frozen after seeing that): **the favoured token's bid is already above 97¢ in 97–100%
+  of decisions**, so the rule posts 4–11 orders in 16 NEX hours and 1–29 per cell on six legacy days. The handful that
+  did post and fill are the cases where the book was right and my average was wrong (legacy alts 5m: 7 fills, 4 won).
+  0 of 16.
+- With C5 and C10 this closes the last minute from both sides: the winner is known, and both its bid and its ask say so.
 
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
