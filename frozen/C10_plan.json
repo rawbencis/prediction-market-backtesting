@@ -1,0 +1,15 @@
+{
+ "name": "C10 (own idea, from the C9 finding) last seconds with the contract's own arithmetic: the result is a 60-second TWAP against a 60-second TWAP",
+ "registered": "2026-12-15 ~03:15 UTC. Known: C5 (spot tick against the start tick, BTC 5m) found the leader wins 94-99% and its ask is <= 97c in 4-8% of windows, 5-14 fills in 16 h. C9/C9b showed the strike and the result are 60 s averages; with s seconds left, (60 - s)/60 of the final average is already fixed. No C10 number has been computed.",
+ "why_not_priced": "a trader watching spot against the strike sees a coin that can still flip; the contract only flips if the average of the remaining ticks moves by 60/s times the gap. If part of the book is quoted off spot, the side the average has already decided is cheap in the last 20 s. Against it: the rule text is public and C5 says the leader is already priced at 98-99c.",
+ "rule": "5m and 15m, all five assets. At s seconds before the end (this box's clock), using only Chainlink ticks RECEIVED by then: K = mean of ticks stamped in the 60 s ending at the window start; known = ticks stamped in the last 60 s so far (n of them); need = (60 K - sum known) / (60 - n) = the average the remaining ticks must have for a tie; margin = |need / last tick - 1| in bp. If margin >= R buy the side the average favours (UP if need <= last tick) when its seen ask <= 97c and the local book is <= 2 s old.",
+ "fill_model": "match at decision + 3 + 150 ms in the exchange-time book: ask <= seen + 1c with >= 5 shares; pays that ask; fee 0.05 p(1-p) BTC, 0.01 others",
+ "grid": "group in {btc 5m, btc 15m, alts 5m, alts 15m} x s in {20, 10, 5} x R in {2, 5, 10} bp = 36 cells (R cells nested)",
+ "bar": "net >= +1.0 c/share, 90% window-cluster bootstrap low > 0, >= 100 fills",
+ "cells_by_chance": "36 cells: 1.8 by chance",
+ "first_look": "win share of the favoured side per cell and how often its ask is <= 97c; the same for the subset where spot (last tick against K) points the other way",
+ "dev_data": "NEX 2026-12-14 08:05 UTC to the last complete hour; legacy 12-09..12-13 as contrast",
+ "holdout": "none tonight",
+ "limits": "K and the average are estimated from 1/s ticks, not the TWAP stream (about 1 bp of error on K: R = 2 is inside it); ticks arrive here about 1.4 s after their stamp; top of book only",
+ "code": "nex/c10_twap.py"
+}
