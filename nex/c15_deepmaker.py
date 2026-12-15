@@ -27,6 +27,7 @@ PULL = 0
 THIN = 0
 FAIR = 0
 TF = 5
+IMB = 0  # C18: quote only the side the 5-level depth leans to; the ratio R is stored in K
 REPR = 0  # C16c: improve order cancelled when the touch changes
 ASSET = "btc"
 BIN = 0  # C16b: best-level files; a level other than the best is not visible
@@ -73,7 +74,7 @@ class Win:
             lv = self.level(o["side"], o["px"])
             if o["cap"] and (not BIN or self.visible(o["side"], o["px"])):
                 o["q"] = min(o["q"], lv)
-            if o["K"] and lv < o["K"] and o["cx"] > x + o["dl"]:
+            if THIN and o["K"] and lv < o["K"] and o["cx"] > x + o["dl"]:
                 o["cx"] = x + o["dl"]  # C15Q: the level thinned; our cancel lands dl ms later
         if REPR and self.b and self.a:
             tb, ta = self.b[0][0], self.a[0][0]
@@ -97,7 +98,7 @@ class Win:
                 if BIN and not self.visible(o["side"], o["px"]):
                     continue  # behind the touch at go-live: queue unknown, not counted
                 o["q"] = o["q0"] = self.level(o["side"], o["px"])
-                if o["K"] and o["q0"] < o["K"]:
+                if THIN and o["K"] and o["q0"] < o["K"]:
                     o["cx"] = x + o["dl"]
                 self.live.append(o)
             self.pend = keep
@@ -129,12 +130,16 @@ class Win:
                     continue
                 i1 = int(np.searchsorted(BN["T"], t + LIVE_MS + 30_000, "right"))
                 segT, segp, P0 = BN["T"][i0 + 1 : i1], BN["p"][i0 + 1 : i1], BN["p"][i0]
-            for D in (-1,) if REPR else ((0, -1) if ASSET != "btc" else (0, 1)) if PULL or THIN or FAIR else DS:  # C16: -1 = one tick inside the touch
+            if IMB:
+                Bs, As = sum(z[1] for z in self.b), sum(z[1] for z in self.a)
+            for D in (0,) if IMB else (-1,) if REPR else ((0, -1) if ASSET != "btc" else (0, 1)) if PULL or THIN or FAIR else DS:  # C16: -1 = one tick inside the touch
                 for ttl in (30,) if PULL or FAIR or REPR else (120,) if THIN else TTLS:
                     for side, px in (("b", self.b[0][0] - D), ("a", self.a[0][0] + D)):
                         if not 1 <= px <= 99 or (D < 0 and self.a[0][0] - self.b[0][0] < 2):
                             continue
-                        cfgs = [(1, 0, 0, 0, dl) for dl in (50, 150)] if REPR else [(1, th, X, 0, 0) for th in THS for X in FXS] if FAIR else [(1, pb, X, 0, 0) for pb in PBS for X in XS] if PULL else [(1, 0, 0, K, dl) for K in KS for dl in DLS] if THIN else [(1, 0, 0, 0, 0), (0, 0, 0, 0, 0)]
+                        if IMB:
+                            rt = (Bs / As if side == "b" else As / Bs) if min(Bs, As) > 0 else 0.0
+                        cfgs = [(1, 0.25, X, R, 0) for R in (1.5, 3) for X in (0, 175) if rt >= R] if IMB else [(1, 0, 0, 0, dl) for dl in (50, 150)] if REPR else [(1, th, X, 0, 0) for th in THS for X in FXS] if FAIR else [(1, pb, X, 0, 0) for pb in PBS for X in XS] if PULL else [(1, 0, 0, K, dl) for K in KS for dl in DLS] if THIN else [(1, 0, 0, 0, 0), (0, 0, 0, 0, 0)]
                         for cap, pb, X, K, dl in cfgs:
                             if (D, ttl, side, cap, pb, X, K, dl) in busy:
                                 continue
@@ -349,7 +354,9 @@ if __name__ == "__main__":
     ap.add_argument("--src", default="depth")
     ap.add_argument("--repr", type=int, default=0)
     ap.add_argument("--tf", type=int, default=5)
+    ap.add_argument("--imb", type=int, default=0)
     a = ap.parse_args()
+    IMB = a.imb
     TF = a.tf
     REPR = a.repr
     if REPR:

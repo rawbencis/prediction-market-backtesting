@@ -1,0 +1,11 @@
+{
+ "name": "C18: the fair-value-pull maker that quotes only the side the book leans to (5-level depth imbalance), BTC 5m and 15m",
+ "registered": "2026-12-15 ~04:15 UTC. Known: C15 family (BTC 5m), C17 (BTC 15m) and its legacy contrast in full. C15F concluded that makers who earn use more than a Binance threshold, possibly the book's own flow. No number conditioned on depth imbalance has been computed in any test tonight.",
+ "why_not_priced": "it probably is: imbalance is the first thing a maker looks at. But the depth file makes it testable for the first time and it is the cheapest public signal that C15F did not use.",
+ "rule": "C15F / C17 with D = 0, TH = 0.25 bp, TTL 30 s. At the decision, B = sum of the displayed size on the 5 bid levels of the UP token, A = the same on the 5 ask levels. A bid is sent only if B / A >= R; an ask only if A / B >= R. No other change (the order is not cancelled if the imbalance later flips).",
+ "grid": "tf in {5, 15} x R in {1.5, 3} x X in {0, 175} ms = 8 cells; the 4 at X = 175 are held to the bar",
+ "bar": "net >= +0.5c with 1 s markout > 0, 90% low > 0 resampling windows, >= 100 fills. 4 cells: 0.2 by chance",
+ "dev_data": "NEX 2026-12-14 hours 09-23 UTC",
+ "limits": "as C15; depth beyond 5 levels unseen; one day; the comparison rows are C15F and C17 at the same D, TH, X",
+ "code": "nex/c15_deepmaker.py --fair 1 --imb 1 --tf <5|15> --out cache/c18-<tf>"
+}
