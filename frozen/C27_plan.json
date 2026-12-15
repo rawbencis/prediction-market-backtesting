@@ -1,0 +1,11 @@
+{
+ "name": "C27: the chase on late signals only (30-150 s left in a 5m window)",
+ "registered": "2026-12-15 ~05:58 UTC. Known: C26 could not read late signals because C8's rule takes the first two of a window (20 late signals, 6 fills on BTC). The late signals themselves have not been valued by any test.",
+ "idea": "with little time left a 2-4 bp Binance move shifts fair value by many cents, so a stale ask is worth more; makers know that too.",
+ "cells": "asset in {btc, eth}, 5m, BP in {2, 4}: signals with 30 <= left < 150 s, the first two such signals of a window, ask at T in [10c, 90c], 10c limit, this box's match with the 150 ms hold, shown size >= 5. 4 cells.",
+ "measure": "value by the favoured ask 1 s and 5 s later minus the half-spread, minus price and fee; settlement beside it; 90% window bootstrap. The quote-alive rate at 250 ms beside it.",
+ "data": "dev: cache/decay13/sig-2026-12-14.csv NEX rows. A clearing cell gets one forward read on 12-15 03:00-07:00.",
+ "bar": "clears on dev if value at 1 s and 5 s both >= +1.0c with the low above 0 on >= 40 fills. Not a shadow bar.",
+ "cells_by_chance": "4 cells: about 0.15",
+ "code": "nex/c26_report.py --late"
+}
