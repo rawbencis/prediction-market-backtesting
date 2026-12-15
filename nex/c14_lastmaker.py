@@ -17,6 +17,7 @@ from nex.scan import days, regime
 from nex.winners import load as load_winners
 
 SS, RS = (20, 10), (5, 10)
+ONESIDED = 0
 
 
 def hour(rec, day, hh, W):
@@ -67,10 +68,10 @@ def hour(rec, day, hh, W):
                     margin = abs(need / last - 1) * 1e4
                     tok = 0 if need <= last else 1
                     b, k = int(m["b"][i]), int(m["k"][i])
-                    if b == 0 or k == 0:
+                    if (b == 0 or k == 0) and not (ONESIDED and (b if tok == 0 else k) > 0):
                         out.append(dict(day=day, reg=str(regime(np.array([int(td)]))[0]), asset=asset, tf=tf, e=e, s=s, margin=margin, st="one-sided"))
                         continue
-                    fb, fa = (b, k) if tok == 0 else (10000 - k, 10000 - b)
+                    fb, fa = (b, k if k else 10**6) if tok == 0 else (10000 - k, 10000 - b if b else 10**6)  # no ask: far away
                     win = int((w == "UP") == (tok == 0))
                     r = dict(day=day, reg=str(regime(np.array([int(td)]))[0]), asset=asset, tf=tf, e=e, s=s, margin=margin, fb=fb, fa=fa, win=win)
                     P = fb + 100
@@ -125,7 +126,10 @@ def main():
     ap.add_argument("--rec", type=Path, default=d.REC)
     ap.add_argument("--out", default="cache/c14.csv")
     ap.add_argument("--report")
+    ap.add_argument("--onesided", type=int, default=0)
     a = ap.parse_args()
+    global ONESIDED
+    ONESIDED = a.onesided
     if a.report:
         return report(a.report)
     W = load_winners("cache/winners.csv")
