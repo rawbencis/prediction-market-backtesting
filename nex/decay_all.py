@@ -10,6 +10,8 @@ Per signal -> cache/decay/sig-<day>.csv:
              with limit seen ask + 1c and >= 5 shares shown (the brief's taker fill model); px150/px100 = ask paid
   pull_ms    exchange ms from T until the favoured ask first rises above the seen ask (blank: not within 5 s)
   take_dt    first print by a taker at <= seen ask on that token with print time >= T - 50: print time - pull time
+  askF / ownF150 / pxF150  (C4) the same fill test when the decision book is the exchange-time book 20 ms before the
+             decision (a fresh REST snapshot) instead of the stream as received
   ex_ask0    exchange-time ask at T (blank if none); stale = 1 if this box got no pm row of that asset in the 2 s before
   win        1 if the favoured token won (from cache/winners.csv), blank if unknown
 Lead-lag -> cache/decay/ll-<day>.csv: mean favoured-token mid (exchange time) at T + off, off = -1000..1000 step 10 ms,
@@ -35,7 +37,7 @@ XD = (0, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500)
 OFFS = np.arange(-1000, 1001, 10)
 SEND_MS, MIN_SHOW = 3, 5.0
 COLS = (["day", "reg", "asset", "tf", "bp", "T", "lrx", "e", "tok", "left", "ask", "ex_ask0", "stale", "bn_lag"]
-        + [f"al_{x}" for x in XD] + ["own150", "px150", "own100", "px100", "pull_ms", "take_dt", "win"])  # fmt: skip
+        + [f"al_{x}" for x in XD] + ["own150", "px150", "own100", "px100", "askF", "ownF150", "pxF150", "pull_ms", "take_dt", "win"])  # fmt: skip
 
 
 def signals(T, p, L, bp):
@@ -114,6 +116,11 @@ def hour(day, hh, rec, W, ll):
                         a, s = xa(lrx + SEND_MS + hold)
                         ok = 0 < a <= a0 + 100 and s >= MIN_SHOW
                         r[f"own{hold}"], r[f"px{hold}"] = int(ok), (a if ok else "")
+                    aF, _ = xa(lrx - 20)  # C4: decision book = a snapshot 20 ms old instead of the stream as received
+                    r["askF"] = aF or ""
+                    a, s = xa(lrx + SEND_MS + 150)
+                    ok = 1000 <= aF <= 9000 and 0 < a <= aF + 100 and s >= MIN_SHOW
+                    r["ownF150"], r["pxF150"] = int(ok), (a if ok else "")
                     j0 = int(np.searchsorted(xx, Ts, "left"))
                     j1 = int(np.searchsorted(xx, Ts + 5000, "right"))
                     seg = mx[j0:j1]
