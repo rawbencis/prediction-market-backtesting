@@ -802,6 +802,20 @@ it is inside the limit. Data: NEX 12-14 08:05 to 12-15 02:00, 5,141 signals.
   the rate seen (145 fills in 18 hours). It is the rule a Tokyo box would improve most: the signal there is
   ~100 ms earlier, which is most of the hold.
 
+**Added 05:45 UTC: every C8 cell by the later book (`nex/c8_markout.py`, table in `cache/c8_markout.txt`; not
+pre-registered).** The fills of each cell with 40 or more of them (54 rows: five assets, 5m and 15m, 2/4/8 bp,
+limits of 1, 3 and 10¢), at this box's own match time, valued at the favoured token's ask one, five and thirty
+seconds after the signal minus the mean half-spread, the price paid and the fee:
+
+- **No row is positive with an interval above zero at 5 s or 30 s.** One is at 1 s (ETH 15m 2 bp, 1¢ limit:
+  +0.49¢ [+0.09, +0.97], and −0.35¢ at 5 s).
+- BTC 5m: 2 bp −0.2 to −0.5¢; 4 bp with a 10¢ limit +0.21¢ [−0.14, +0.58] at 1 s, −0.25¢ at 5 s. BTC 15m: −0.1 to −0.8¢.
+- ETH: 2 bp −0.2 to −1.5¢; 4 bp +0.2 to +0.7¢ on 5m and +0.1 to +0.6¢ on 15m, every interval through zero.
+- SOL, XRP, DOGE: negative in every row but two, most with intervals below zero: SOL −0.4 to −2.1¢, XRP −0.5 to
+  −2.4¢, DOGE −1.4 to −3.7¢. The two exceptions are 40–75 fills with intervals through zero.
+- So from this box, on the one NEX day, a Binance-move taker has no edge on any book at any limit; where the
+  settlement column said otherwise it was noise. What the intervals allow at best is ETH at 4 bp, under +2¢.
+
 ### C8L. What an earlier signal would be worth (frozen/C8L_plan.json; a what-if, not a candidate cell)
 
 The same C8 signals on 12-14 NEX hours, for a hypothetical box matched X ms after the Binance trade stamp T, with a
