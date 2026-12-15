@@ -1,0 +1,13 @@
+{
+ "name": "C14 (own idea, from C10 and B6): post-only bid for the side the TWAP has decided, in the last 20 s",
+ "registered": "2026-12-15 ~03:05 UTC. Known: C10 (the arithmetic names the winner 99.3-100%; its ask is <= 97c in 0-5% of cases; the few taker fills were losers), B6 (3-6% of maker shares trade in the last 30 s). No C14 number has been computed.",
+ "why_not_priced": "holders who want out before the end sell the near-certain winner at the bid. If the bid for it is 98c or lower while the average has already decided, a resting bid one tick inside the spread buys a 99.5% claim at a discount, with no taker fee and no race. Against it: whoever sells to that bid in the last seconds may know the average better than 1/s ticks do.",
+ "rule": "decision times and favoured side exactly as C10 (s in {20, 10} s left; margin >= R bp). If the favoured token has both a bid and an ask in the local book (<= 2 s old) and the spread is >= 2 ticks: post-only BUY 5 shares at best bid + 1 tick, only if that price is <= 98c. Live from decision + 50 ms to the window end. One order per window per (s, R).",
+ "fill_model": "print-driven, we are alone at a new price: filled if taker prints after our arrival that would have hit us (SELL of the favoured token at <= our price, or BUY of the other token at >= 1 - our price) add up to >= 5 shares. Beside it: fills counted only from prints at exactly our price or through it by one tick. No fee; no rebate. P&L at settlement.",
+ "grid": "group in {btc 5m, btc 15m, alts 5m, alts 15m} x s in {20, 10} x R in {5, 10} bp = 16 cells",
+ "bar": "net >= +0.5c/share, 90% low > 0 resampling windows, >= 100 fills (a 1 s markout has no meaning this close to the end; settlement only)",
+ "cells_by_chance": "16 cells: 0.8",
+ "dev_data": "NEX 2026-12-14 08:05-24:00; legacy 12-09..12-13 as contrast",
+ "limits": "the fill model gives us every qualifying print; a real bid changes who else bids; strike from 1/s ticks",
+ "code": "nex/c14_lastmaker.py"
+}
