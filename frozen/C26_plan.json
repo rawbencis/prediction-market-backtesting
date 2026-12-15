@@ -1,0 +1,11 @@
+{
+ "name": "C26: the 4 bp chase by where in the window and where in the price range the signal falls",
+ "registered": "2026-12-15 ~05:58 UTC. Known: BTC 5m 4 bp chase (10c limit, this box's match, hold 150 ms) on NEX 12-14 is +0.25c [-0.12, +0.62] at 1 s over all signals (C8L re-read); ETH 5m 4 bp about zero. No split by time left or by price has been computed.",
+ "idea": "a 4 bp move changes the token's fair value most when the price is near 50c and little time is left; makers may reprice those fastest (worse for us) or the move may be largest there (better). Read both ways.",
+ "cells": "asset in {btc, eth} 5m, 4 bp, 10c limit, own match with 150 ms hold, first two signals a window, left >= 30 s. Split: time left >= 150 s vs < 150 s; ask at T in [35c, 65c] vs outside. 2 x 2 x 2 = 8 cells.",
+ "measure": "value by the favoured ask 1 s and 5 s later minus the half-spread, minus price and fee (same as nex/c8_markout.py); settlement beside it. 90% window bootstrap.",
+ "data": "dev: cache/decay13/sig-2026-12-14.csv, NEX rows (12-14 08:05-24:00, pause excluded). If a cell clears, one forward read on cache/decay11 12-15 03:00-07:00 in the final read.",
+ "bar": "a cell clears on dev if the value at 1 s and at 5 s are both >= +1.0c with the 90% low above 0 on >= 40 fills. It cannot reach the brief's shadow bar tonight (>= 100 fills and a forward day); a clearing cell becomes a row in the deciding-number list, nothing more.",
+ "cells_by_chance": "8 cells at 5% one-sided on two correlated horizons: about 0.3",
+ "code": "nex/c26_report.py"
+}
