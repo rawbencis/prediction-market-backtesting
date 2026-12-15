@@ -1476,7 +1476,7 @@ Numbering as in `~/briefs/brief-1214-nex-retest.md`. "Closed" = tonight's NEX da
 
 | # | family | verdict | from tonight |
 |---|---|---|---|
-| 1 | R-D3 BTC 8 bp (FAK at the seen price) | **closed** as built | quote alive at our match 9% ± 4 (47 signals); C1: fills are the losing half. With a 10¢ limit: 21 fills, −2.3¢ ± 15: cannot judge |
+| 1 | R-D3 BTC 8 bp (FAK at the seen price) | **closed** as built | quote alive at our match 9% ± 4 (47 signals); C1: fills are the losing half. With a 10¢ limit: 21 fills, −2.3¢ ± 15 at settlement; by the book 1 s and 5 s later +0.2¢ and −0.8¢ on 16 fills (C24 table): nothing there |
 | 2 | R-D3 BTC 4 bp | **closed** from this box; chase variant = candidate 1 for a faster match | 16% alive; 3¢ limit −6.2¢; 10¢ limit: zero by the book 1 s later (+0.2¢ ± 0.4), +3.2¢ if matched 50 ms sooner. The old engine paid +9¢ at our latency |
 | 3 | R-D3 ETH/SOL/XRP 4–8 bp | 4 bp **closed**; 8 bp: alts **closed** (−0.8¢ by the later book), ETH **cannot judge** (candidate 2) | 4 bp: nothing left at T+260 ms. 8 bp with a wide limit: +5 to +14¢ on 12-14 at any delay up to 30 s, which ten legacy days say is not an edge (C13) |
 | 4 | R3T late tail | legacy holdout **passed** (Part 0); on NEX **closed as built** | R3TN: the frozen evaluator on NEX hours fills 13–15% of attempts (82–90% before): 10 fills in 16 hours. P&L cannot be judged; the fill share can |
