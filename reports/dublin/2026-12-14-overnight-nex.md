@@ -836,11 +836,11 @@ this box then matches at about T+205–225 ms):
   runs through zero on one day). The alts lose under both.
 - The documentation says the hold is 150 ms now and "we plan to lower it to 100 ms" in the 12-18 15:00–16:00 UTC
   window (A1). So the 100 ms table is a forecast for after that hour, with one caveat it cannot price: every
-  faster taker also arrives 50 ms sooner then, and takes the ask this replay still finds at T+210. The quote's
-  survival at T+210 today (88%) is an upper bound for then.
+  faster taker also arrives 50 ms sooner then, and takes the ask this replay still finds at T+210. The fill
+  share at T+210 today (88%) is an upper bound for then.
 - **The cheap decisive read: rerun this table on the first two NEX days after 12-18 16:00 UTC**
-  (`nex/decay_all.py --days …`, then `nex/c8_markout.py FILE` with the 150 column renamed in meaning: the
-  recorder's own match time is then receipt + 103 ms, the `100` argument). A6 could not measure the hold from
+  (`nex/decay_all.py --days …`, then `nex/c8_markout.py FILE 100`; the `100` argument reads this box's match at
+  receipt + 103 ms). A6 could not measure the hold from
   public data; one timed 5-share marketable order would confirm it (Operator decision 1, question 1).
 
 ### C8L. What an earlier signal would be worth (frozen/C8L_plan.json; a what-if, not a candidate cell)
@@ -1416,6 +1416,15 @@ later book, 30 fills a day, interval above zero at 5 s only).
 - **C5:** not re-read. The rerun stopped on the Chainlink file of the hour still being written; the 12-14 read stands.
 
 ### How to get the deciding numbers later
+
+For the three candidates, from the worktree, inside `tmux -L research`, each under the 700 MB cap, recorder files only:
+
+- Candidate 1 (after 12-18 16:00 UTC): `python nex/decay_all.py --days D1..D2 --out cache/decayN`, then
+  `python nex/c8_markout.py cache/decayN/sig-DAY.csv 100` per day. Read BTC 5m, 4 bp, 10¢ limit, at T+5 s.
+- Candidate 2: the same files, `python nex/c8_markout.py cache/decayN/sig-DAY.csv` (ETH 5m, 8 bp rows need ≥ 40
+  fills in a file to print; concatenate the days' files first).
+- Candidate 3: `python nex/c23_prestart_bn.py OUT.csv DAY …`, then `python nex/c23_prestart_bn.py --report OUT.csv`.
+
 
 `nex/decide.sh FIRST_DAY LAST_DAY` (complete days, from the worktree, inside `tmux -L research`) rebuilds the signal
 files under the 700 MB cap and prints where to read each candidate's number and its bar. It reads the recorder files
