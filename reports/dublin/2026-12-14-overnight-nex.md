@@ -206,6 +206,14 @@ and one IP), and how often stalls happen over a normal day (see the recorded tab
   15:00 maintenance (15h–17h), 20–31% (18h–23h).
 - **Stalls were rare on 12-14** (14 episodes of 2–3 minutes, all after 20:00, 0.3% of market-minutes) and common in the
   first hour of 12-15 (12 of 46 BTC 5m minutes in the live test). One evening is not a rate.
+- **From 00:05 UTC on 12-15 the stalls became common.** Recorded rows, 12-15 00:00–02:00 (120 minutes per market):
+  BTC 5m median-minute p50 208 ms and p90 1,190 ms, 80% of minutes with p90 > 250 ms, 28% of minutes stalled
+  (every row more than 1 s late); DOGE 5m 30% stalled, XRP 23%, ETH 17%, SOL 13%. A stalled market runs 4.2–4.4 s
+  late for minutes at a time, and different markets stall at different times. On 12-14 the stalled share was 0.3%.
+- **It is not this box.** These were the hours my own jobs ran, so I checked: the Binance trade stream, recorded by
+  the same service, stayed at 102–106 ms in every five-minute block of 12-14 22:00 to 12-15 03:00, including the
+  blocks where Polymarket markets were 4 s late. The stalls also began at 00:05, two minutes before this session.
+  The hours 03:00–07:00 are in the housekeeping section.
 - Per connection: the recorder does not store which socket a row came from, so this cannot be recovered from the
   files; the live test above is the per-connection evidence.
 
