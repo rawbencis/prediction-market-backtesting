@@ -112,6 +112,9 @@ nothing written to `~/r3t-out`.
 number. At this rate the registered 100 fills per cell take about two weeks of NEX days, and they will be the quotes
 makers chose to leave, which is the selection that sank C1.
 
+Second part (12-15 00:00–07:00, read at 07:12 UTC) is under "Forward reads on 2026-12-15": both days together 8 and
+9 fills in the two cells; the R-D3 domain −1.43¢ [−4.11, +1.31] on 718 fills.
+
 ## 3. Part A — how NEX works for a trader on this box
 
 ### A1. What the documentation says (read 2026-12-15 00:00–00:15 UTC; full sourced notes in `cache/docs/nex_docs_notes.md`, not committed)
@@ -624,9 +627,12 @@ day what settlement cannot.
 | C26 | The 4 bp chase split by time left (150 s) and by price (35–65¢ or outside), BTC and ETH 5m | 8 | 0 | 0.3 | four cells have under 10 fills; the rest −0.3 to +0.5¢ at 1 s; best ETH early mid-price +1.35¢ [+0.01, +2.70] at 5 s but +0.5¢ at 1 s |
 | C27 | The chase on late signals only (30–150 s left), BTC and ETH 5m, 2 and 4 bp | 4 | 0 | 0.15 | quote alive at 250 ms 2–14%; we pay 3.5–4.7¢ over the ask at T; value at 1 s −0.3 to +0.2¢ |
 | C28 | Consistency check of candidate 2: the ETH chase at 6 bp, 5m and 15m together | 1 | — (no bar) | — | +1.12¢ [+0.28, +2.13] at 1 s, +0.77¢ [−0.56, +2.20] at 5 s, 90 fills: neither supports nor contradicts by the frozen wording |
+| C11 | Forward read of three near-misses on 12-15 (BTC 4 bp chase, 8 bp chase pooled, XRP improve-maker) | 3 | 0 | 0.15 | XRP improve-maker −0.25¢ on 873 print fills, markout −0.55¢: closed. The two chase cells do not pass |
+| C17h | Forward read of C17's nearest cell on 12-15 | 1 | — (shape) | — | FAIL-SHAPE: 1 s −0.62¢, settlement −5.81¢ [−10.91, −0.50] |
+| C25, C25b | Forward read of the later-book value of the chase (12-15 03–07) | 4 predictions | — | — | BTC 150 ms zero as predicted; BTC 100 ms +1.2¢ at 1 s, 0 at 5 s (prediction missed); ETH 8 bp repeats by the later book (+2.9¢ at 5 s) and loses 22¢ at settlement on 19 fills |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
-**Totals: 637 pre-registered cells, about 32 expected to clear by chance at 5% each, 11 cleared a dev or
+**Totals (C1 to C28 without the forward reads): 637 pre-registered cells, about 32 expected to clear by chance at 5% each, 11 cleared a dev or
 in-sample bar** (C3 6, C20 2, C8X 1, C13 legacy 1, C23 1), fewer than chance alone would give. None survived its
 second look (holdout, second implementation, or the later-book measure). Outside the count: the later-book
 re-reads of C8's 56 cells, of C12 and C13, and the 100 ms forecast, none pre-registered; C25/C25b forward reads.
@@ -1287,7 +1293,8 @@ orders a cell; legacy 12-13 beside it. Rows at this box's latency (175 ms) and a
   less adverse. Settlement was negative or flat on all five legacy days. The one thing that differs on NEX is the
   30 s markout, on one day.
 - One forward read is frozen (`frozen/C17h_plan.json`): the D 0, 0.25 bp, 175 ms cell on 12-15 00:00–07:00, read once
-  after the final chain. Result below under "C17h".
+  after the final chain. Result: FAIL-SHAPE (157 fills, 1 s −0.62¢, 30 s −2.63¢, settlement −5.81¢ [−10.91, −0.50]);
+  see "Forward reads on 2026-12-15". C17 is closed.
 
 ### C18. The same maker, quoting only the side the depth leans to (BTC 5m and 15m)
 
@@ -1663,30 +1670,43 @@ Numbering as in `~/briefs/brief-1214-nex-retest.md`. "Closed" = tonight's NEX da
 |---|---|---|---|
 | 1 | R-D3 BTC 8 bp (FAK at the seen price) | **closed** as built | quote alive at our match 9% ± 4 (47 signals); C1: fills are the losing half. With a 10¢ limit: 21 fills, −2.3¢ ± 15 at settlement; by the book 1 s and 5 s later +0.2¢ and −0.8¢ on 16 fills (C24 table): nothing there |
 | 2 | R-D3 BTC 4 bp | **closed** from this box; chase variant = candidate 1 for a faster match | 16% alive; 3¢ limit −6.2¢; 10¢ limit: zero by the book 1 s later (+0.2¢ ± 0.4), +3.2¢ if matched 50 ms sooner. The old engine paid +9¢ at our latency |
-| 3 | R-D3 ETH/SOL/XRP 4–8 bp | 4 bp **closed**; 8 bp: alts **closed** (−0.8¢ by the later book), ETH **cannot judge** (candidate 2) | 4 bp: nothing left at T+260 ms. 8 bp with a wide limit: +5 to +14¢ on 12-14 at any delay up to 30 s, which ten legacy days say is not an edge (C13) |
+| 3 | R-D3 ETH/SOL/XRP 4–8 bp | 4 bp **closed**; 8 bp: alts **closed** (−0.8¢ by the later book), ETH **cannot judge** (candidate 2: later book +3¢ at 5 s on both days, settlement −7.9¢ [−17.0, +1.3] on 84 fills) | 4 bp: nothing left at T+260 ms. 8 bp with a wide limit: +5 to +14¢ on 12-14 at any delay up to 30 s, which ten legacy days say is not an edge (C13) |
 | 4 | R3T late tail | legacy holdout **passed** (Part 0); on NEX **closed as built** | R3TN: the frozen evaluator on NEX hours fills 13–15% of attempts (82–90% before): 10 fills in 16 hours. P&L cannot be judged; the fill share can |
 | 5 | Lighter × Polymarket arb | **cannot judge** | no Lighter data read. Against: the BTC 15m book reaches this box 163 ms late at p90 in the median minute, 36% of minutes worse than 250 ms |
 | 6 | PF1 | **cannot judge** | same |
 | 7 | Lead-lag fair-value taker | **closed** from Dublin | B1: 59–86% of the move is in the BTC mid between T+200 and T+300 ms, our match is at T+276; C2: Polymarket does not lead Binance |
 | 8 | R-D2 late breakout | **cannot judge** | not run. Any taker now needs a limit several ¢ through the seen ask to fill at all |
 | 9 | M2 final-minute tail / OhioAI late tail | **closed** | C5, C10: the side the 60 s average favours wins 99–100% and its ask is ≤ 97¢ in 0–5% of cases |
-| 10 | F7i improve-maker with pulls | **cannot judge, expect closed** | pulls on Binance change nothing; strict fills lose 0.5–2.4¢; print fills on XRP 5m +2.2¢. A second implementation (C16c): 1 s markout −0.6 to 0.0¢, 5 s and 30 s negative, settlement through zero. Only a live post-only probe can settle it |
+| 10 | F7i improve-maker with pulls | **closed** (forward read C11 H3: 873 print fills, −0.25¢, 1 s markout −0.55¢) | pulls on Binance change nothing; strict fills lose 0.5–2.4¢; print fills on XRP 5m +2.2¢. A second implementation (C16c): 1 s markout −0.6 to 0.0¢, 5 s and 30 s negative, settlement through zero. |
 | 11 | Join-maker F3/F3i | **closed** | C3b: 0 of 90 cells, 1 s markout −0.9 to −2.3¢, BTC worst. C15 with an honest queue from the depth file: −2.1¢ |
 | 12 | Lighter L1 | **cannot judge** | not touched; Lighter did not change |
-| 13 | One-touch MM | **closed** from this box | C7, C3b, C15: a quote at the touch is filled when its level is eaten (−2¢ at 1 s). C15F: a 0.25 bp fair-value pull gets to −1.3¢ at this box's latency and −0.8¢ at zero latency. On BTC 15m the same rule is −0.6¢ at 1 s and positive at 30 s (C17): not closed there, not passed either |
+| 13 | One-touch MM | **closed** from this box | C7, C3b, C15: a quote at the touch is filled when its level is eaten (−2¢ at 1 s). C15F: a 0.25 bp fair-value pull gets to −1.3¢ at this box's latency and −0.8¢ at zero latency. On BTC 15m the same rule is −0.6¢ at 1 s and positive at 30 s (C17) on 12-14; on 12-15 −0.6¢ at 1 s, −2.6¢ at 30 s, settlement −5.8¢ (C17h): closed there too |
 | 14 | Two-sided quoter / martingale | **closed** | follows 11 and 13 |
 | 15 | Octopus copy | **cannot judge** | not tested. Note: fast takers now fill 150–500 ms after the move and 5–8¢ through, so a copied fill is later and dearer than before |
 | 16 | Wallet copy / front-running | **closed** | no dominant fast wallet (largest 869 shares, top eight −17 to +21¢/share); the maker set is unchanged |
 | 17 | Pascal × PM, Lighter TL1/LF1/CS1/HP1/TL1H | **cannot judge** | not touched |
 | 18 | Calibration deaths (about 20) | **stay closed; cannot be re-judged yet** | NEX calibration is ±5–15 points of noise on one day (B3); needs a week. "Sibling 15m/5m": the payoff bound holds (C9b). Any of these that compared spot with the boundary tick in the last minute used the wrong settlement price (60 s TWAP) |
 
-Reopened by tonight's data: **none outright**. Open pending a probe, expected to close: **10 on XRP**. Open pending NEX days (replay only), expected to close: **13 on BTC 15m** (C17). Open pending a faster match and days:
-**2 with a wide limit**. Open pending days: **3 on ETH at 8 bp**. Closed by a direct read: **4 as built**.
+Reopened by tonight's data: **none outright**. Closed by the forward reads on 12-15: **10 on XRP** (C11 H3) and **13 on BTC 15m** (C17h). Open pending a faster match and days:
+**2 with a wide limit**. Open pending days: **3 on ETH at 6–8 bp** (later-book value positive on both days, settlement −7.9¢ on 84 fills). Closed by a direct read: **4 as built**.
 Everything else stays where it was.
 
 ## 7. Housekeeping
 
 - **Start:** 2026-12-15 00:07 UTC. Disk 71 GB free of 145 GB; RAM 3.8 GB, 1.0 GB in swap; load 0.33.
+- **End:** 2026-12-15 07:20 UTC. Disk 69 GB free of 145 GB (never below 68 GB); RAM 2.3 GB used, 1.0 GB in swap
+  (as at the start); load 0.2. No process of mine is left running; my tmux sessions on `-L research` (`final`,
+  `pre`, the test sessions) have exited. `nex1214` and `overnight` are agent sessions and were left alone.
+- **Written:** `cache/` 662 MB at the end (gitignored; the peak was not measured, intermediates were deleted as
+  the night went, and free space moved by 2–3 GB in total, part of it the recorders' own writing); the branch adds
+  about 60 scripts, 45 frozen plans, one test file and this report. Nothing was written outside
+  `~/overnight-1214` except Claude's own session files and scratch directory.
+- **No recorder, shadow, timer or archive unit was touched.** No order, no signing, no account, no key file read.
+  `nex/nex_probe.py` was not run.
+- **No shadow was started** (Operator decision 2).
+- **Tests:** `tests/test_nex_overnight.py` (9 tests of the signal rule, fees, bootstrap, queue fill model and the
+  frozen files) passes with `~/shadow-venv/bin/python tests/test_nex_overnight.py`. `pytest`, `ruff` and `uv` are
+  not installed in the venv this brief allows, so the repository's lint and test gates were not run.
 - **Wrong-box check:** hostname `ip-172-31-25-97`, no `~/rd3-alt`. Correct box.
 - **Days read** (`~/shadow-rec` hour files unless stated; nothing under `~/hourly-rec`, no shadow logs or results,
   none of `~/rd3-res`, `~/mom-res`, `~/breakout-res`, nothing named `rd45`):
@@ -1712,6 +1732,7 @@ Everything else stays where it was.
 | C23, C23h | 12-14 08:05–24:00 (dev); 12-15 00:00–07:00 at the final read | contrast 12-09..12-14 06:00; holdout 11-20..12-03 (pm, bn, `~/dublin-retest/winners.csv`) |
 | B7 tables, C20 | 12-14 08:05–24:00 in-sample; 12-15 00:00–07:00 at the final read | in-sample 12-09..12-14 06:00; holdout 11-20..12-03 (pm files and `~/dublin-retest/winners.csv`, read-only) |
 | C11, C17h (forward reads) | 12-15 03:00–07:00 (C11), 00:00–07:00 (C11 H3, C17h) | none |
+| C25, C25b, C20/C23 NEX part, stream-delay table | 12-15 00:00–07:00 (forward window 03:00–07:00) | none |
 
 ### Deviations from the brief
 1. **Part 0 winners.** The frozen evaluator reads settlement winners from `~/dublin-retest/winners.csv`, which stops at
@@ -1753,8 +1774,7 @@ Everything else stays where it was.
 ### Operator decisions
 1. **Order probe (from A6), nothing run by me.** Six questions only a live 5-share order can answer are listed at the
    end of A6. Added tonight: (7) the price a marketable order with a 10¢ limit actually gets 150 ms after a ≥ 4 bp
-   Binance BTC move (candidate 1 assumes the top ask at match time); (8) how often a post-only quote one
-   tick inside the XRP 5m spread is filled by a taker rather than run over (the XRP improve-maker); (9) send-to-match time of a marketable order sent 5–40 s before a window starts (candidate 3).
+   Binance BTC move (candidate 1 assumes the top ask at match time); (8) dropped: the XRP improve-maker failed its forward read (C11 H3), no probe needed; (9) send-to-match time of a marketable order sent 5–40 s before a window starts (candidate 3).
 2. **No shadow, although one cell met the bar's wording.** C23 (2 bp, +3¢) on NEX 12-14: 113 fills, +9.9¢
    [+2.5, +17.1]. Against it: its legacy holdout failed (2,006 fills, −1.2¢ [−3.1, +0.6]); on NEX the fills are
    +1.0¢ ± 0.8 against the mid at the start, before a 1.25¢ fee; C20 passed the same way in-sample an hour earlier
