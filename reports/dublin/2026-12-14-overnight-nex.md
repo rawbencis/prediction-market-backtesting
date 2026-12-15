@@ -105,7 +105,8 @@ on this box + 3 ms + the taker hold. ± is one binomial standard error.
 
 - **BTC and ETH makers now reprice inside the taker hold.** The median pull time fell from 180–765 ms to 64–95 ms on
   5m. On BTC 5m 8 bp a Dublin order finds the quote 9% of the time (it was 92%).
-- **The 100 ms hold on 12-18 buys little:** +4 to +10 points of survival on BTC, +2 on ETH, nothing on alts.
+- **The 100 ms hold on 12-18 buys little:** +2 to +10 points of survival on BTC, +2 to +4 on ETH (one 74-signal cell
+  +10), 0 to +2 on most alt cells.
 - **Slow corners that remain (≥ 50% alive at our match):** DOGE (2 and 4 bp, both timeframes), SOL and XRP at 2–4 bp,
   BTC 15m 2 bp (52%), ETH 15m 2 bp (57%). They are slow because nobody races for them; see C1 for what a fill there is worth.
 - Fewer quotes are removed by another taker than before on BTC 5m (45% → 23–27% at 4–8 bp); most are cancelled.
@@ -132,7 +133,7 @@ Binance trade that completes the move; brackets = share of the T−1 s…T+1 s m
   what the 500 ms build-up of the move itself explains. The repricing happens between T+50 and T+300 ms and is over by
   T+500 ms. Before NEX it took more than a second.
 - On alts 40–45% is done by T+0 in both regimes: the alt books follow BTC, and the alt's own Binance trade is late.
-- The one-second move after a BTC signal is 2.5–4 times larger on NEX (one day; volatility differs between the samples).
+- The one-second move after a BTC signal is about 2 to 4 times larger on NEX (one day; volatility differs between the samples).
 
 ### B3. Who earns now
 
@@ -159,7 +160,7 @@ All taker prints, settled, per share (share-weighted; 90% CI by window bootstrap
   lose at settlement after fees (BTC 5m −1.07¢).
 - No settlement number on NEX is distinguishable from zero on one day; every NEX interval contains 0.
 - **Calibration (the check for the ~20 calibration families).** Legacy, BTC, cells with ≥ 1M shares: taker win rate minus
-  price paid is within ±2 points in 21 of 24 cells (worst +6.5). On NEX the same table swings ±5 to ±15 points in the
+  price paid is within ±2 points in all 18 cells. On NEX the same table swings ±5 to ±15 points in the
   mid-price cells, with 20k–550k shares per cell from 192 windows: that is one day's noise, not a finding.
   **It cannot be judged to 1–2 points yet.** It needs about a week of NEX data.
 
@@ -267,7 +268,7 @@ touch leaves us or on an adverse Binance move; placements and cancels land C ms 
 
 At 5, 10 and 20 s before the end, if the Chainlink price is ≥ D bp from the strike, buy the leading token if its
 ask ≤ 97¢ (BTC 5m). On NEX the leader wins 94–99% of the time, but its ask is ≤ 97¢ in only 4–8% of windows:
-5–14 fills in 16 hours, nets from −2.1¢ to +1.5¢ with intervals ±6¢. Legacy hours the same (3–7 fills). **Too thin to
+5–14 fills in 16 hours, nets from −4.9¢ to +1.5¢ with intervals of ±1 to ±13¢. Legacy hours the same (0–7 fills). **Too thin to
 measure and too thin to matter.** 0 of 9.
 
 ### C6. Stream stalls (frozen/C6_plan.json, own idea)
