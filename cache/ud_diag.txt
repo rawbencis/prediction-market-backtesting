@@ -1,0 +1,19 @@
+hype 2bp signals 574 fills 321
+spread seen c: median 4.0 mean 7.2 p90 10.0
+spread at match c: median 3.0 mean 6.3 p90 8.0
+spread 1 s later c: median 3.0 mean 5.3 p90 7.0
+fav mid at match - ask paid c: mean -3.14; fav mid 1 s later - fav mid at match c: mean 0.39 median 0.00
+       up    b0    a0     b     a    b1    a1  seen  ask_m    mid1
+3   False  2000  2100  2100  2300  1900  2100  8000   7900  8000.0
+4    True  2100  2600  2400  2600  2000  2200  2600   2600  2100.0
+5   False  1900  2000  1800  1900  1700  1800  8100   8200  8250.0
+6   False  1600  1700  1500  1600  1100  1300  8400   8500  8800.0
+7    True  1500  1800  1300  1800  1800  2100  1800   1800  1950.0
+10   True  2300  2600  2600  2700  2300  2600  2600   2700  2450.0
+11  False  1600  2300  1800  2000  1800  2000  8400   8200  8100.0
+13  False  1700  5500  1700  5500  1700  5500  8300   8300  6400.0
+15  False  7400  7600  7300  7500  7200  7400  2600   2700  2700.0
+16  False  7300  7500  7200  7400  7600  7800  2700   2800  2300.0
+17   True  7900  8100  7900  8100  8300  8700  8100   8100  8500.0
+18   True  8500  8700  8500  8700  8400  8500  8700   8700  8450.0
+share of fills with spread at match > 10c: 8%
