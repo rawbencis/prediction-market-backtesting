@@ -186,7 +186,7 @@ def report(p):
     p = Path(p)
     L = pd.concat([pd.read_csv(f) for f in sorted(p.glob("look-*.csv"))], ignore_index=True)
     T = pd.concat([pd.read_csv(f) for f in sorted(p.glob("trig-*.csv")) if f.stat().st_size > 5], ignore_index=True)
-    L, T = L[L.reg != "pause"].copy(), T[T.reg != "pause"].copy()
+    L, T = L[(L.reg != "pause") & (L.tw > 0)].copy(), T[T.reg != "pause"].copy()  # tw == 0: a window's rows spilling into the next hour file
     for x in (L, T):
         x["regime"] = np.where(x.reg == "legacy", "legacy", "nex")
         x["group"] = x.asset.map(GROUP)

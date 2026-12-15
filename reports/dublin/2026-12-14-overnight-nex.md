@@ -172,6 +172,11 @@ and one IP), and how often stalls happen over a normal day (see the recorded tab
   transit is 8–10 ms as before, a stalled market's frames arrive seconds after their timestamps while REST shows the
   later state, and the REST snapshot's own timestamp is 15–25 ms before receipt. The docs do not say which clock it is.
 
+**Settlement is on 60-second averages (found in C9).** "Up" wins if the 60 s TWAP of the Chainlink stream at the end
+is ≥ the 60 s TWAP at the start (`…-usd-twap-60s-streams`). This is in the market text on legacy days too (checked
+12-10), so it is not a NEX change, but nothing in tonight's first scripts used it. The mean of the recorder's 1/s
+Chainlink ticks over the 60 s ending at the boundary reproduces the published strike to about 1 bp.
+
 ### A6. The taker delay, from public data
 
 Age of the touch a print hit (exchange ms since that side's best price became at least as good as the print price),
@@ -456,6 +461,8 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C7 | Post-only bid on the favoured token right after a Binance move | 46 | 0 | 2.3 | Whoever sells to us then is right |
 | C3c | Improve-maker with a Binance pull | 72 | 0 | 3.6 | Strict fills mark out −0.6 to −1.7¢; XRP 5m is the open cell |
 | C8 | Chase taker: the C1 signal with a 3–10¢ limit | 54 | 0 | 2.7 | Fills come back, the edge is not measurable on 18 hours |
+| C9b | Nested strikes: 15m market + its last 5m market, basket that pays ≥ 1 | 9 | 0 | 0.45 | The bound holds 99.9% of the time; 13 triggers on NEX |
+| C10 | Last 5–20 s with the contract's 60 s TWAP arithmetic | 36 | 0 | 1.8 | Winner known 99–100%, and priced: ask ≤ 97¢ in 0–5% |
 
 ### C1. Slow corners (frozen/C1_plan.json)
 
@@ -640,6 +647,59 @@ it is inside the limit. Data: NEX 12-14 08:05 to 12-15 02:00, 5,141 signals.
 - **Deciding number:** BTC 5m, 4 bp, 10¢ limit needs about 1,500 fills for an interval of ±1.7¢, about 10 NEX days at
   the rate seen (145 fills in 18 hours). It is the rule a Tokyo box would improve most: the signal there is
   ~100 ms earlier, which is most of the hold.
+
+### C9 / C9b. Nested strikes (frozen/C9_plan.json void, frozen/C9b_plan.json; own idea)
+
+The 15m window E and the 5m window E+600 of one asset end at the same instant on the same price. If the 5m strike is
+above the 15m strike, UP-15m + DOWN-5m pays at least 1 (2 when the end lands between the strikes); the mirror basket
+otherwise. A basket bought under 100¢ after fees cannot lose if both legs fill.
+
+- **C9 as first frozen is void, and the reason is a finding for Part A.** I took the strike to be the Chainlink tick at
+  the window start. 31 of 2,500 baskets then paid 0, which the bound forbids. **The contract's start and end prices are
+  60-second TWAPs** (market text; Gamma `eventMetadata.priceToBeat` / `finalPrice`; the BTC and SOL texts were checked).
+  On one SOL window the boundary tick was 11 bp from the published strike with the ordering reversed; the mean of our
+  1/s ticks over the 60 s ending at the start was within 0.7 bp. Every wrong-ordering window had triggered: the
+  "cheap baskets" were my strike error, and the market was right each time.
+- **C9b** (strike = 60 s mean of recorded ticks, windows with strikes closer than 2 bp skipped, nothing else changed,
+  frozen after seeing the void table): **0 of 2,284 baskets pay 0**; 37% pay 2.
+
+| regime | group | 15m windows | basket ask < 100¢ after fees at any moment | share of time | rule triggers (EDGE 0) | both legs filled | one leg | net ¢/share |
+|---|---|---|---|---|---|---|---|---|
+| legacy | BTC | 397 | 6.5% | 0.04% | 26 | 7 | 18 | +4.80 [−7.39, +16.99] |
+| legacy | ETH | 379 | 0.5% | 0.00% | 2 | 1 | 1 | — |
+| legacy | SOL/XRP/DOGE | 1,171 | 1.5% | 0.01% | 17 | 4 | 12 | −12.85 |
+| NEX | BTC | 67 | 1.5% | 0.02% | 2 | 0 | 2 | — |
+| NEX | ETH | 68 | 0.0% | 0.00% | 0 | — | — | — |
+| NEX | SOL/XRP/DOGE | 202 | 4.0% | 0.10% | 11 | 1 | 7 | +0.05 |
+
+- **The makers enforce the bound.** The basket is under 100¢ for 0.00–0.10% of the time; the median window never gets
+  below 112–120¢. Of 60 triggers over all days, 13 filled both legs (all profitable, most by under 1¢/share); the
+  other fills are single legs, which are plain directional bets (±50¢). 0 of 9 cells; nothing to shadow.
+- Days read: 12-09 18:00 to 12-15 01:00, all five assets, 5m and 15m books, Chainlink ticks from `~/feeds-rec`.
+
+### C10. Last seconds with the TWAP arithmetic (frozen/C10_plan.json; own idea, from C9)
+
+With s seconds left, (60 − s)/60 of the final average is already fixed, so the result flips only if the remaining
+ticks average 60/s times the gap away. Rule: at 20, 10, 5 s before the end, from ticks received by then, buy the side
+the average favours if the required move of the remaining ticks is ≥ R bp (2, 5, 10) and its ask is ≤ 97¢.
+
+| regime | group | s left | R bp | decisions | favoured side wins | ask ≤ 97¢ | fills | when spot points the other way: n / wins |
+|---|---|---|---|---|---|---|---|---|
+| NEX | BTC 5m | 20 | 2 | 205 | 100.0% | 4.9% | 7 | 6 / 100% |
+| NEX | BTC 5m | 5 | 2 | 196 | 100.0% | 1.0% | 1 | 8 / 100% |
+| NEX | alts 5m | 20 | 2 | 558 | 99.5% | 3.4% | 14 | 15 / 100% |
+| NEX | alts 5m | 5 | 5 | 721 | 99.6% | 0.4% | 2 | 40 / 100% |
+| legacy | BTC 5m | 20 | 2 | 1,160 | 99.6% | 2.0% | 20 | 22 / 91% |
+| legacy | alts 5m | 20 | 2 | 3,202 | 99.3% | 2.7% | 75 | 89 / 99% |
+| legacy | alts 5m | 5 | 5 | 4,408 | 99.8% | 0.3% | 7 | 225 / 100% |
+
+- **The arithmetic names the winner 99.3–100% of the time, including the cases where spot is on the other side of the
+  strike** (NEX alts 5m at 5 s: 40 such cases, 40 right).
+- **It is priced.** The favoured side's ask is ≤ 97¢ in 0–5% of decisions; the largest NEX cell has 14 fills. Where
+  there are enough fills to read (legacy alts 5m, 20 s, 75 fills) the net is −9.3¢ [−16.5, −2.1]: when the book
+  disagrees with my estimate of the average, the book is right. 0 of 36.
+- What it changes: any rule or calibration in the archive that compares **spot** with **the tick at the window
+  start** measures the wrong thing in the last minute (C5 above did; its conclusion stands because C10 replaces it).
 
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
