@@ -48,7 +48,7 @@ window-clustered one; it is not counted. Operator decision 2 has the detail.
 **Closed tonight:** tight-limit takers everywhere (C1, C4: the 8% that fill are the losers), Polymarket as a signal for
 Binance (C2), joining the touch as a maker with or without a Binance pull (C3b: 1 s markout −0.9 to −2.3¢ on strict
 fills), a queue-aware maker on BTC 5m with any pull this box can make (C15 to C15F: −1.3¢ at best), the same maker on the thin books (C16b: −1.1 to −2.4¢), a post-only bid after the move (C7), last-seconds favourites (C5, C10: priced at 98–99¢), stream-stall
-sniping (C6), the 15m/5m payoff bound (C9b: it holds 99.9% of the time), one Polymarket book as the signal for another (C19: −1.4 to −2.4¢).
+sniping (C6), the 15m/5m payoff bound (C9b: it holds 99.9% of the time), one Polymarket book as the signal for another (C19: −1.4 to −2.4¢), the favourite before the window starts (C20: passed in-sample, −1.5¢ on a 14-day holdout).
 
 
 
@@ -532,6 +532,25 @@ share-weighted; tiers by NEX maker shares, the same wallets in both regimes). Le
 - What this cannot show: what the mid-tier's cancels react to. C15 to C15F replay a resting maker with the 5-level
   depth file and get as far as −0.8¢ with an instant pull on Binance.
 
+### B7. Prints by age of the window, and before the start (`nex/b7_age.py`; 12-14 09:00–24:00 against 12-13)
+
+Share-weighted markout of the resting side on BTC 5m prints (print price 10–90¢):
+
+| window age | NEX shares | NEX 1 s ¢ | NEX 5 s | legacy shares | legacy 1 s ¢ | legacy 5 s |
+|---|---|---|---|---|---|---|
+| before start (up to 45 s) | 307,000 | +0.24 | +0.11 | 231,000 | +0.17 | +0.14 |
+| 0–5 s | 150,000 | +0.08 | +0.05 | 89,000 | +0.67 | −0.02 |
+| 5–30 s | 691,000 | −0.05 | +0.06 | 665,000 | +0.92 | +0.39 |
+| 30–120 s | 1,881,000 | +0.17 | +0.27 | 1,772,000 | +0.78 | +0.58 |
+| 120–240 s | 1,850,000 | −0.11 | +0.11 | 1,774,000 | +0.75 | +0.56 |
+| 240–270 s | 239,000 | −0.46 | +0.10 | 237,000 | +1.55 | +1.77 |
+
+- The resting side's loss of margin on NEX is spread over the whole window, not one phase of it; the last minute
+  went from the best part for makers to the worst.
+- Before the start the book is one tick wide, trades about 1,700 shares a window, and makers keep +0.1 to +0.2¢
+  in both regimes. C20 tested the obvious taker rule there.
+- One day against one day; share-weighted means with no interval. Descriptive only.
+
 ### B5. In ten lines
 
 1. Makers on BTC and ETH got faster against Binance and quote tighter and larger (B1, A4); spread on BTC 5m is one tick.
@@ -576,6 +595,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C17 | The 0.25–0.5 bp fair-value-pull maker on BTC 15m (depth file) | 4 (at this box's latency) | 0 | 0.2 | 1 s markout −0.63¢, 30 s +0.29¢, settlement +5.4¢ [+0.9, +10.1] on 355 fills in the nearest cell; fails on the 1 s markout |
 | C18 | The C15F / C17 maker quoting only the side the 5-level depth leans to, BTC 5m and 15m | 4 (at this box's latency) | 0 | 0.2 | BTC 5m worse than unfiltered (−1.5 to −1.9¢ at 1 s); 15m 20–85 fills |
 | C19 | BTC 5m mid move (2–3¢ in 300 ms) → take the same side on BTC 15m | 4 | 0 | 0.2 | Fills 80–96%, net −1.4 to −2.4¢: the 15m book has already moved |
+| C20 | Buy the BTC 5m favourite 2–10 s before its window starts (strike TWAP still forming) | 4 | 0 on the holdout (2 in-sample) | 0.2 | In-sample +3.8¢ [+0.5, +7.0]; 14-day legacy holdout −1.5¢ [−3.7, +0.7] on 1,381 fills |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -1125,6 +1145,40 @@ the 15m book has already moved when the 5m move is visible here. One Polymarket 
 anything this box can use, before or after NEX. Larger 5m moves lose more, which is what buying after the move at
 a price that already contains it looks like.
 
+### C20. Buy the favourite before the window starts (own idea; **in-sample pass, holdout fail**)
+
+The recorder holds each 5m book from 45 s before its window starts, and it trades then (BTC: 12,000 prints and
+307,000 shares before start on 12-14, mids from 36 to 63¢ in the last ten seconds). The strike is a 60 s TWAP that
+is still forming, so a move in the last minute leaves spot beyond the strike at the start. A descriptive table
+(`nex/b7_prestart.py`: the book 30, 10 and 2 s before start against the result, 12-09..12-14) showed the BTC
+favourite at 56–65¢ winning 64–67% on legacy days. I froze a rule after seeing that table, said so in the plan,
+and named 14 earlier legacy days as a holdout.
+
+Rule: S seconds before start, if the favourite's seen ask is in the range, buy 5 shares at the seen ask + 1¢;
+match 153 ms later at the exchange-time ask. Fee 0.05·p(1−p). BTC 5m only.
+
+| data | S | seen ask ¢ | fills | fill share | paid ¢ | favourite won | net ¢/share [90% CI] | days positive |
+|---|---|---|---|---|---|---|---|---|
+| in-sample, legacy 12-09..12-14 06:00 | 10 | (56, 65] | 561 | 98% | 59.9 | 64.9% | +3.77 [+0.46, +7.04] | 5 of 6 |
+| in-sample, legacy | 10 | (56, 75] | 634 | 97% | 60.9 | 65.5% | +3.39 [+0.26, +6.49] | 4 of 6 |
+| in-sample, legacy | 2 | (56, 65] | 599 | 96% | 60.2 | 62.1% | +0.74 [−2.46, +4.14] | 4 of 6 |
+| in-sample, legacy | 2 | (56, 75] | 747 | 97% | 61.9 | 64.7% | +1.61 [−1.28, +4.50] | 4 of 6 |
+| in-sample, NEX 12-14 | 10 | (56, 65] | 72 | 97% | 60.1 | 68.1% | +6.76 [−2.44, +15.29] | 1 of 1 |
+| in-sample, NEX 12-14 | 10 | (56, 75] | 85 | 98% | 61.2 | 69.4% | +7.00 [−1.36, +15.00] | 1 of 1 |
+| **holdout, legacy 11-20..12-03** (read once) | 10 | (56, 65] | 1,381 | 97% | 60.0 | 59.7% | **−1.50 [−3.68, +0.69]** | 5 of 14 |
+| **holdout** | 10 | (56, 75] | 1,570 | 97% | 61.1 | 60.3% | −1.92 [−3.93, +0.08] | 3 of 14 |
+| **holdout** | 2 | (56, 65] | 1,529 | 96% | 60.3 | 60.8% | −0.63 [−2.69, +1.35] | 5 of 14 |
+| **holdout** | 2 | (56, 75] | 1,895 | 96% | 61.9 | 62.0% | −1.14 [−2.94, +0.75] | 5 of 14 |
+
+**0 of 4 on the holdout.** On 3,902 unseen windows the favourite at 60¢ wins 60%: the pre-start book prices the
+forming strike correctly and the taker pays the fee. The in-sample pass was the table I had looked at. Two cells
+"cleared" in-sample with intervals above zero and six days; that is what a selected bucket looks like, and it is
+the reason nothing tonight without a holdout is called more than a candidate.
+
+- What is real in it: pre-start orders fill (96–98% at the seen ask + 1¢). Quotes do not run from a taker there.
+- The other four assets lose on both sides before the start (spreads 3–8¢); not tested as a rule.
+- The NEX 12-15 hours for this rule are read once at the end, as the plan says, for the sign only.
+
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
 - **C1 / C4:** 5,211 signals (was 4,595 on 12-14 alone). Still 0 of 30, and no cell with its interval above zero.
@@ -1193,6 +1247,7 @@ Everything else stays where it was.
 | C15, C15L, C15Q, C15F, C17, C18 (`~/feeds-rec/pmbook`) | 12-14 09:00–24:00 | C15, C15Q: 12-13 09:00–24:00; C17: 12-09..12-13 09:00–24:00 |
 | C16b, C16c | 12-14 09:00–24:00 | none |
 | C19 | 12-14 08:05–24:00 | 12-12, 12-13 |
+| B7 tables, C20 | 12-14 08:05–24:00 in-sample; 12-15 00:00–07:00 at the final read | in-sample 12-09..12-14 06:00; holdout 11-20..12-03 (pm files and `~/dublin-retest/winners.csv`, read-only) |
 | C11, C17h (forward reads) | 12-15 03:00–07:00 (C11), 00:00–07:00 (C11 H3, C17h) | none |
 
 ### Deviations from the brief
