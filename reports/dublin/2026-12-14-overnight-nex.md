@@ -126,6 +126,30 @@ about three times a second on BTC 5m. The price comparison above says the gaps d
 What the data cannot show: whether other participants see the same stalls (the three sockets were all from this box
 and one IP), and how often stalls happen over a normal day (see the recorded table below for 12-14).
 
+**Recorded rows, per market (`nex/scan.py`, 12-09..12-14; lag per market-minute, median minute and in brackets the worst 10% of minutes):**
+
+| market | regime | market-minutes | rows/min | p50 lag ms | p90 lag ms | minutes with p90 > 250 ms | p90 > 1 s | stalled minutes (p10 > 1 s) |
+|---|---|---|---|---|---|---|---|---|
+| all ten | legacy | 75,558 | 500–3,900 | 9 (12–14) | 16–19 (28–30) | 0.0–0.1% | 0.0–0.1% | 0.000% |
+| BTC 5m | NEX | 900 | 14,668 | 28 (208) | 211 (937) | 44.7% | 8.9% | 0.7% |
+| BTC 15m | NEX | 900 | 6,432 | 23 (160) | 163 (519) | 35.7% | 0.9% | 0.1% |
+| ETH 5m | NEX | 900 | 4,218 | 12 (103) | 114 (403) | 22.6% | 1.2% | 0.0% |
+| ETH 15m | NEX | 900 | 2,016 | 14 (131) | 135 (455) | 27.8% | 1.6% | 0.3% |
+| SOL 5m | NEX | 900 | 2,089 | 11 (87) | 96 (383) | 20.7% | 2.0% | 0.2% |
+| XRP 5m | NEX | 900 | 1,527 | 11 (96) | 101 (381) | 21.1% | 1.6% | 0.6% |
+| DOGE 5m | NEX | 900 | 1,268 | 11 (91) | 101 (408) | 21.3% | 2.2% | 0.6% |
+
+- **Is the lag a burst queue? Yes, mostly.** Mean lag by top-of-book rows in the same second of the same market, BTC 5m
+  on NEX: 18 ms at 1 row/s, 35 ms at 6–20, 87 ms at 21–50, 115 ms at 51–200, 208 ms above 200 rows/s. Legacy: 12–15 ms
+  at every rate. The quiet markets are late too when BTC is busy (60–90 ms at their own low rates), so part of the
+  queue is shared upstream of the market.
+- By hour on 12-14 the share of late market-minutes (p90 > 250 ms) ran 1% (09h), 24–59% (10h–14h), 13–18% after the
+  15:00 maintenance (15h–17h), 20–31% (18h–23h).
+- **Stalls were rare on 12-14** (14 episodes of 2–3 minutes, all after 20:00, 0.3% of market-minutes) and common in the
+  first hour of 12-15 (12 of 46 BTC 5m minutes in the live test). One evening is not a rate.
+- Per connection: the recorder does not store which socket a row came from, so this cannot be recovered from the
+  files; the live test above is the per-connection evidence.
+
 ### A3. Timestamps and print-to-book alignment
 
 | day:hour | market | prints | matched to a book change | offset print − book row, p10 / p50 / p90 / p99 (ms) | offset = 0 | a book row exists at the print's own ms |
@@ -174,12 +198,47 @@ NEX 12-14 against legacy 12-09..12-14 06:00:
   another wallet sent at T − 100 ms; (4) the fee actually charged against the schedule, since prints now show 0;
   (5) whether `GET /book` and the match agree at the same instant; (6) the per-signer rate limit in force.
 
+### A4. Book dynamics, legacy against NEX
+
+Exchange-time weighted, with 120–300 s left (the full table by time-left bucket is `cache/scan/report.txt`).
+Legacy = 126 hours, NEX = 16 hours. "Two-sided" = both a bid and an ask on the UP token; the rest of the time one side
+is empty because the price sits at an extreme.
+
+| market | regime | two-sided | spread ¢ | bid / ask size at the touch | best-price changes / min | top-of-book rows / s |
+|---|---|---|---|---|---|---|
+| BTC 5m | legacy | 98.6% | 1.29 | 1,205 / 1,180 | 164 | 84 |
+| BTC 5m | NEX | 97.1% | 1.00 | 1,505 / 1,456 | 147 | 301 |
+| BTC 15m | legacy | 92.3% | 0.96 | 642 / 626 | 205 | 59 |
+| BTC 15m | NEX | 90.5% | 0.79 | 904 / 872 | 155 | 105 |
+| ETH 5m | legacy | 98.5% | 1.38 | 143 / 143 | 426 | 51 |
+| ETH 5m | NEX | 97.6% | 1.07 | 221 / 215 | 387 | 83 |
+| ETH 15m | legacy | 93.4% | 1.16 | 129 / 132 | 296 | 23 |
+| ETH 15m | NEX | 90.5% | 0.94 | 139 / 109 | 330 | 25 |
+| SOL 5m | legacy | 98.8% | 1.87 | 68 / 67 | 607 | 29 |
+| SOL 5m | NEX | 98.8% | 1.50 | 89 / 104 | 668 | 34 |
+| XRP 5m | legacy | 98.8% | 2.19 | 51 / 51 | 605 | 26 |
+| XRP 5m | NEX | 98.7% | 2.15 | 42 / 42 | 735 | 27 |
+| DOGE 5m | legacy | 98.7% | 3.05 | 26 / 26 | 608 | 22 |
+| DOGE 5m | NEX | 99.0% | 3.34 | 42 / 46 | 699 | 22 |
+
+- **BTC and ETH got tighter and deeper:** BTC 5m spread 1.29¢ → 1.00¢ (one tick), touch size +25%; ETH 5m 1.38¢ → 1.07¢,
+  touch size +50%. In the last minute the BTC 5m spread went from 1.8–2.1¢ to 1.0¢.
+- **3.6 times more top-of-book updates on BTC 5m (84 → 301 per second) at the same number of price changes** (164 →
+  147 per minute): the extra traffic is size churn at unchanged prices. That traffic is what queues on our sockets.
+- SOL tightened a little (1.87¢ → 1.50¢); XRP and DOGE did not change. Alt touches are 40–100 shares against
+  1,500 on BTC.
+- How long a best price lasts did not change much (BTC 5m: 43% under 100 ms before, 43% after; ETH 5m 57% → 60%); on
+  DOGE/XRP the share under 10 ms rose from 19–20% to 25–28%.
+- Time with no book at all is 0.0% in both regimes. The scan's "empty" bucket shows 0.8–1.1% on NEX BTC 5m; those rows
+  are the recorder's dropped-connection markers (586 drops on 12-14 against 24–63 a day before), not an empty book.
+
 ### A5. Fees, minimum size, tick, as observed
 
 - Hourly `clob-market` lines in the recorder log are identical before and after the cut-over: `mos` 5, `mts` 0.01, `itode`
   true, `fd.r` 0.05 on BTC 5m, rewards min size 50 / max spread 4.5¢. Gamma: `orderMinSize` 5, tick 0.01.
-- `fee_rate_bps` is 0 on 100% of NEX prints and the transaction hash is empty on 100% (legacy prints carried both).
-  The fee therefore has to be computed from the schedule; the Data API census still carries a fee per taker fill.
+- `fee_rate_bps` is 0 on 100% of NEX prints. It was also 0 on 100% of legacy prints 12-09..12-14, so the field never
+  told us the fee. The transaction hash is empty on 100% of NEX prints and on 0% of legacy prints.
+  The fee has to be computed from the schedule; the Data API census still carries a fee per taker fill.
 - Nothing observed contradicts the fee table. No rebate is assumed anywhere in this report.
 
 ## 4. Part B — how participants react
@@ -278,7 +337,33 @@ All taker prints, settled, per share (share-weighted; 90% CI by window bootstrap
   mid-price cells, with 20k–550k shares per cell from 192 windows: that is one day's noise, not a finding.
   **It cannot be judged to 1–2 points yet.** It needs about a week of NEX data.
 
-(B2, B4 and B5 follow below once the census and scan runs finish.)
+### B4. Volume and depth, before and after
+
+Prints per recorded hour (`tr` rows; legacy 126 hours 12-09..12-14 06:00, NEX 16 hours). Depth is in A4.
+
+| market | regime | prints / h | shares / h | $ / h | print lag p50 / p90 ms |
+|---|---|---|---|---|---|
+| BTC 5m | legacy | 15,955 | 545,746 | 283,753 | 9 / 12 |
+| BTC 5m | NEX | 32,474 | 532,378 | 281,591 | 50 / 770 |
+| BTC 15m | legacy | 2,776 | 107,399 | 54,569 | 9 / 12 |
+| BTC 15m | NEX | 4,541 | 96,195 | 50,344 | 12 / 308 |
+| ETH 5m | legacy | 2,263 | 37,719 | 20,165 | 9 / 12 |
+| ETH 5m | NEX | 2,953 | 38,470 | 21,084 | 12 / 253 |
+| ETH 15m | legacy | 884 | 16,572 | 8,646 | 9 / 12 |
+| ETH 15m | NEX | 1,071 | 14,123 | 7,531 | 16 / 323 |
+| SOL 5m | legacy | 1,073 | 15,471 | 8,408 | 9 / 11 |
+| SOL 5m | NEX | 1,189 | 13,794 | 7,217 | 10 / 207 |
+| XRP 5m | legacy | 765 | 10,216 | 5,675 | 9 / 11 |
+| XRP 5m | NEX | 815 | 7,204 | 3,852 | 11 / 213 |
+| DOGE 5m | legacy | 405 | 4,023 | 2,228 | 9 / 11 |
+| DOGE 5m | NEX | 405 | 3,451 | 1,900 | 10 / 179 |
+
+- **Dollar volume did not move on BTC or ETH** (BTC 5m $284k → $282k per hour). XRP 5m fell by a third, SOL and DOGE 5m
+  by about 15%; one day, different hours of the week (12-14 was a Monday; the legacy days include a weekend).
+- BTC 5m is 93% of the dollar volume of the five 5m markets. The slow corners of B1 (SOL, XRP, DOGE) trade $2–7k an hour.
+- Prints reach this box late too: BTC 5m print lag p90 770 ms against 12 ms before.
+
+(B2 and B5 follow below once the census runs finish.)
 
 ## 5. Part C — niches tested
 
