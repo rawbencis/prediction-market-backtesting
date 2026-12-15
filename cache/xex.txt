@@ -1,0 +1,60 @@
+2.32 h, 3,047,547 rows; BP 4
+
+| venue | stream | rows | receipt - venue time ms: p5 (used as the quiet-time delay) | p50 | p90 | p99 |
+|---|---|---|---|---|---|---|
+| Binance | best bid/ask mid | 170,130 | 104 | 114 | 148 | 340 |
+| Binance | trades | 396,361 | 101 | 107 | 191 | 254 |
+| Binance | raw trades | 932,980 | 101 | 104 | 126 | 221 |
+| OKX | best bid/ask mid | 27,217 | 130 | 132 | 203 | 570 |
+| OKX | trades | 826,301 | 131 | 143 | 402 | 862 |
+| Bybit | best bid/ask mid | 43,389 | 103 | 106 | 123 | 164 |
+| Bybit | trades | 579,929 | 105 | 109 | 130 | 213 |
+| Hyperliquid | best bid/ask mid | 9,668 | 321 | 424 | 580 | 781 |
+| Hyperliquid | trades | 61,566 | 326 | 435 | 638 | 977 |
+
+Clock: receipt. Reference: Binance USD-M aggTrade signal (208 signals, 90 an hour). Lead = reference time minus the other series' time, ms; positive = the other fires first.
+| other series | its signals | reference signals matched | lead p10 | p25 | p50 | p75 | p90 | other first by >= 20 ms | by >= 50 ms | of its signals, followed by a Binance signal within 2 s | of its signals that are >= 20 ms early or unmatched: followed by Binance | Binance signals it announces >= 20 ms early |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Binance best bid/ask mid | 177 | 172 of 208 | -85 | -49 | -27 | -9 | +2 | 3% | 3% | 97% | 55% (11) | 3% |
+| Binance raw trades | 211 | 207 of 208 | -21 | -9 | +0 | +4 | +14 | 7% | 2% | 98% | 79% (19) | 7% |
+| OKX best bid/ask mid | 208 | 145 of 208 | -371 | -241 | -122 | -30 | +52 | 13% | 10% | 70% | 23% (82) | 9% |
+| OKX trades | 220 | 148 of 208 | -292 | -234 | -105 | -19 | +68 | 16% | 14% | 67% | 23% (95) | 11% |
+| Bybit best bid/ask mid | 187 | 147 of 208 | -130 | -39 | -10 | +23 | +82 | 27% | 16% | 79% | 49% (79) | 19% |
+| Bybit trades | 196 | 146 of 208 | -140 | -30 | -8 | +23 | +78 | 29% | 16% | 74% | 46% (92) | 20% |
+| Hyperliquid best bid/ask mid | 167 | 86 of 208 | -1421 | -1268 | -1113 | -871 | -643 | 3% | 3% | 52% | 4% (83) | 1% |
+| Hyperliquid trades | 206 | 93 of 208 | -1541 | -1293 | -1053 | -828 | -515 | 5% | 5% | 45% | 3% (117) | 2% |
+
+Clock: arrival. Reference: Binance USD-M aggTrade signal (209 signals, 90 an hour). Lead = reference time minus the other series' time, ms; positive = the other fires first.
+| other series | its signals | reference signals matched | lead p10 | p25 | p50 | p75 | p90 | other first by >= 20 ms | by >= 50 ms | of its signals, followed by a Binance signal within 2 s | of its signals that are >= 20 ms early or unmatched: followed by Binance | Binance signals it announces >= 20 ms early |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Binance best bid/ask mid | 179 | 176 of 209 | -17 | -6 | -4 | -3 | -3 | 1% | 1% | 98% | 40% (5) | 1% |
+| Binance raw trades | 209 | 209 of 209 | +1 | +1 | +1 | +1 | +1 | 1% | 0% | 100% | 100% (2) | 1% |
+| OKX best bid/ask mid | 194 | 142 of 209 | -126 | -40 | -26 | +0 | +76 | 18% | 14% | 73% | 33% (78) | 12% |
+| OKX trades | 214 | 151 of 209 | -112 | -36 | -23 | +6 | +84 | 21% | 16% | 71% | 33% (94) | 15% |
+| Bybit best bid/ask mid | 189 | 148 of 209 | -89 | -20 | -7 | +17 | +70 | 24% | 15% | 78% | 46% (76) | 17% |
+| Bybit trades | 199 | 146 of 209 | -140 | -15 | +1 | +24 | +75 | 26% | 14% | 73% | 42% (91) | 18% |
+| Hyperliquid best bid/ask mid | 153 | 77 of 209 | -1182 | -1006 | -873 | -685 | -463 | 4% | 4% | 50% | 4% (79) | 1% |
+| Hyperliquid trades | 198 | 89 of 209 | -1256 | -1043 | -814 | -628 | -261 | 6% | 6% | 45% | 4% (114) | 2% |
+Clock: receipt. Reference: Binance USD-M aggTrade signal (933 signals, 402 an hour). Lead = reference time minus the other series' time, ms; positive = the other fires first.
+| other series | its signals | reference signals matched | lead p10 | p25 | p50 | p75 | p90 | other first by >= 20 ms | by >= 50 ms | of its signals, followed by a Binance signal within 2 s | of its signals that are >= 20 ms early or unmatched: followed by Binance | Binance signals it announces >= 20 ms early |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Binance best bid/ask mid | 937 | 873 of 933 | -40 | -22 | -10 | -1 | +9 | 5% | 2% | 93% | 43% (112) | 5% |
+| Binance raw trades | 928 | 908 of 933 | -10 | -1 | +0 | +3 | +19 | 9% | 4% | 98% | 81% (103) | 9% |
+| OKX best bid/ask mid | 977 | 687 of 933 | -311 | -178 | -39 | -0 | +172 | 21% | 17% | 70% | 32% (431) | 15% |
+| OKX trades | 968 | 684 of 933 | -298 | -140 | -31 | +10 | +181 | 23% | 19% | 70% | 35% (440) | 17% |
+| Bybit best bid/ask mid | 965 | 719 of 933 | -200 | -39 | -9 | +29 | +164 | 27% | 20% | 75% | 44% (442) | 21% |
+| Bybit trades | 967 | 715 of 933 | -193 | -31 | -1 | +34 | +157 | 30% | 21% | 74% | 47% (470) | 23% |
+| Hyperliquid best bid/ask mid | 779 | 482 of 933 | -1574 | -1224 | -996 | -781 | -266 | 7% | 7% | 61% | 9% (332) | 4% |
+| Hyperliquid trades | 829 | 483 of 933 | -1647 | -1303 | -1024 | -713 | -23 | 10% | 10% | 58% | 10% (389) | 5% |
+
+Clock: arrival. Reference: Binance USD-M aggTrade signal (934 signals, 403 an hour). Lead = reference time minus the other series' time, ms; positive = the other fires first.
+| other series | its signals | reference signals matched | lead p10 | p25 | p50 | p75 | p90 | other first by >= 20 ms | by >= 50 ms | of its signals, followed by a Binance signal within 2 s | of its signals that are >= 20 ms early or unmatched: followed by Binance | Binance signals it announces >= 20 ms early |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Binance best bid/ask mid | 946 | 888 of 934 | -5 | -4 | -4 | -3 | -2 | 1% | 1% | 94% | 17% (70) | 1% |
+| Binance raw trades | 930 | 928 of 934 | +1 | +1 | +1 | +1 | +1 | 0% | 0% | 100% | 60% (5) | 0% |
+| OKX best bid/ask mid | 983 | 699 of 934 | -195 | -43 | -30 | +2 | +175 | 22% | 19% | 71% | 36% (438) | 17% |
+| OKX trades | 974 | 697 of 934 | -189 | -44 | -26 | +10 | +185 | 24% | 20% | 71% | 38% (445) | 18% |
+| Bybit best bid/ask mid | 967 | 728 of 934 | -236 | -24 | -6 | +20 | +151 | 26% | 20% | 75% | 44% (425) | 20% |
+| Bybit trades | 969 | 725 of 934 | -200 | -21 | -2 | +26 | +151 | 27% | 20% | 75% | 45% (439) | 21% |
+| Hyperliquid best bid/ask mid | 771 | 487 of 934 | -1524 | -1089 | -875 | -686 | -347 | 7% | 7% | 63% | 9% (318) | 4% |
+| Hyperliquid trades | 819 | 485 of 934 | -1636 | -1218 | -875 | -635 | -18 | 10% | 10% | 59% | 11% (376) | 5% |
