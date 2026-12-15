@@ -597,6 +597,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C19 | BTC 5m mid move (2–3¢ in 300 ms) → take the same side on BTC 15m | 4 | 0 | 0.2 | Fills 80–96%, net −1.4 to −2.4¢: the 15m book has already moved |
 | C20 | Buy the BTC 5m favourite 2–10 s before its window starts (strike TWAP still forming) | 4 | 0 on the holdout (2 in-sample) | 0.2 | In-sample +3.8¢ [+0.5, +7.0]; 14-day legacy holdout −1.5¢ [−3.7, +0.7] on 1,381 fills |
 | C21 | Post-only quote against a 2–3¢ book move that Binance did not make, BTC 5m and 15m | 8 | 0 | 0.4 | BTC 5m 1 s markout −1.2 to −1.5¢: the move continues |
+| C22 | The C15F / C17 maker with the pull on both Binance feeds | 2 (at this box's latency) | 0 | 0.1 | 1 s markout unchanged (−1.26¢ 5m, −0.66¢ 15m) |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -1206,6 +1207,22 @@ have 26–69 fills).
 - 300 ms after the move there are already 340–580 shares at the new touch. Others re-quote first; we queue behind.
 - The 15m settlement figure of +11.9¢ is 54 fills with negative markouts. Not a result.
 
+### C22. The same pull on both Binance feeds
+
+C21 suggested another price informs the book. The recorder holds a second Binance BTC feed (src 0) that no maker
+test had used. C15F / C17 at D 0, 0.25 bp, with the order cancelled on the first adverse move on either feed.
+
+| market | X ms | orders | fills | 1 s markout ¢ | 5 s | 30 s | settlement ¢ [90% CI] | one feed (C15F / C17), 1 s |
+|---|---|---|---|---|---|---|---|---|
+| BTC 5m | 0 | 3,520 | 986 | −0.75 | −0.95 | −0.20 | +3.07 [+0.78, +5.23] | −0.77 |
+| BTC 5m | **175** | 3,520 | 1,192 | −1.26 | −1.23 | −0.65 | +2.09 [+0.09, +4.02] | −1.27 |
+| BTC 15m | 0 | 3,677 | 258 | −0.41 | −0.38 | +0.09 | +5.00 [+0.33, +9.99] | −0.35 |
+| BTC 15m | **175** | 3,677 | 299 | −0.66 | −0.39 | +0.11 | +6.20 [+1.80, +10.96] | −0.63 |
+
+2 cells at this box's latency, **0 clear**: the markouts do not move. The second Binance feed is not the missing
+information. (Settlement is positive with an interval above zero in all four rows and in the one-feed rows too:
+12-14's direction, as the five legacy days under C17 show.)
+
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
 - **C1 / C4:** 5,211 signals (was 4,595 on 12-14 alone). Still 0 of 30, and no cell with its interval above zero.
@@ -1271,7 +1288,7 @@ Everything else stays where it was.
 | C5 | 12-14 08:05–24:00 | none |
 | C8X | none | 11-30, 12-01, 12-02, 12-03 (read once) |
 | C13 | 12-14 08:05–24:00 | 11-30..12-03, 12-09..12-13 and 12-14 00:00–06:00 |
-| C15, C15L, C15Q, C15F, C17, C18, C21 (`~/feeds-rec/pmbook`) | 12-14 09:00–24:00 | C15, C15Q: 12-13 09:00–24:00; C17: 12-09..12-13 09:00–24:00 |
+| C15, C15L, C15Q, C15F, C17, C18, C21, C22 (`~/feeds-rec/pmbook`) | 12-14 09:00–24:00 | C15, C15Q: 12-13 09:00–24:00; C17: 12-09..12-13 09:00–24:00 |
 | C16b, C16c | 12-14 09:00–24:00 | none |
 | C19 | 12-14 08:05–24:00 | 12-12, 12-13 |
 | B7 tables, C20 | 12-14 08:05–24:00 in-sample; 12-15 00:00–07:00 at the final read | in-sample 12-09..12-14 06:00; holdout 11-20..12-03 (pm files and `~/dublin-retest/winners.csv`, read-only) |
