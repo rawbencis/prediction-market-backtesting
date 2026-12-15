@@ -21,7 +21,7 @@ from nex.scan import days, regime
 from nex.winners import load as load_winners
 
 BPS, CS, SIZE, STAND_MS = (0, 2, 4), (10, 50, 150), 5.0, 2000
-COLS = ["day", "reg", "asset", "tf", "e", "bp", "C", "tok", "x", "px", "size", "ahead", "left", "mo1", "mo5", "set"]
+COLS = ["day", "reg", "asset", "tf", "e", "bp", "C", "tok", "x", "px", "size", "ahead", "byprint", "left", "mo1", "mo5", "set"]
 
 
 def window(m_rows, t_rows, e, tf, sig, W, asset, day):
@@ -36,6 +36,7 @@ def window(m_rows, t_rows, e, tf, sig, W, asset, day):
     w = W.get(f"{asset}-updown-{tf}m-{e}")
     out = []
     n = len(ml)
+    P = m["pr"]
     for tok in (0, 1):
         q = b if tok == 0 else np.where(k > 0, 10000 - k, 0)  # our join price on this token, per local row
         two = (b > 0) & (k > 0)
@@ -67,8 +68,10 @@ def window(m_rows, t_rows, e, tf, sig, W, asset, day):
                     last = None
                     for f in r["fills"]:
                         mo = {h: d.mid(m, f["x"] + h, tok) for h in (1000, 5000)}
+                        p0, p1 = np.searchsorted(P["x"], f["x"], "left"), np.searchsorted(P["x"], f["x"], "right")
+                        byp = int(np.any(P["hb"][p0:p1] == (tok == 0)))  # a taker print on our side at that ms; else a crossing book row
                         out.append(dict(day=day, reg=str(regime(np.array([f["x"]]))[0]), asset=asset, tf=tf, e=e, bp=bp, C=C, tok=tok, x=f["x"], px=f["px"],
-                                        size=round(f["size"], 4), ahead=round(f["ahead"], 1), left=round((end - f["x"]) / 1000, 1),
+                                        size=round(f["size"], 4), ahead=round(f["ahead"], 1), byprint=byp, left=round((end - f["x"]) / 1000, 1),
                                         mo1="" if mo[1000] is None else round((mo[1000] - f["px"]) / 100, 3),
                                         mo5="" if mo[5000] is None else round((mo[5000] - f["px"]) / 100, 3),
                                         set="" if w is None else round((float((w == "UP") == (tok == 0)) - f["px"] / 1e4) * 100, 2)))  # fmt: skip
@@ -110,13 +113,19 @@ def report(dirn):
     x = x[x.reg != "pause"]
     x["regime"] = np.where(x.reg == "legacy", "legacy", "nex")
     x["cl"] = x.asset + x.tf.astype(str) + "_" + x.e.astype(str)
-    print("| regime | asset | tf | BP | C ms | fills | windows | 1 s markout | 5 s | settlement c/share [90% CI] | queue ahead p50 |")
-    print("|---|---|---|---|---|---|---|---|---|---|---|")
+    print("strict = every dsim fill (prints at or through our price after the queue ahead, plus book rows that cross our resting price);"
+          " print fills = the subset with a taker print on our side at the fill ms")
+    print("| regime | asset | tf | BP | C ms | strict fills | windows | 1 s markout | 5 s | settlement c/share [90% CI] | print fills | 1 s markout | settlement [90% CI] |")
+    print("|---|---|---|---|---|---|---|---|---|---|---|---|---|")
     ok, n = [], 0
     for (rg, a, tf, bp, C), g in x.groupby(["regime", "asset", "tf", "bp", "C"]):
         s = g.dropna(subset=["set"])
         lo, hi = boot(s["set"].values, s.cl.values) if len(s) >= 20 else (np.nan, np.nan)
-        print(f"| {rg} | {a} | {tf} | {bp or 'no pull'} | {C} | {len(g)} | {g.cl.nunique()} | {g.mo1.mean():+.2f} | {g.mo5.mean():+.2f} | {s['set'].mean():+.2f} [{lo:+.2f}, {hi:+.2f}] | {g.ahead.median():.0f} |")
+        pr = g[g.byprint == 1]
+        ps = pr.dropna(subset=["set"])
+        plo, phi = boot(ps["set"].values, ps.cl.values) if len(ps) >= 20 else (np.nan, np.nan)
+        print(f"| {rg} | {a} | {tf} | {bp or 'no pull'} | {C} | {len(g)} | {g.cl.nunique()} | {g.mo1.mean():+.2f} | {g.mo5.mean():+.2f} | {s['set'].mean():+.2f} [{lo:+.2f}, {hi:+.2f}] |"
+              f" {len(pr)} | {pr.mo1.mean():+.2f} | {ps['set'].mean():+.2f} [{plo:+.2f}, {phi:+.2f}] |")  # fmt: skip
         if rg == "nex":
             n += 1
             if len(s) >= 100 and s["set"].mean() >= 0.5 and g.mo1.mean() > 0 and lo > 0:

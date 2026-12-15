@@ -13,6 +13,8 @@ Per signal -> cache/decay/sig-<day>.csv:
   askF / ownF150 / pxF150  (C4) the same fill test when the decision book is the exchange-time book 20 ms before the
              decision (a fresh REST snapshot) instead of the stream as received
   ex_ask0    exchange-time ask at T (blank if none); stale = 1 if this box got no pm row of that asset in the 2 s before
+  feedlag    local receipt - exchange ms of the last book row this box had for that market at the decision (the age of
+             the stream; >= 2000 = the brief's "local book older than 2 s")
   win        1 if the favoured token won (from cache/winners.csv), blank if unknown
 Lead-lag -> cache/decay/ll-<day>.csv: mean favoured-token mid (exchange time) at T + off, off = -1000..1000 step 10 ms,
   as sums per regime/asset/tf/bp, signals with a two-sided book over the whole span only.
@@ -36,7 +38,7 @@ BPS = (2, 4, 8)
 XD = (0, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500)
 OFFS = np.arange(-1000, 1001, 10)
 SEND_MS, MIN_SHOW = 3, 5.0
-COLS = (["day", "reg", "asset", "tf", "bp", "T", "lrx", "e", "tok", "left", "ask", "ex_ask0", "stale", "bn_lag"]
+COLS = (["day", "reg", "asset", "tf", "bp", "T", "lrx", "e", "tok", "left", "ask", "ex_ask0", "stale", "feedlag", "bn_lag"]
         + [f"al_{x}" for x in XD] + ["own150", "px150", "own100", "px100", "askF", "ownF150", "pxF150", "pull_ms", "take_dt", "win"])  # fmt: skip
 
 
@@ -107,7 +109,7 @@ def hour(day, hh, rec, W, ll):
                         return tok_ask(mx["b"][j], mx["k"][j], mx["ks"][j], mx["bs"][j], tok)
 
                     r = dict(day=day, reg=str(regime(np.array([Ts]))[0]), asset=asset, tf=tf, bp=bp, T=Ts, lrx=round(lrx, 1), e=e, tok=tok,
-                             left=round(left, 1), ask=a0, stale=stale, bn_lag=round(lrx - Ts, 1))  # fmt: skip
+                             left=round(left, 1), ask=a0, stale=stale, feedlag=round(float(ml[i]) - float(m["x"][i]), 0), bn_lag=round(lrx - Ts, 1))  # fmt: skip
                     r["ex_ask0"] = xa(Ts)[0] or ""
                     for x in XD:
                         a, _ = xa(Ts + x)

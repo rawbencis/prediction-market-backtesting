@@ -1,0 +1,15 @@
+{
+ "name": "C6 (own idea) taker during publisher stalls of the public book stream, decision from a fresh snapshot",
+ "registered": "2026-12-15 ~00:40 UTC, after the A2 live test showed whole-market stalls (BTC 5m stream a constant ~4.2 s late on three sockets for > 10 min from 00:24 UTC while REST /book was ~19 ms fresh). No survival or value number has been split by feed lag before this registration.",
+ "why_not_priced": "during a stall every participant that reads the public WebSocket sees a book seconds old: competing takers cannot see the quote they would race for, and makers that use the stream for their own logic may reprice more slowly. A participant polling REST still sees the true book. If makers do not slow down, there is nothing here.",
+ "rule": "the C1 rule (Binance USD-M >= BP bp / 500 ms, buy the favoured token, >= 30 s left, first 2 signals per window) restricted to signals where this box's stream for that market is >= 2000 ms late at the decision (feedlag >= 2000); the seen ask is the exchange-time book 20 ms before the decision (10-90c), limit = that ask + 1c",
+ "fill_model": "match at decision + 3 + 150 ms in the exchange-time book, ask <= limit with >= 5 shares, pays that ask; 100 ms beside it",
+ "grid": "asset x tf x BP in {2, 4, 8} = 30 cells; also the pooled cell (all assets, BP >= 4) as one extra",
+ "first_look": "microstructure only: share of quotes alive at T+100 / T+200 and at the own match, stall vs no stall, same assets",
+ "bar": "dev net >= +1.0 c/share, 90% window-cluster bootstrap low > 0, >= 100 fills",
+ "cells_by_chance": "31 cells: 1.6 by chance",
+ "dev_data": "NEX 2026-12-14 08:05 UTC to the last complete hour at run time",
+ "holdout": "none tonight",
+ "limits": "REST polling at the needed rate was not tested beyond 1.7 requests/s; stalls so far seen on one evening",
+ "code": "nex/decay_all.py (feedlag, askF, ownF150) + nex/c6_report.py"
+}
