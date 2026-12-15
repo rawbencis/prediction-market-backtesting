@@ -47,7 +47,7 @@ window-clustered one; it is not counted. Operator decision 2 has the detail.
 
 **Closed tonight:** tight-limit takers everywhere (C1, C4: the 8% that fill are the losers), Polymarket as a signal for
 Binance (C2), joining the touch as a maker with or without a Binance pull (C3b: 1 s markout −0.9 to −2.3¢ on strict
-fills), a post-only bid after the move (C7), last-seconds favourites (C5, C10: priced at 98–99¢), stream-stall
+fills), a queue-aware maker on BTC 5m with any pull this box can make (C15 to C15F: −1.3¢ at best), a post-only bid after the move (C7), last-seconds favourites (C5, C10: priced at 98–99¢), stream-stall
 sniping (C6), the 15m/5m payoff bound (C9b: it holds 99.9% of the time).
 
 
@@ -523,15 +523,14 @@ share-weighted; tiers by NEX maker shares, the same wallets in both regimes). Le
 - **The mid-tier's settlement gain outside BTC 5m is inventory, not better fills.** On the other assets and on BTC 15m
   their fills mark out −0.2 to −1.4¢, like everybody's, and settle +1.7 to +2.7¢: they ended the day on the right
   side. That is one day's direction and should not be read as a maker edge. It corrects the reading of B2.
-- **On BTC 5m there is a real, small maker edge and it is about queue position.** Ranks 11–100: +0.4 to +0.7¢ at
-  2–30 s on 4.5 M shares; top ten +0.15 to +0.46¢; everyone else −0.2 to −0.4¢. My own join-maker replay, which is
-  always at the back of the queue, marks out −1.2 to −1.7¢ on the same market (C3b). With the average resting fill
-  near +0.1¢ (B3), the front of the queue is where the money is, and a maker who joins a level after it forms does not get there.
+- **On BTC 5m there is a real, small maker edge.** Ranks 11–100: +0.4 to +0.7¢ at 2–30 s on 4.5 M shares; top ten
+  +0.15 to +0.46¢; everyone else −0.2 to −0.4¢. My own replays mark out −1.2 to −2.1¢ on the same market (C3b, C15).
+  I first read the gap as queue position; C15 shows it is not (alone at the level is as bad as behind 1,500 shares).
+  It is the cancel: see C15F.
 - All tiers are filled after the price has moved against their side (mid moved 0.2–1.1¢ against the fill in the 5 s
   before it): nobody is quoting ahead of moves; they are absorbing them.
-- What this cannot show: how the mid-tier gets its queue position (being first at a new level, or resting one or two
-  ticks back and waiting). The recorder keeps the best level only, so a resting-deeper maker cannot be replayed
-  honestly. That needs depth in the recording (Operator decision 6).
+- What this cannot show: what the mid-tier's cancels react to. C15 to C15F replay a resting maker with the 5-level
+  depth file and get as far as −0.8¢ with an instant pull on Binance.
 
 ### B5. In ten lines
 
@@ -571,6 +570,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C12 | BTC move as the trigger, chase taker on ETH/SOL/XRP/DOGE | 36 | 0 (1 on the narrower interval) | 1.8 | Alts 5m 4 bp +3.8¢, interval through 0 once the three assets are clustered together |
 | C9b | Nested strikes: 15m market + its last 5m market, basket that pays ≥ 1 | 9 | 0 | 0.45 | The bound holds 99.9% of the time; 13 triggers on NEX |
 | C10 | Last 5–20 s with the contract's 60 s TWAP arithmetic | 36 | 0 | 1.8 | Winner known 99–100%, and priced: ask ≤ 97¢ in 0–5% |
+| C15, C15L, C15Q, C15F | Queue-aware maker on BTC 5m from the 5-level depth file: stationary; Binance pull; leave-when-thin; 0.25 bp fair-value pull | 6 + 4 + 8 + 4 (at this box's latency) | 0 | 1.1 | 1 s markout −2.1¢ stationary, −1.3¢ with the best pull at 175 ms, −0.8¢ at zero latency |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -935,6 +935,49 @@ average has decided by ≥ 5 or ≥ 10 bp, post-only bid one tick above the favo
   0 of 16.
 - With C5 and C10 this closes the last minute from both sides: the winner is known, and both its bid and its ask say so.
 
+### C15 and its three variants. A queue-aware maker on BTC 5m from the depth recording (own idea, from B6)
+
+`~/feeds-rec/pmbook-HH.jsonl.gz` holds the top five levels of both tokens with every print (found at 03:10; the
+`pm-*.bin` files used everywhere else hold the best level only). Its print count matches the recorder's (38,480
+against 38,521 in one hour) and it does not report a trade twice. That allows an honest queue: the order joins behind
+the size displayed at its price when it goes live; prints at that price consume the queue; the queue is also capped
+by the displayed size at every later update (everything ahead of us is displayed), which is a rigorous upper bound.
+Rule: every 10 s, both sides, a 5-share post-only order D ticks behind the touch, live 300 ms after the decision,
+mid 20–80¢, 60 s or more left. NEX 12-14 09:00–24:00 (180 windows, about 2,700–3,300 orders a cell); legacy 12-13 beside it.
+
+| test (frozen file) | variant | fills per order | 1 s markout ¢ | 30 s | settlement ¢ [90% CI] |
+|---|---|---|---|---|---|
+| C15 | stationary, D 0, TTL 30 s | 91% | −2.10 | −1.85 | −0.73 [−2.27, +0.77] |
+| C15 | stationary, D 1, TTL 30 s | 86% | −2.11 | −1.73 | +0.01 [−1.71, +1.69] |
+| C15 | stationary, D 2, TTL 120 s | 67% | −1.96 | −1.72 | +0.54 [−1.93, +2.88] |
+| C15 | the same on legacy 12-13, D 0, TTL 30 s | 100% | −1.79 | −1.75 | −1.49 [−3.04, +0.07] |
+| C15L | pull on a ≥ 1 bp Binance move, at once (X = 0), D 0 | 43% | −1.43 | −0.49 | +1.48 [−0.75, +3.71] |
+| C15L | the same 175 ms later (**this box**) | 47% | −1.80 | −0.87 | +1.64 [−0.56, +3.78] |
+| C15Q | leave when the level shows < 300 shares, cancel lands 150 ms later, D 0 | 9% | −2.43 | −1.62 | +0.52 [−3.25, +4.46] |
+| C15F | pull when Binance has moved 0.25 bp against the order, at once, D 0 | 34% | **−0.77** | −0.44 | +2.65 [+0.51, +4.76] |
+| C15F | the same 100 ms later | 36% | −1.01 | −0.85 | +2.13 [+0.02, +4.10] |
+| C15F | the same 175 ms later (**this box**) | 40% | **−1.27** | −0.80 | +1.65 [−0.23, +3.61] |
+
+Cells: C15 6, C15L 20 (4 at this box's latency), C15Q 8, C15F 16 (4 at this box's latency). **None clears: every cell
+has a negative 1 s markout.** Full tables in `cache/c15*/report.txt`.
+
+- **A stationary order is run over.** The best price changes 147 times a minute, so an order left for 30 s at or near
+  the touch fills 86–91% of the time, and it fills when its level is being eaten: −2¢ a second later.
+- **Queue position is not what saves a maker here.** Cut by the queue ahead at go-live, the C15 fills mark out −1.9
+  to −2.4¢ in every bucket, including the 316 fills where the order was alone at its price. Resting two ticks back
+  does not buy position either: the levels behind the touch already hold 1,100–1,300 shares. This corrects the guess in B6.
+- **What saves a maker is the cancel, and it has to react to a fraction of a basis point.** Near 50¢ the token moves
+  about 4¢ per bp of BTC, so a pull at 1–2 bp (C15L, and the 2–4 bp pulls of C3b, C3c and C7) fires after the damage.
+  A pull at 0.25 bp takes the 1 s markout from −2.1¢ to −0.8¢ with no latency and to −1.3¢ at this box's 175 ms:
+  about 0.15¢ per 50 ms.
+- **Even at zero latency the Binance pull does not reach the +0.1¢ that real resting fills average (B3).** The makers
+  who earn on BTC 5m use more than a futures price and a threshold (the book's own flow, other venues, a faster
+  feed); tonight's data cannot say which. The size at one's own level is not it (C15Q: the fills that remain are the
+  sweeps faster than the cancel).
+- The settlement column is positive in most pull cells while every markout is negative: the day's direction again (B6).
+- Limits: one day; our 5 shares are not in the recorded book and nobody reacts to them; an order is re-sent only on
+  the 10 s grid; 5 levels.
+
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
 - **C1 / C4:** 5,211 signals (was 4,595 on 12-14 alone). Still 0 of 30, and no cell with its interval above zero.
@@ -969,9 +1012,9 @@ Numbering as in `~/briefs/brief-1214-nex-retest.md`. "Closed" = tonight's NEX da
 | 8 | R-D2 late breakout | **cannot judge** | not run. Any taker now needs a limit several ¢ through the seen ask to fill at all |
 | 9 | M2 final-minute tail / OhioAI late tail | **closed** | C5, C10: the side the 60 s average favours wins 99–100% and its ask is ≤ 97¢ in 0–5% of cases |
 | 10 | F7i improve-maker with pulls | **cannot judge** (candidate 2) | pulls on Binance change nothing; strict fills lose 0.5–2.4¢; print fills on XRP 5m +2.2¢. Needs a live post-only probe |
-| 11 | Join-maker F3/F3i | **closed** | C3b: 0 of 90 cells, 1 s markout −0.9 to −2.3¢, BTC worst |
+| 11 | Join-maker F3/F3i | **closed** | C3b: 0 of 90 cells, 1 s markout −0.9 to −2.3¢, BTC worst. C15 with an honest queue from the depth file: −2.1¢ |
 | 12 | Lighter L1 | **cannot judge** | not touched; Lighter did not change |
-| 13 | One-touch MM | **closed** | C7 and C3b: a bid at the touch is filled when the move reverses (−1 to −2¢ at 1 s), whatever the cancel speed |
+| 13 | One-touch MM | **closed** from this box | C7, C3b, C15: a quote at the touch is filled when its level is eaten (−2¢ at 1 s). C15F: a 0.25 bp fair-value pull gets to −1.3¢ at this box's latency and −0.8¢ at zero latency |
 | 14 | Two-sided quoter / martingale | **closed** | follows 11 and 13 |
 | 15 | Octopus copy | **cannot judge** | not tested. Note: fast takers now fill 150–500 ms after the move and 5–8¢ through, so a copied fill is later and dearer than before |
 | 16 | Wallet copy / front-running | **closed** | no dominant fast wallet (largest 869 shares, top eight −17 to +21¢/share); the maker set is unchanged |
@@ -1016,9 +1059,10 @@ Everything else stays where it was.
 4. **Fresher book.** The stream is 200 ms late in busy minutes and `GET /book` is not. A poller at 5–10 requests/s per
    market is inside the documented limit. C4 and C6 found no P&L in it for takers tonight; it would matter for a
    live candidate 1. No patch written.
-6. **Depth in the recorder.** `pm-*.bin` keeps the best level only. Queue position decides the maker result on NEX (B6)
-   and cannot be replayed without the levels behind the touch. A patch would be a new recorder field, which I may not
-   install; not written tonight.
+6. **Depth and TWAP are already recorded.** `~/feeds-rec/pmbook-*.jsonl.gz` has five levels a side and
+   `twap60-*.jsonl.gz` has the settlement stream itself (its tick stamped one second before a window start equals
+   Gamma's `priceToBeat` to the last digit, checked on one BTC window). I found both late. C9b and C10 used the mean of
+   1/s ticks instead (within about 1 bp); a rerun with `twap60` would be exact and would not change either conclusion.
 5. **Strike and result are 60 s TWAPs.** Any live or shadow code that takes the tick at the window start as the
    strike is wrong by up to ~10 bp in a fast minute. I did not read the running shadows' code; worth a check.
 1. **R3T holdout, day 12-04.** Left out because the frozen evaluator needs more than 800 MB on that day (Binance file
