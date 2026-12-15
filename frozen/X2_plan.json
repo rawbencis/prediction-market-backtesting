@@ -1,0 +1,14 @@
+{
+ "name": "X2: slow-book taker with a BTC hedge of the same window (brief-1215-cross-asset.md)",
+ "registered": "2026-12-15 ~09:20 UTC, before any hedge number. Known: last night's unhedged reads (ETH 8 bp both NEX days: 84 fills, settlement -7.9c [-17.0, +1.3], +3.1c at 5 s by the later book; ETH 6 bp 12-14: 90 fills, +6.0c [-2.8, +14.5]; alts 8 bp closed by the later book).",
+ "entry": "the chase of C8 / C28: the asset's own Binance USD-M move >= BP bp in 500 ms, first two signals a window, >= 30 s left, exchange ask at T within 10-90c, 10c limit, this box's match at receipt + 153 ms, shown size >= 5 (signal files of nex/decay_all.py). Cells: ETH 6 bp, ETH 8 bp (5m and 15m together); SOL/XRP/DOGE pooled 6 bp, 8 bp; ETH 4 bp 5m and 15m together (the C8 4 bp cell that can be hedged). 5 cells.",
+ "hedge": "at the entry's match time, the opposite side on BTC of the same window and timeframe: UP entry -> BTC DOWN, DOWN entry -> BTC UP; h shares per entry share.",
+ "versions": "(1) control variate: entry P&L + h x (BTC leg settlement - BTC leg mid at the match), no fee, no fill test; a measurement only. (2) tradable: the BTC leg at its exchange-time ask at the match if that ask <= the ask this box saw at the decision + 1c and the shown size >= 5, fee 0.05 p(1-p); pairs whose hedge does not fill stay unhedged and are counted.",
+ "h": "fitted on old-engine days only (2026-11-30, 12-01..12-03, 12-09..12-13, all ETH and alt chase fills at 4 and 8 bp pooled per group): h* = -cov(entry P&L, BTC leg P&L at mid) / var(BTC leg P&L at mid). Frozen in cache/x2/h.json and written into the report before any NEX pair number. h = 1 and h = 0.5 are reported beside h*.",
+ "data": "NEX 2026-12-14 08:05 to the last complete hour of 12-15 when the join runs (hours after 07:00 on 12-15 are new for every cell; the earlier hours were read unhedged last night).",
+ "report": "per cell: mean, standard deviation and 90% window-bootstrap interval of settlement P&L per entry share for unhedged / control variate / tradable; hedge cost in c; fills a day; capital per pair; mean / standard deviation per day; share of hedges not filled at the seen price.",
+ "bar": "tradable pair net >= +1.0c per entry share, 90% low above 0, >= 100 pairs, and a higher mean / standard deviation than the unhedged leg. The control variate has no bar.",
+ "also": "control-variate re-read of candidate 2 (= the ETH 8 bp and 6 bp cells). Candidate 3 (C23) and the BTC 4 bp chase are BTC entries: a BTC leg of the same window cannot hedge them; said in the report, not computed.",
+ "cells_by_chance": "5 cells at 5%: 0.25",
+ "code": "corners/x2_hedge.py"
+}
