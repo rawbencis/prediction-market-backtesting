@@ -27,7 +27,8 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 
 **Who wins**
 
-- Makers ranked 11–100 by volume: +0.75¢/share (+$45k in 18 hours); the top ten kept their share and made nothing.
+- Makers ranked 11–100 by volume, on BTC 5m: fills mark out +0.4 to +0.7¢/share at 2–30 s (top ten +0.15 to +0.46¢,
+  everyone else negative). Their +$45k at settlement in 18 hours is mostly inventory that ended on the right side (B6).
 - Takers who arrive 150–500 ms after a Binance move and pay 5–8¢ through the old ask: +4 to +7¢/share on 2,400
   BTC fills, spread over 350–400 wallets (no interval).
 - Small takers pay: wallets outside the top 1,000 lose 2.1¢/share (1.2¢ before).
@@ -489,6 +490,39 @@ direction, not the size.
 - No wallet dominates: the largest fast wallet on NEX has 869 shares in 53 fills (−17¢/share); the top eight range
   from −17 to +21¢/share.
 
+### B6. What the mid-tier makers' fills look like (census joined to the book; `nex/makers.py`)
+
+B2 says ranks 11–100 earned +0.75¢/share at settlement. Settlement on 18 hours is mostly inventory luck, so each
+resting fill was marked against the book mid 2, 5 and 30 s after its stamped second (census stamps are whole seconds;
+share-weighted; tiers by NEX maker shares, the same wallets in both regimes). Legacy = 12-12 to 12-14 06:00.
+
+| regime | market | tier | shares M | spread ¢ | markout 2 s | 5 s | 30 s | settlement ¢ | shares in last 30 s |
+|---|---|---|---|---|---|---|---|---|---|
+| legacy | BTC 5m | top 10 | 4.79 | 1.32 | +0.31 | +0.31 | +0.60 | +0.25 | 1.2% |
+| legacy | BTC 5m | 11–100 | 10.86 | 1.53 | +0.61 | +0.64 | +0.20 | −0.05 | 4.4% |
+| legacy | BTC 5m | rest | 11.27 | 1.74 | +0.23 | +0.27 | −0.14 | −0.51 | 4.7% |
+| NEX | BTC 5m | top 10 | 2.68 | 1.00 | +0.18 | +0.15 | +0.46 | −0.01 | 1.4% |
+| NEX | BTC 5m | 11–100 | 4.50 | 1.00 | **+0.37** | **+0.46** | **+0.69** | +0.18 | 5.5% |
+| NEX | BTC 5m | rest | 2.95 | 0.99 | −0.39 | −0.36 | −0.23 | −0.33 | 5.3% |
+| NEX | BTC 15m | top 10 | 0.29 | 0.99 | −0.48 | −0.56 | +0.07 | −0.71 | 0.1% |
+| NEX | BTC 15m | 11–100 | 1.14 | 0.96 | −0.22 | −0.48 | −1.35 | **+1.74** | 2.6% |
+| NEX | ETH/SOL/XRP/DOGE | top 10 | 0.33 | 1.91 | −0.06 | −0.18 | −0.05 | +0.05 | 0.3% |
+| NEX | ETH/SOL/XRP/DOGE | 11–100 | 0.76 | 1.50 | −0.17 | −0.23 | −0.05 | **+2.65** | 3.9% |
+| NEX | ETH/SOL/XRP/DOGE | rest | 0.74 | 1.81 | −0.14 | −0.21 | −0.44 | −0.82 | 5.9% |
+
+- **The mid-tier's settlement gain outside BTC 5m is inventory, not better fills.** On the other assets and on BTC 15m
+  their fills mark out −0.2 to −1.4¢, like everybody's, and settle +1.7 to +2.7¢: they ended the day on the right
+  side. That is one day's direction and should not be read as a maker edge. It corrects the reading of B2.
+- **On BTC 5m there is a real, small maker edge and it is about queue position.** Ranks 11–100: +0.4 to +0.7¢ at
+  2–30 s on 4.5 M shares; top ten +0.15 to +0.46¢; everyone else −0.2 to −0.4¢. My own join-maker replay, which is
+  always at the back of the queue, marks out −1.2 to −1.7¢ on the same market (C3b). With the average resting fill
+  near +0.1¢ (B3), the front of the queue is where the money is, and a maker who joins a level after it forms does not get there.
+- All tiers are filled after the price has moved against their side (mid moved 0.2–1.1¢ against the fill in the 5 s
+  before it): nobody is quoting ahead of moves; they are absorbing them.
+- What this cannot show: how the mid-tier gets its queue position (being first at a new level, or resting one or two
+  ticks back and waiting). The recorder keeps the best level only, so a resting-deeper maker cannot be replayed
+  honestly. That needs depth in the recording (Operator decision 6).
+
 ### B5. In ten lines
 
 1. Makers on BTC and ETH got faster against Binance and quote tighter and larger (B1, A4); spread on BTC 5m is one tick.
@@ -496,7 +530,7 @@ direction, not the size.
 3. Top-of-book traffic on BTC 5m is 3.6 times higher at the same number of price changes: size churn.
 4. Dollar volume did not change on BTC and ETH; XRP fell a third on one Monday.
 5. Takers lose the fee on BTC as before; on the alts the census has them losing about 1¢/share where they lost 0.1¢ (the print read does not confirm it).
-6. Maker profit moved from the top ten wallets to ranks 11–100; the top ten kept their volume share and lost their edge.
+6. At settlement, maker profit moved from the top ten wallets to ranks 11–100; by markouts that is real only on BTC 5m (+0.4 to +0.7¢) and inventory luck elsewhere (B6).
 7. The maker population is the same; the taker population turned over by a tenth to a quarter.
 8. Taker order size, price and timing did not change.
 9. Fast takers still win after a Binance move, but 150–500 ms later and 5–8¢ through the book this box sees.
@@ -743,7 +777,7 @@ Net ¢/share; fills are 70–95% of signals at 4 bp and 50–90% at 8 bp. The po
 - Limits: one day; exploratory on data already read for C8; the model takes the top ask only and assumes nobody else's
   queued taker order removes it first.
 
-### C8X. Candidate 1 on four legacy days it had not seen (frozen/C8X_plan.json; read once)
+### C8X. The 8 bp chase on four legacy days it had not seen (frozen/C8X_plan.json; read once)
 
 Days 11-30, 12-01, 12-02, 12-03 (legacy engine, same fees). Intervals resample whole windows.
 
@@ -951,6 +985,9 @@ Everything else stays where it was.
 4. **Fresher book.** The stream is 200 ms late in busy minutes and `GET /book` is not. A poller at 5–10 requests/s per
    market is inside the documented limit. C4 and C6 found no P&L in it for takers tonight; it would matter for a
    live candidate 1. No patch written.
+6. **Depth in the recorder.** `pm-*.bin` keeps the best level only. Queue position decides the maker result on NEX (B6)
+   and cannot be replayed without the levels behind the touch. A patch would be a new recorder field, which I may not
+   install; not written tonight.
 5. **Strike and result are 60 s TWAPs.** Any live or shadow code that takes the tick at the window start as the
    strike is wrong by up to ~10 bp in a fast minute. I did not read the running shadows' code; worth a check.
 1. **R3T holdout, day 12-04.** Left out because the frozen evaluator needs more than 800 MB on that day (Binance file
