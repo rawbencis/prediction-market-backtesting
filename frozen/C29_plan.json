@@ -1,0 +1,18 @@
+{
+ "name": "C29: the 4 bp chase of C8 on BTC 5m and ETH 5m with an earlier Binance signal (brief-1215-corners Part 4)",
+ "registered": "2026-12-15, before any chase number with these signals. Seen before freezing, on the first 1.07 h of the recording: per-stream delays, and that the bookTicker-mid and trade-stream signals fire at a median of -20 to +5 ms against the aggTrade signal (p90 +18 to +51 ms), i.e. no lead at the median.",
+ "data": "cache/rec/bn (corners/bn_rec.py: Binance USD-M bookTicker, aggTrade, trade for BTCUSDT and ETHUSDT, local receipt stamps of this box) from 2026-12-15 08:50 UTC to the last full hour before the read (at least 6 hours); Polymarket books from ~/shadow-rec/2026-12-15/pm-HH.bin (same box clock); winners from Gamma.",
+ "signals": {
+  "definition": "on one stream, at each received message: price now (trade price; bookTicker: mid) against the last price received at least 500 ms earlier on that stream (local receipt clock); fire when the absolute log move is >= 4 bp; 2 s debounce per stream. Rows with price 0 are dropped.",
+  "A (control)": "aggTrade, as recorded by bn_rec.py",
+  "B": "bookTicker mid",
+  "T": "trade stream",
+  "F": "first of A, B, T: a trigger listening to all three fires at the earliest of them (same direction; 2 s debounce on the union)"
+ },
+ "entry": "as C8: the favoured token's ask as seen on this box at the signal's receipt (UP after an up move, DOWN after a down move) must be 10-90c, at least 30 s left in the window, book row at most 60 s old. Limit = seen ask + 10c. Match at receipt + 3 ms + 150 ms in the exchange-time book: filled if 0 < ask <= limit and the size shown >= 5; pays that ask. At most two fills per window per signal source.",
+ "value": "cents per share after the taker fee (0.05 p(1-p) on BTC, 0.01 p(1-p) on ETH): against the token's mid 1 s and 5 s after the match, and at settlement. 90% interval by bootstrap over windows.",
+ "cells": "signals B, T, F x BTC 5m, ETH 5m = 6 cells; A is shown beside each on the same hours. 0.3 expected by chance.",
+ "bar": "last night's: >= +1.0c at both 1 s and 5 s with the 90% low above 0, >= 40 fills; only then settlement is read as a verdict.",
+ "also_reported": "how many ms before A each signal fires on the matched moves (distribution), false and extra signals, the delay of each stream; the same P&L with the signal receipt shifted 25 / 50 / 100 ms earlier (what a faster path would be worth on these hours; a what-if, no bar); the recorder's CPU throttling and its aggTrade stamps against updown-rec's for the same trades.",
+ "code": "corners/c29_signal.py, corners/c29_chase.py"
+}

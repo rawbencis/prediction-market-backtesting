@@ -73,6 +73,42 @@ def level(dep, x_ms, upx_c, dr):
     return float(dist), float(at), float(better)
 
 
+def level_life(dep, x, upc, dr, sz):
+    """Per fill (one window): age of its price level (ms since the level was last absent from its side of the visible book), the size shown
+    when it was born, and the maker shares filled at that level since its birth before this fill. nan when the birth was not seen."""
+    X, bp, bs, ap, asz = dep
+    n = len(x)
+    age, born, traded, first = (np.full(n, np.nan) for _ in range(4))
+    for c in np.unique(upc):
+        for d_ in (1.0, -1.0):
+            g = np.nonzero((upc == c) & (dr == d_))[0]
+            if not len(g):
+                continue
+            px, szs = (bp, bs) if d_ > 0 else (ap, asz)
+            here = px == c
+            present = here.any(1)
+            size_at = (szs * here).sum(1)
+            full = (px > 0).all(1)  # five levels shown: a price beyond the fifth is not visible
+            worst = px[:, 4]
+            in_range = ~full | ((c > worst) if d_ > 0 else (c < worst))
+            absent = np.nonzero(~present & in_range)[0]
+            if not len(absent):
+                continue
+            i = np.searchsorted(X, x[g], "left") - 1
+            j = np.searchsorted(absent, i, "right") - 1
+            ok = (i >= 0) & (j >= 0)
+            b_idx = np.minimum(absent[np.maximum(j, 0)] + 1, len(X) - 1)
+            bx = X[b_idx]
+            o = np.argsort(x[g], kind="stable")
+            xs, cs = x[g][o], np.concatenate([[0.0], np.cumsum(sz[g][o])])
+            before = cs[np.searchsorted(xs, x[g], "left")] - cs[np.searchsorted(xs, bx, "left")]
+            age[g] = np.where(ok, x[g] - bx, np.nan)
+            born[g] = np.where(ok, size_at[b_idx], np.nan)
+            traded[g] = np.where(ok, before, np.nan)
+            first[g] = np.where(ok, before <= 0, np.nan)
+    return age, born, traded, first
+
+
 def bn_moves(rec, day, hh):
     """Binance USD-M BTC: per 100 ms last price by exchange time over this hour (plus 10 s either side when on disk); move times at 2 and 4 bp
     over 500 ms (first crossing after at least 1 s without one), with the sign."""
@@ -187,8 +223,10 @@ def hour(rec, day, hh, W, rank):
             lv5 = [level(dep[e], int(xi) - 500, int(round(u * 100)), dr) for xi, u, dr in zip(x, o.upx.values, o.dr.values)]
             o["dist"], o["at"], o["better"] = zip(*lv)
             o["at500"] = [v[1] for v in lv5]
+            o["lvl_age"], o["lvl_born"], o["lvl_traded"], o["lvl_first"] = level_life(dep[e], x.astype(np.int64), np.rint(o.upx.values * 100), o.dr.values, o.sz.values)
         else:
             o["dist"] = o["at"] = o["better"] = o["at500"] = np.nan
+            o["lvl_age"] = o["lvl_born"] = o["lvl_traded"] = o["lvl_first"] = np.nan
         for bp in (2, 4):
             if bp in mv and len(mv[bp][0]):
                 T, sg = mv[bp]

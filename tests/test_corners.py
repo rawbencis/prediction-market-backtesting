@@ -5,6 +5,7 @@ Run with pytest, or directly: python tests/test_corners.py
 import csv
 import sys
 import datetime as dt
+import math
 import tempfile
 from pathlib import Path
 
@@ -182,6 +183,59 @@ def test_h1_evaluator_on_synthetic_recorder_files():
 
         assert abs(h1.fv_up([100.0], 100.0, [1e-8], [3600.0], 1.0)[0] - NormalDist().cdf(-((1e-8 * 3560) ** 0.5) / 2)) < 1e-7
         assert h1.fv_up([100.0], 100.5, [1e-8], [30.0], 1.0, known_mean=[100.5])[0] < 1e-6  # the known half of the average already decides
+
+
+def test_d1_surface_digital_and_time_interpolation():
+    import d1_gap as g
+    from statistics import NormalDist
+
+    t = dt.datetime(2026, 12, 15, 9, tzinfo=dt.timezone.utc).timestamp()
+    opts = []
+    for code, iv in (("16DEC26", 60.0), ("17DEC26", 60.0)):
+        for k in range(30000, 60001, 1000):
+            for cp in ("C", "P"):
+                opts.append({"instrument_name": f"BTC-{code}-{k}-{cp}", "mark_iv": iv, "underlying_price": 44000.0})
+    s = g.Surface(t, 44000.0, opts)
+    T1, T2 = g.expiry_ts("16DEC26"), g.expiry_ts("17DEC26")
+    assert T1 == dt.datetime(2026, 12, 16, 8, tzinfo=dt.timezone.utc).timestamp()
+    for T in (t + 8 * 3600, T1, (T1 + T2) / 2 + 3600, T2 + 9 * 3600):  # before the first expiry, on it, between two, beyond the last
+        w = 0.36 * (T - t) / g.YEAR  # a flat 60% surface must give flat 60% at every horizon
+        assert abs(s.w(T, 0.05) - w) < 1e-12
+        for K in (42000.0, 44000.0, 47000.0):
+            d2 = (math.log(44000.0 / K) - w / 2) / math.sqrt(w)
+            assert abs(s.p_above(T, K) - NormalDist().cdf(d2)) < 3e-4  # flat smile: the call-spread digital is N(d2), to 0.03c
+    T = t + 8 * 3600
+    assert abs(s.p(T, 42000.0, 46000.0) - (s.p_above(T, 42000.0) - s.p_above(T, 46000.0))) < 1e-12
+    assert abs(s.p(T, 0.0, 44000.0) + s.p_above(T, 44000.0) - 1) < 1e-12 and s.beyond(T2 + 1) and not s.beyond(T2)
+    assert s.p_above(T, 44000.0, adj=1.001) > s.p_above(T, 44000.0)  # Binance above the Deribit index lifts the probability
+    assert g.parse_title("range", "38,000-40,000") == (38000.0, 40000.0) and g.parse_title("range", "<1,000") == (0.0, 1000.0)
+    assert g.parse_title("range", ">56,000")[0] == 56000.0 and g.parse_title("above", "36,000") == (36000.0, math.inf)
+
+
+def test_p5_level_life_and_print_times():
+    import p5_fills as p5
+
+    # depth: bids 50/49/48/47/46 until t=1000; at t=1000 a new best bid 51 appears with 40 shares, grows to 400 at t=1100
+    X = np.array([0, 1000, 1100, 2000], dtype=np.int64)
+    bp = np.array([[50, 49, 48, 47, 46], [51, 50, 49, 48, 47], [51, 50, 49, 48, 47], [51, 50, 49, 48, 47]], dtype=float)
+    bs = np.array([[100, 100, 100, 100, 100], [40, 100, 100, 100, 100], [400, 100, 100, 100, 100], [300, 100, 100, 100, 100]], dtype=float)
+    ap, asz = np.full((4, 5), 0.0), np.full((4, 5), 0.0)
+    x = np.array([1500, 2500, 2600, 500], dtype=np.int64)
+    upc, dr, sz = np.array([51.0, 51.0, 45.0, 50.0]), np.ones(4), np.array([10.0, 20.0, 5.0, 7.0])
+    age, born, traded, first = p5.level_life((X, bp, bs, ap, asz), x, upc, dr, sz)
+    assert age[0] == 500 and born[0] == 40 and traded[0] == 0 and first[0] == 1  # first fill of a level born 500 ms earlier with 40 shares
+    assert age[1] == 1500 and traded[1] == 10 and first[1] == 0
+    assert np.isnan(age[2]) and np.isnan(age[3])  # 45 is beyond the fifth level; 50 was never seen absent
+    assert p5.level((X, bp, bs, ap, asz), 1500, 51, 1.0) == (0.0, 400.0, 0.0) and p5.level((X, bp, bs, ap, asz), 1500, 50, 1.0) == (1.0, 100.0, 400.0)
+    # census rows are stamped with the settlement second; the print of the same price and size 1.2 s earlier gives the millisecond
+    import pandas as pd
+
+    tr = np.zeros(3, dtype=d.TR_DT)
+    tr["e"], tr["tok"], tr["p"], tr["sz"] = 1000, [0, 1, 0], [5100, 4900, 5100], [10.0, 20.0, 10.0]
+    tr["x"] = [1_203_800, 1_204_100, 1_190_000]
+    f = pd.DataFrame(dict(e=[1000, 1000, 1000], upx=[0.51, 0.51, 0.40], sz=[10.0, 20.0, 3.0], ts=[1205, 1205, 1205]))
+    xx, exact = p5.print_times(f, tr)
+    assert list(xx) == [1_203_800, 1_204_100, 1_203_500] and list(exact) == [True, True, False]
 
 
 def test_x2_hedge_leg_sides_and_staleness():
