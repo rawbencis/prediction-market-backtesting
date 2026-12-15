@@ -1,0 +1,44 @@
+FRESH 09:00-18:00
+rows 488, 2026-12-15..2026-12-15, 8.6 hours; h* = {'btc': 0.634}
+| cell | fills | fills a day | version | h | net c per entry share [90% CI] | sd c | mean / sd per fill | hedge not filled | hedge cost c per hedge share |
+|---|---|---|---|---|---|---|---|---|---|
+| BTC 4 bp, 5m (control leg: ETH) | 116 | 323 | unhedged | 0 | +2.14 [-4.86, +9.04] | 45.1 | +0.048 | | |
+| BTC 4 bp, 5m (control leg: ETH) | 116 | 323 | control variate | 0.634 | +2.84 [-2.10, +7.60] | 34.6 | +0.082 | | |
+| BTC 4 bp, 5m (control leg: ETH) | 116 | 323 | control variate | 1.0 | +3.25 [-2.02, +8.82] | 38.3 | +0.085 | | |
+| BTC 4 bp, 5m (control leg: ETH) | 116 | 323 | control variate | 0.5 | +2.70 [-2.33, +7.84] | 35.1 | +0.077 | | |
+| BTC 4 bp, 5m (control leg: ETH) | 115 | 323 | control variate, BTC leg at its mid 5 s later (h*; BTC leg mean +0.96) | 0.634 | +2.71 [-2.34, +7.92] | 35.8 | +0.076 | | |
+| BTC 4 bp, 5m (control leg: ETH) | 115 | 323 | control variate, BTC leg at its mid 5 s later (in-sample h; BTC leg mean +0.96) | 0.626 | +2.70 [-2.34, +7.93] | 35.8 | +0.076 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 179 | 498 | unhedged | 0 | -1.06 [-7.40, +4.70] | 46.5 | -0.023 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 179 | 498 | control variate | 0.634 | -2.11 [-7.22, +2.98] | 40.0 | -0.053 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 179 | 498 | control variate | 1.0 | -2.72 [-8.31, +2.82] | 45.2 | -0.060 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 179 | 498 | control variate | 0.5 | -1.89 [-6.99, +3.17] | 39.8 | -0.047 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 178 | 498 | control variate, BTC leg at its mid 5 s later (h*; BTC leg mean -2.06) | 0.634 | -2.41 [-7.60, +2.54] | 40.8 | -0.059 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 178 | 498 | control variate, BTC leg at its mid 5 s later (in-sample h; BTC leg mean -2.06) | 0.518 | -2.17 [-7.27, +2.92] | 40.5 | -0.054 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 60 | 167 | unhedged | 0 | +5.19 [-4.96, +14.41] | 45.0 | +0.115 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 60 | 167 | control variate | 0.634 | +5.76 [-4.38, +16.02] | 44.7 | +0.129 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 60 | 167 | control variate | 1.0 | +6.09 [-5.27, +17.98] | 50.2 | +0.121 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 60 | 167 | control variate | 0.5 | +5.64 [-4.16, +15.74] | 43.7 | +0.129 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 60 | 167 | control variate, BTC leg at its mid 5 s later (h*; BTC leg mean +0.69) | 0.634 | +5.63 [-5.34, +15.61] | 45.4 | +0.124 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 60 | 167 | control variate, BTC leg at its mid 5 s later (in-sample h; BTC leg mean +0.69) | 0.298 | +5.40 [-4.18, +15.39] | 43.6 | +0.124 | | |
+POOLED NEX to 18:00
+rows 1749, 2026-12-14..2026-12-15, 33.5 hours; h* = {'btc': 0.634}
+| cell | fills | fills a day | version | h | net c per entry share [90% CI] | sd c | mean / sd per fill | hedge not filled | hedge cost c per hedge share |
+|---|---|---|---|---|---|---|---|---|---|
+| BTC 4 bp, 5m (control leg: ETH) | 365 | 261 | unhedged | 0 | +2.27 [-1.67, +5.99] | 42.6 | +0.053 | | |
+| BTC 4 bp, 5m (control leg: ETH) | 365 | 261 | control variate | 0.634 | +0.78 [-2.05, +3.71] | 31.9 | +0.025 | | |
+| BTC 4 bp, 5m (control leg: ETH) | 365 | 261 | control variate | 1.0 | -0.08 [-3.35, +3.00] | 34.4 | -0.002 | | |
+| BTC 4 bp, 5m (control leg: ETH) | 365 | 261 | control variate | 0.5 | +1.09 [-1.81, +4.00] | 32.7 | +0.033 | | |
+| BTC 4 bp, 5m (control leg: ETH) | 362 | 261 | control variate, BTC leg at its mid 5 s later (h*; BTC leg mean -2.52) | 0.634 | +0.54 [-2.32, +3.52] | 32.6 | +0.017 | | |
+| BTC 4 bp, 5m (control leg: ETH) | 362 | 261 | control variate, BTC leg at its mid 5 s later (in-sample h; BTC leg mean -2.52) | 0.681 | +0.42 [-2.55, +3.38] | 32.5 | +0.013 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 596 | 426 | unhedged | 0 | +1.02 [-2.09, +4.17] | 44.2 | +0.023 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 596 | 426 | control variate | 0.634 | -0.24 [-2.74, +2.14] | 33.7 | -0.007 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 596 | 426 | control variate | 1.0 | -0.96 [-3.71, +1.83] | 36.8 | -0.026 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 596 | 426 | control variate | 0.5 | +0.03 [-2.41, +2.54] | 34.4 | +0.001 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 593 | 426 | control variate, BTC leg at its mid 5 s later (h*; BTC leg mean -2.07) | 0.634 | -0.37 [-2.87, +2.13] | 34.2 | -0.011 | | |
+| BTC 4 bp, 5m+15m (control leg: ETH) | 593 | 426 | control variate, BTC leg at its mid 5 s later (in-sample h; BTC leg mean -2.07) | 0.656 | -0.41 [-3.01, +2.13] | 34.2 | -0.012 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 161 | 115 | unhedged | 0 | +8.03 [+2.58, +13.13] | 38.1 | +0.211 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 161 | 115 | control variate | 0.634 | +5.19 [+0.55, +10.11] | 34.2 | +0.152 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 161 | 115 | control variate | 1.0 | +3.55 [-1.90, +9.23] | 39.2 | +0.091 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 161 | 115 | control variate | 0.5 | +5.79 [+1.24, +10.35] | 33.7 | +0.172 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 159 | 115 | control variate, BTC leg at its mid 5 s later (h*; BTC leg mean -4.71) | 0.634 | +5.01 [+0.10, +10.16] | 35.1 | +0.143 | | |
+| BTC 8 bp, 5m+15m (control leg: ETH) | 159 | 115 | control variate, BTC leg at its mid 5 s later (in-sample h; BTC leg mean -4.71) | 0.442 | +5.92 [+1.06, +10.66] | 34.3 | +0.172 | | |
