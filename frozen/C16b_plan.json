@@ -1,0 +1,12 @@
+{
+ "name": "C16b: C16 on the best-level files (the depth recording holds BTC only)",
+ "registered": "2026-12-15 ~04:00 UTC. C16 as frozen could not run: ~/feeds-rec/pmbook has only btc-updown-5m and -15m (the run read 0 lines; no number). No C16b number has been computed.",
+ "why_not_priced": "B1: makers on SOL/XRP/DOGE are slow; A4: wide spreads. C3b's strict fill model only filled when a level was cleared, which is the worst case for a thin book. With the real queue and a pull at a fraction of a bp, a slow maker may keep part of the spread. Against it: C15F stayed negative on BTC even at zero latency; alt takers are few and may be mostly informed.",
+ "rule": "as C15F, per asset, 5m: every 10 s, both sides, 5 shares, TTL 30 s, mid 20-80c, >= 60 s left, live 300 ms after the decision. MODE join = at the touch; MODE improve = one tick inside the touch, only when the spread is >= 2 ticks. Pull: cancel X ms after the first Binance USD-M trade OF THE SAME ASSET that is TH bp beyond the price at the decision, against the order.",
+ "fill_model": "C15's bounded FIFO queue from pm-*.bin / tr-*.bin (best level only): queue ahead at go-live = displayed touch size if our price is the touch, 0 if it is inside the touch; an order whose price is behind the touch at go-live is not counted (its queue cannot be known). Prints at our price reduce the queue; the displayed-size cap is applied only while our price is the best level, and the queue is 0 once the best level is worse than our price. A print through our price fills. Prints are processed before book rows with the same exchange ms (A3).",
+ "grid": "asset in {eth, sol, xrp, doge} x MODE in {join, improve} x TH in {0.5, 1} bp x X in {0, 100, 175} ms = 48 cells; the 16 cells at X = 175 (this box) are held to the bar",
+ "bar": "net >= +0.5c with 1 s markout > 0, 90% low > 0 resampling windows, >= 100 fills. 16 cells: 0.8 by chance",
+ "dev_data": "NEX 2026-12-14 hours 09-23 UTC",
+ "limits": "as C15; an improving order changes the book other makers see, which a replay cannot show; one day",
+ "code": "nex/c15_deepmaker.py --fair 1 --asset <a> --src bin --out cache/c16"
+}

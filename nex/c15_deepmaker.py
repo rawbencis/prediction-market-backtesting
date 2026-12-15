@@ -27,6 +27,7 @@ PULL = 0
 THIN = 0
 FAIR = 0
 ASSET = "btc"
+BIN = 0  # C16b: best-level files; a level other than the best is not visible
 THS, FXS = (0.25, 0.5), (0, 50, 100, 175)
 BN = {}  # "T": ms array, "p": price array (Binance USD-M BTC, this hour)
 KS, DLS = (300, 800), (150, 400)
@@ -54,6 +55,13 @@ class Win:
                 return s
         return 0.0
 
+    def visible(self, side, px):
+        """best-level data: our level's size is known if it is the best level, or if the best is worse (then it is empty)."""
+        lv = self.b if side == "b" else self.a
+        if not lv:
+            return False
+        return lv[0][0] <= px if side == "b" else lv[0][0] >= px
+
     def book(self, x, b, a):
         self.b = [(cents(p), float(s)) for p, s in b]
         self.a = [(cents(p), float(s)) for p, s in a]
@@ -61,7 +69,7 @@ class Win:
             self.mx.append(x), self.mm.append((self.b[0][0] + self.a[0][0]) / 2)
         for o in self.live:
             lv = self.level(o["side"], o["px"])
-            if o["cap"]:
+            if o["cap"] and (not BIN or self.visible(o["side"], o["px"])):
                 o["q"] = min(o["q"], lv)
             if o["K"] and lv < o["K"] and o["cx"] > x + o["dl"]:
                 o["cx"] = x + o["dl"]  # C15Q: the level thinned; our cancel lands dl ms later
@@ -77,6 +85,8 @@ class Win:
                     continue
                 if (o["side"] == "b" and self.a and o["px"] >= self.a[0][0]) or (o["side"] == "a" and self.b and o["px"] <= self.b[0][0]):
                     continue  # post-only would cross
+                if BIN and not self.visible(o["side"], o["px"]):
+                    continue  # behind the touch at go-live: queue unknown, not counted
                 o["q"] = o["q0"] = self.level(o["side"], o["px"])
                 if o["K"] and o["q0"] < o["K"]:
                     o["cx"] = x + o["dl"]
@@ -183,6 +193,16 @@ def run(a):
             if not f.exists():
                 continue
             wins = {}
+            if BIN:
+                import dsim as d
+
+                ai = d.ASSETS.index(ASSET)
+                pm, tr = np.fromfile(d.REC / a.day / f"pm-{h:02d}.bin", d.PM_DT), np.fromfile(d.REC / a.day / f"tr-{h:02d}.bin", d.TR_DT)
+                pm, tr = pm[(pm["a"] == ai) & (pm["tf"] == 5)], tr[(tr["a"] == ai) & (tr["tf"] == 5)]
+                # one stream ordered by exchange ms, prints (kind 0) before book rows (kind 1) of the same ms
+                key = np.concatenate([tr["x"].astype(np.int64) * 2, pm["x"].astype(np.int64) * 2 + 1])
+                src = np.concatenate([np.arange(len(tr)), np.arange(len(pm))])
+                o_ = np.argsort(key, kind="stable")
             if PULL or FAIR:
                 import dsim as d
 
@@ -197,6 +217,32 @@ def run(a):
                     for X in XS:
                         SIG[(pb, X, "a")] = (T[r >= pb] + X).tolist()  # up move: asks are in danger
                         SIG[(pb, X, "b")] = (T[r <= -pb] + X).tolist()
+            if BIN:
+                n = 0
+                for kq, iq in zip(key[o_].tolist(), src[o_].tolist()):
+                    if kq & 1:
+                        r_ = pm[iq]
+                        e, x = int(r_["e"]), kq >> 1
+                        if not e * 1000 <= x < (e + 300) * 1000:
+                            continue
+                        w = wins.get(e) or wins.setdefault(e, Win(e))
+                        w.book(x, [[r_["b"] / 1e4, r_["bs"]]] if r_["b"] else [], [[r_["k"] / 1e4, r_["ks"]]] if r_["k"] else [])
+                    else:
+                        r_ = tr[iq]
+                        e, x = int(r_["e"]), kq >> 1
+                        if not e * 1000 <= x < (e + 300) * 1000:
+                            continue
+                        w = wins.get(e) or wins.setdefault(e, Win(e))
+                        w.trade(x, "up" if r_["tok"] == 0 else "down", "BUY" if r_["sd"] == 0 else "SELL", r_["p"] / 1e4, float(r_["sz"]))
+                    n += 1
+                nf = 0
+                for e, w in sorted(wins.items()):
+                    rows = w.rows(a.day, W.get(f"{ASSET}-updown-5m-{e}"))
+                    wr.writerows(rows)
+                    fs.write(f"{a.day},{e},{w.sent}\n")
+                    nf += len(rows)
+                print(a.day, ASSET, f"{h:02d}", n, "rows", len(wins), "windows", nf, "fills", flush=True)
+                continue
             p = subprocess.Popen(f"zcat {f} | grep -F '{ASSET}-updown-5m-'", shell=True, stdout=subprocess.PIPE, bufsize=1 << 20)
             n = 0
             for ln in p.stdout:
@@ -287,8 +333,9 @@ if __name__ == "__main__":
     ap.add_argument("--thin", type=int, default=0)
     ap.add_argument("--fair", type=int, default=0)
     ap.add_argument("--asset", default="btc")
+    ap.add_argument("--src", default="depth")
     a = ap.parse_args()
-    PULL, THIN, FAIR, ASSET = a.pull, a.thin, a.fair, a.asset
+    PULL, THIN, FAIR, ASSET, BIN = a.pull, a.thin, a.fair, a.asset, int(a.src == "bin")
     if ASSET != "btc":
         THS, FXS = (0.5, 1.0), (0, 100, 175)
     report(a.report) if a.report else run(a)
