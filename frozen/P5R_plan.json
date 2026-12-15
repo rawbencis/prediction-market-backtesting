@@ -1,0 +1,17 @@
+{
+ "name": "P5R: 'first at a new level' maker on BTC 5m (brief-1215-corners Part 5 item 3)",
+ "registered": "2026-12-15, after the per-fill feature tables on NEX 12-14 08:05 -> 12-15 08:59 (cache/p5_nex.txt) and before any replay number.",
+ "where_it_comes_from": "Real maker fills of every tier mark out +1.3 to +2.0c at 5 s when the price level is under 100 ms old and +0.2 to +0.7c when over 80% of the level still stands behind the fill; they mark out -0.3 to -3.1c at levels older than 10 s and -0.5 to -2.8c at thinned or mostly consumed levels. The mid tier has more of the first kind and cancels faster after a Binance move. So: be early at a newly created best level and leave when it ages or thins.",
+ "data": "5-level depth stream ~/feeds-rec/DAY/pmbook-HH.jsonl.gz (UP token, BTC 5m), prints ~/shadow-rec/DAY/tr-HH.bin, top of book pm-HH.bin for the markouts, Binance USD-M from bn-HH.bin (src 1) for the pull, winners from Gamma. In-sample (the hours the tables were made on): 2026-12-14 09:00 -> 2026-12-15 08:59. Fresh hours, read once: 2026-12-15 09:00 to the last complete hour on disk at the read.",
+ "rule": {
+  "trigger": "a new best level is born: the best bid of the UP book rises above the previous best bid (or the best ask falls below the previous best ask) in a depth update. Window age >= 5 s, at least 60 s left, UP mid at the trigger within 20-80c. One order of ours per side at a time.",
+  "order": "5 shares, post-only, at the new best price on that side, live C ms after the update's exchange stamp (C = 10, 50, 150). If at go-live the other side's best is at or through our price the order is rejected (counted).",
+  "queue": "as C15: we stand behind the size shown at our price at go-live; prints at our price on our side consume it; at every later update it is capped by the size shown at our price (0 if the price is gone from a visible range). We fill when a print at our price arrives with nothing left ahead, or a print trades through our price.",
+  "cancel": "TTL after go-live in {1 s, 5 s}; variant 'thin': also when the size shown at our price falls below half of the most it has shown since go-live; variant 'bn': also when Binance has moved 0.25 bp against the order since go-live (C15F's pull). Every cancel takes effect C ms after its trigger; fills in between count."
+ },
+ "cells": "C {10, 50, 150} x TTL {1, 5} x cancel {ttl only, thin, thin+bn} = 18 cells. Control in the same code: K = join the touch every 10 s on both sides, TTL 5 s, cancel ttl only, C 150 (C15's stationary order; expected about -2c at 1 s).",
+ "report": "orders, rejected, fills per order, queue ahead at go-live, markout against the UP mid 1 s, 5 s and 30 s after the fill, settlement; 90% interval by bootstrap over windows. No fee and no rebate (maker).",
+ "reading_rule": "'Reproduces the mid tier' = 1 s and 5 s markouts both > 0 with the 90% low above 0 on >= 200 fills in the fresh hours, in a cell that was also > 0 in-sample. 'Better than C15F' = 1 s markout above -0.77c (C15F at no latency) / -1.27c (C15F at this box's 175 ms). 18 cells: 0.9 expected by chance on the first reading, which is why the same cell has to hold in-sample and fresh. A pass is a paper result on a 5-share order that nobody reacts to; it would earn a live maker probe request, nothing more.",
+ "what_this_box_has": "C = 150 is this box (order visible about 100-150 ms after sending, book update received 30-50 ms after its stamp). C = 10 and 50 are what a colocated maker would have.",
+ "code": "corners/p5_replay.py, test in tests/test_corners.py"
+}
