@@ -40,7 +40,7 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 |---|---|---|---|---|
 | 1 | **Chase taker on BTC 5m at 4 bp with a 10¢ limit, from a faster box** (C8, C8L, C13) | From Dublin (match at about T+260–276 ms): at settlement +3.5¢ [−2.2, +8.9] on 145 fills; valued at the book 1 s later **+0.25¢ [−0.12, +0.62]**, so about zero. Matched 50 ms sooner **+3.2¢ [+2.2, +4.4]**, 100 ms sooner +4.4¢ [+3.3, +5.7] (154–156 fills, one day). The old engine paid +9¢ at our latency | net ≥ +1¢ with the 90% low above 0 on ≥ 1,500 fills at the latency actually achieved | **An order that matches before T+210 ms**: a Binance signal 50–100 ms sooner or a shorter hold. First the **operator probe** (send-to-match time of a 5-share marketable order; question 1 in A6), since 150 ms is assumed, not measured; then **Tokyo** only if the arithmetic works (a Tokyo box gains 100 ms on the signal and may lose it on the order leg); then 5 NEX days of replay. From Dublin as it is: about 0 |
 | 2 | **Improve-maker on XRP 5m** (C3c; legacy F7i) | fills by prints: +2.2¢ [+0.8, +3.8] on 2,724 fills, but 1 s markout −0.15¢; strict fills −0.5¢. The two fill models bracket the truth. A second implementation (C16c): 1 s markout −0.26¢, 5 s −1.28¢, settlement +2.2¢ [−1.5, +6.2] on 286 fills; left without a cancel for 30 s (C16b) −2.1¢ at 1 s | 1 s markout > 0 and net ≥ +0.5¢ on real fills | **operator probe**: 5-share post-only quotes one tick inside the XRP 5m spread for a day, to learn which fill model is right. Forward read tonight: see C11 |
-| 3 | **Chase taker at 8 bp on ETH 5m and SOL/XRP/DOGE 5m** (C8, C8X, C13) | NEX at our match time: ETH +8.0¢ on 27 fills, alts +5.3¢ on 75 fills, intervals through 0. **C13 says this is 12-14's outcomes** (it pays the same 30 s after the move; ten legacy days say that does not exist) | the same cells on fresh days: I expect about 0 | **6 NEX days** of recorder data, nothing else |
+| 3 | **Chase taker at 8 bp on ETH 5m and SOL/XRP/DOGE 5m** (C8, C8X, C13) | NEX at our match time: ETH +8.0¢ on 27 fills, alts +5.3¢ on 75 fills at settlement, intervals through 0. **C13 says this is 12-14's outcomes**, and valued at the book 1 s later it is −0.8¢ [−2.1, +0.6] on the alts and +1.3¢ [−0.3, +3.5] on ETH (30 fills) | the same cells on fresh days: I expect about 0 | **6 NEX days** of recorder data, nothing else |
 
 **A shadow is not running.** One cell reached the bar on the NEX dev day: C23, a Binance-move taker on the next
 BTC 5m window before it starts (113 fills, +9.9¢ [+2.5, +17.1]). Its 14-day legacy holdout, frozen before it was
@@ -847,7 +847,29 @@ of at settlement. BTC 5m, 4 bp, 10¢ limit, at most two signals a window, window
   at once and then need that long to reach an engine near here. Operator probe question (1) decides.
 - NEX 8 bp, T+110 and T+160: 26–27 fills, +7 to +12¢ at every horizon with intervals above zero; later columns
   have under 20 fills.
-- One NEX day; the later value assumes a one-tick spread (true for BTC 5m 95% of the time, A4).
+- The same re-read for the other books (`nex/c8l_markout_alts.py`; later value = ask minus the asset's mean
+  half-spread from A4; fee 0.01·p(1−p)); NEX 12-14, and the legacy ten days at our latency:
+
+| regime | group | BP | match at T + X ms | fills | settlement ¢ [90% CI] | value 1 s later ¢ | value 5 s later ¢ | value 30 s later ¢ |
+|---|---|---|---|---|---|---|---|---|
+| NEX | ETH 5m | 4 | 110 | 166 | +3.69 [−2.24, +9.53] | +3.63 [+2.71, +4.64] | +4.12 [+2.74, +5.59] | +4.23 [+2.32, +6.17] |
+| NEX | ETH 5m | 4 | 160 | 157 | +3.31 [−2.63, +9.12] | +2.22 [+1.31, +3.24] | +2.82 [+1.45, +4.23] | +2.73 [+0.75, +4.75] |
+| NEX | ETH 5m | 4 | **260** | 139 | +0.51 [−5.75, +6.53] | +0.40 [−0.15, +1.03] | +0.85 [−0.25, +1.98] | +0.89 [−1.25, +3.04] |
+| NEX | ETH 5m | 8 | **260** | 30 | +11.09 [−0.32, +20.97] | +1.25 [−0.32, +3.50] | +3.32 [+0.59, +6.84] | +0.72 [−3.61, +5.44] |
+| NEX | SOL/XRP/DOGE 5m | 4 | 110 | 708 | +2.16 [−0.78, +4.97] | +0.74 [+0.28, +1.19] | +0.10 [−0.43, +0.64] | −0.25 [−1.22, +0.72] |
+| NEX | SOL/XRP/DOGE 5m | 4 | **260** | 656 | +0.29 [−2.83, +3.40] | −1.58 [−1.80, −1.37] | −2.04 [−2.47, −1.60] | −2.28 [−3.21, −1.29] |
+| NEX | SOL/XRP/DOGE 5m | 8 | 110 | 121 | +14.09 [+6.90, +20.86] | +9.06 [+6.29, +12.04] | +8.54 [+5.35, +12.03] | +10.11 [+6.28, +14.12] |
+| NEX | SOL/XRP/DOGE 5m | 8 | 160 | 89 | +8.89 [+0.59, +16.53] | +4.74 [+2.18, +7.82] | +4.40 [+1.22, +7.98] | +6.52 [+2.51, +11.01] |
+| NEX | SOL/XRP/DOGE 5m | 8 | **260** | 70 | +6.30 [−4.00, +15.98] | −0.83 [−2.09, +0.56] | −0.69 [−3.14, +2.23] | +2.93 [−1.44, +8.26] |
+| legacy | ETH 5m | 4 | 260 | 2,100 | +4.95 [+3.25, +6.66] | +3.98 [+3.64, +4.33] | +4.04 [+3.63, +4.45] | +3.75 [+3.16, +4.36] |
+| legacy | ETH 5m | 8 | 260 | 588 | +9.39 [+6.38, +12.42] | +8.17 [+7.26, +9.10] | +9.35 [+8.25, +10.49] | +8.65 [+7.27, +10.09] |
+| legacy | SOL/XRP/DOGE 5m | 8 | 260 | 1,546 | +4.29 [+1.95, +6.57] | +5.19 [+4.40, +6.02] | +5.20 [+4.35, +6.11] | +4.48 [+3.37, +5.62] |
+
+  **At this box's latency every NEX row is zero or negative by the later book** (the alts at 4 bp lose 1.6–2.3¢
+  with tight intervals; the 8 bp alt chase that showed +6.3¢ at settlement is −0.8¢ a second later, which agrees
+  with C13). The old engine paid +4 to +9¢ on the same rows. A match 100–150 ms sooner would be worth +2 to +4¢ on
+  ETH at 4 bp and +4 to +9¢ on the alts at 8 bp (89–166 fills, one day).
+- One NEX day; the later value assumes a one-tick spread (the NEX mean spread on BTC 5m is 1.00¢, A4; legacy 1.29¢, so the legacy rows are about 0.15¢ kind).
 
 ### C8X. The 8 bp chase on four legacy days it had not seen (frozen/C8X_plan.json; read once)
 
