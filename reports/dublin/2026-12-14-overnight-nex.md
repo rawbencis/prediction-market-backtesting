@@ -68,7 +68,7 @@ Could not be read: the X account (HTTP 402), the Telegram announcement channel, 
 |---|---|---|---|---|---|---|---|
 | legacy 12-09..12-14 06:00 | ~7,500 | 9–10 ms | 15–21 ms | 0% | 0% | 15–22k | 24–63 |
 | NEX 12-14 08:05–24:00 | 953 | 17 ms | 198 ms / 738 ms | 41% | 5% | 34k | 586 |
-| NEX 12-15 00:00–01:00 | 60 | — | 905 ms | — | 42% | — | — |
+| NEX 12-15 00:00–00:20 | 20 | — | 905 ms | 95% | 42% | — | — |
 
 The best case is unchanged (p10 8 ms), so the exchange timestamp means the same thing as before. Binance lags did not
 move (USD-M p50 106 ms, spot 104 ms). The per-market tables from the recorded rows are in A2 (recorded) below.
@@ -89,20 +89,21 @@ socket with 1 token, B = one socket with 40 tokens, C = one socket with 2 tokens
 Where the lag comes from, in order of size:
 
 1. **Publisher stalls, per market.** In three of the nine 5-minute markets of the test (the ones starting 00:25,
-   00:30 and 00:55 UTC) every frame of that market arrived a constant ~4.2 s late, on all three sockets, for the whole
-   life of the market (13 of 46 minutes; p10 4,082 ms, p90 4,338 ms). It is not our client: the three processes
+   00:30 and 00:55 UTC) the frames of that market arrived a near-constant ~4.2 s late, on all three sockets, for almost
+   the whole life of the market (12 of 46 minutes, plus one minute at 1.4–1.8 s; in a stalled minute the median p10 is
+   4,082 ms and the median p90 4,338 ms). It is not our client: the three processes
    show the same delay to the millisecond, B reconnected inside a stall and its fresh socket received a snapshot that
    was 55 ms old followed by deltas 3.2 s old, and REST stayed 19 ms fresh throughout. The recorder's own p90 sat at
-   4.0–4.3 s in the same minutes.
+   4.0–4.3 s in the same minutes, and also in 00:17–00:24 when BTC 5m was fine, so other markets stall at other times.
 2. **Per-connection queueing that grows with message rate.** Outside stalls the same event reached the two lean
    sockets up to seconds apart (C − A: p10 −529 ms, p50 −3 ms, p90 +27 ms, p99 +1.6 s; more than 50 ms apart for 42%
-   of events). BTC 5m alone carries 970 frames/s at the median, 2,530/s at p90, 7,700/s at the peak. In the two quiet
+   of events). BTC 5m alone carries 970 frames/s at the median, 2,530/s at p90, 7,700/s at the peak. In the three quiet
    minutes of the test (230–390 frames/s) all sockets were at 9–10 ms with p90 14–18 ms, the legacy figure.
 3. A floor of 8–10 ms (network), unchanged.
 
-Does a lean subscription help? **Not reliably.** The 40-token socket was worse in the busiest minutes (p90 2.7–14 s
-against 0.5–1.1 s at 00:21–00:23 and 00:39–00:43) and reconnected eight times, but for 00:45–00:51 it was the
-*better* one (p50 25–463 ms against 131–1,023 ms on A). Which socket is slow changes from minute to minute. Taking the
+Does a lean subscription help? **Not reliably.** The 40-token socket was worse in the busiest minutes (p90 2.5–14 s
+against 0.5–1.7 s at 00:21–00:23 and 00:39–00:43) and reconnected eight times, but in six of the seven minutes
+00:45–00:51 it was the *better* one (p50 25–463 ms against 94–1,023 ms on A). Which socket is slow changes from minute to minute. Taking the
 first arrival of two lean sockets gains a mean of 195 ms over one socket; `best_bid_ask` events are no faster (p50 502 ms).
 The recorder already uses one socket per token, so it is already "lean".
 
