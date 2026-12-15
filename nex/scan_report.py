@@ -37,6 +37,23 @@ def main(dirn):
     print("|---|---|---|---|")
     for (dy, h), r in t.iterrows():
         print(f"| {dy[5:]} {h:02d} | {r.late:.0%} | {r.rows:.0f} | {b5.get((dy, h), np.nan):.0f} |")
+    print("\nA2d. Stalled market-minutes (even the best 10% of rows > 1 s late), NEX, by market; and how long stalls last")
+    n = n.sort_values(["asset", "tf", "day", "hour", "minute"]).copy()
+    n["st"] = n.p10 > 1000
+    print("| asset | tf | market-minutes | stalled | median p10 lag in a stall (ms) | p90 |")
+    print("|---|---|---|---|---|---|")
+    for (a, tf), g in n.groupby(["asset", "tf"]):
+        print(f"| {a} | {tf} | {len(g):,} | {g.st.mean():.1%} | {g.p10[g.st].median():.0f} | {g.p10[g.st].quantile(0.9):.0f} |")
+    h = n.groupby(["day", "hour"]).st.mean()
+    print("stalled share by hour: " + " ".join(f"{dy[8:]}/{hh:02d}:{v:.0%}" for (dy, hh), v in h.items()))
+    lg = lag[lag.regime == "legacy"]
+    print(f"legacy: stalled market-minutes {(lg.p10 > 1000).mean():.3%} of {len(lg):,}")
+    k = n.asset + n.tf.astype(str)
+    run = (n.st != n.st.shift()) | (k != k.shift())
+    rl = n.groupby(run.cumsum()).agg(st=("st", "first"), n=("st", "size"))
+    rl = rl[rl.st].n
+    if len(rl):
+        print(f"stall episodes {len(rl)}; length in minutes p50 {rl.median():.0f}, p90 {rl.quantile(0.9):.0f}, max {rl.max()}")
     print("\nA2c. Lag by top-of-book rows in the same exchange second, same market (mean of per-second median lag, ms; seconds in brackets)")
     r = rate.copy()
     r["w"] = r.secs * r.lag50_mean

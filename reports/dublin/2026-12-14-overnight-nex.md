@@ -124,6 +124,6 @@ Could not be read: the X account (HTTP 402), the Telegram announcement channel, 
 
 ### Operator decisions
 1. **R3T holdout, day 12-04.** Left out because the frozen evaluator needs more than 800 MB on that day (Binance file
-   678 MB). Conservative choice taken: do not raise the cap, report 9 days. To complete it (about 1 minute, needs
-   ~1.1 GB): `cd ~/overnight-1214 && PYTHONDONTWRITEBYTECODE=1 systemd-run --user --scope -q -p MemoryMax=1200M -p CPUQuota=80% nice -n 19 ~/shadow-venv/bin/python nex/r3t_run.py 2026-12-04`,
+   678 MB). Conservative choice taken: do not raise the cap, report 9 days. To complete it (about 1 minute; the 1,200 MB below is a guess, not measured;
+   `cd ~/overnight-1214 && PYTHONDONTWRITEBYTECODE=1 systemd-run --user --scope -q -p MemoryMax=1200M -p CPUQuota=80% nice -n 19 ~/shadow-venv/bin/python nex/r3t_run.py 2026-12-04`,
    then rerun `p3_report.py` with the ten days. Adding one day to a read already seen is a second look; say so if done.

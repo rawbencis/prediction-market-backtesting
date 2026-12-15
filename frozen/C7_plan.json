@@ -1,0 +1,14 @@
+{
+ "name": "C7 (own idea) post-only bid on the favoured token right after a Binance move",
+ "registered": "2026-12-15 ~01:30 UTC. Known at registration: B1 (quotes on the favoured side are pulled in 64-150 ms on NEX; 52% of the 1 s repricing is done by +200 ms), C1 (taker fills lose), C3b (always-on join maker: 0 of 72 cells, strict fills mark out at about -1c). No C7 number computed.",
+ "why_not_priced": "post-only orders are not held by the 150 ms taker delay. A marketable SELL of the favoured token that was sent before the move is released up to 150 ms later against whatever bids are there then; a bid placed 10-50 ms after this box receives the Binance move can be in front of those releases while the bid side is still being repriced upward. Against it: this box receives Binance ~105 ms late, professional makers reprice in 64-150 ms, and anyone selling into a fresh bid after the move may know more.",
+ "rule": "signal = Binance USD-M >= BP bp / 500 ms (2 s debounce), >= 30 s left, two-sided seen book, stream for that market < 2 s late. Post-only BUY 5 shares of the favoured token at P = seen best bid + IMP ticks (if P >= seen ask then ask - 1 tick; P in 10-90c), effective at signal receipt + C ms; cancel effective at receipt + 1000 + C ms. An order that would cross at arrival is rejected (no order).",
+ "fill_model": "dsim.maker 'pess' (queue ahead = displayed size on arrival when joining, 0 when alone at a new level; prints only; print fallback 0 ms on NEX); no fee, no rebate",
+ "grid": "group in {btc 5m, btc 15m, eth 5m+15m, sol/xrp/doge 5m+15m} x BP in {2, 4, 8} x IMP in {0, 1} x C in {10, 50} = 48 cells",
+ "measures": "orders, rejected, filled shares, 1 s and 5 s mid markout, settlement value per filled share, 90% window-cluster bootstrap",
+ "bar": ">= +0.5 c/share at settlement with positive 1 s markout, 90% bootstrap low > 0, >= 100 fills",
+ "cells_by_chance": "48 cells: 2.4 by chance",
+ "dev_data": "NEX 2026-12-14 08:05 UTC to the last complete hour at run time; legacy 2026-12-13 as contrast (allowed after Part 0)",
+ "holdout": "none tonight",
+ "code": "nex/c7_sigmaker.py"
+}
