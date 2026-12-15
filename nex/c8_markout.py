@@ -11,6 +11,7 @@ from nex.c1_report import boot
 
 HS = {"btc": 50, "eth": 53.5, "sol": 75, "xrp": 107.5, "doge": 167}
 d = pd.read_csv(sys.argv[1])
+COLP, COLS_ = ("am100", "as100") if len(sys.argv) > 2 and sys.argv[2] == "100" else ("am150", "as150")  # hold of 100 or 150 ms
 d = d[(d.reg != "legacy") & (d.reg != "pause") & (d.stale == 0) & (d.left >= 30)].sort_values("lrx")
 d["k"] = d.groupby(["asset", "tf", "bp", "e"]).cumcount()
 d = d[(d.k < 2) & d.win.notna()].copy()
@@ -20,7 +21,7 @@ print("| asset | tf | BP | limit c | signals | fills | value at T+1 s c [90% CI]
 print("|---|---|---|---|---|---|---|---|---|")
 for (asset, tf, bp), h in d.groupby(["asset", "tf", "bp"]):
     for L in (100, 300, 1000):
-        am, sz = pd.to_numeric(h.am150, errors="coerce"), pd.to_numeric(h.as150, errors="coerce")
+        am, sz = pd.to_numeric(h[COLP], errors="coerce"), pd.to_numeric(h[COLS_], errors="coerce")
         f = h[(am > 0) & (am <= h.a0 + L) & (am <= 9500) & (sz >= 5)].assign(px=am)
         if len(f) < 40:
             continue

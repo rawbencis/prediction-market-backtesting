@@ -42,7 +42,7 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 
 | # | candidate | tonight | deciding number | needs |
 |---|---|---|---|---|
-| 1 | **Chase taker on BTC 5m (and ETH 5m) at 4 bp that matches before T+210 ms** (C8, C8L, C24) | From Dublin (T+255–276 ms): **zero**, +0.2¢ ± 0.4 by the book 1 s later; C8's +3.5¢ [−2.2, +8.9] at settlement was noise around that. Matched 50 ms sooner +3.2¢ [+2.2, +4.4]; 100 ms sooner +4.4¢ [+3.3, +5.7]; ETH 4 bp 100 ms sooner +2.2¢ [+1.3, +3.2]. A second Binance feed does not get us there (C24) | value by the book 5 s later ≥ +1¢ with the 90% low above 0 on ≥ 500 fills at the match time actually achieved; then settlement | **Operator probe** first: send-to-match time of a 5-share marketable order (150 ms is assumed, not measured). **Tokyo** only if that arithmetic works: a Tokyo box hears Binance 100 ms sooner and may lose it on the order leg. Then 5 NEX days of replay |
+| 1 | **Chase taker on BTC 5m (and ETH 5m) at 4 bp that matches before T+210 ms** (C8, C8L, C24) | From Dublin (T+255–276 ms): **zero**, +0.2¢ ± 0.4 by the book 1 s later; C8's +3.5¢ [−2.2, +8.9] at settlement was noise around that. Matched 50 ms sooner +3.2¢ [+2.2, +4.4]; 100 ms sooner +4.4¢ [+3.3, +5.7]; ETH 4 bp 100 ms sooner +2.2¢ [+1.3, +3.2]. A second Binance feed does not get us there (C24). **If the hold is 100 ms and not 150 (the brief gives both), this box itself is at T+205–225: +3.1¢ [+2.1, +4.2] at 1 s, +2.1¢ [+0.9, +3.4] at 5 s, 151 fills a day** | value by the book 5 s later ≥ +1¢ with the 90% low above 0 on ≥ 500 fills at the match time actually achieved; then settlement | **Operator probe** first: send-to-match time of a 5-share marketable order (150 ms is assumed, not measured). **Tokyo** only if that arithmetic works: a Tokyo box hears Binance 100 ms sooner and may lose it on the order leg. Then 5 NEX days of replay |
 | 2 | **Chase taker on ETH 5m at 8 bp, from this box** (C8, C13, C24) | 30 fills a day. By the later book +1.2 to +1.4¢ at 1 s, +3.5 to +4.2¢ [+0.7, +7.4] at 5 s, +0.8 to +2.9¢ at 30 s (through zero); at settlement +6 to +11¢ through zero, on a day when the favoured side won 84%. The old engine paid +8 to +9¢ | later-book value ≥ +1¢ with the low above 0 on ≥ 300 fills | **10 NEX days** of recorder data (`nex/decay_all.py`, `nex/c24_report.py`); nothing else |
 | 3 | **Taker on the next BTC 5m window before it starts, after a 4 bp Binance move** (C23) | 14-day legacy holdout: +1.0 to +2.0¢ at settlement, intervals through zero, 583–661 fills; +0.5¢ after the fee by the mid at the start. NEX 12-14: the quote survives 39% of the time, 28–37 fills. The 2 bp version cleared the bar on the NEX day and failed the holdout | settlement ≥ +1¢ with the low above 0 and the mid at the start above the price paid by more than the fee, on ≥ 300 NEX fills | **10 NEX days** of recorder data (`nex/c23_prestart_bn.py`); the pre-start match time from the operator probe |
 
@@ -813,8 +813,29 @@ seconds after the signal minus the mean half-spread, the price paid and the fee:
 - ETH 5m: 2 bp −0.2 to −1.5¢; 4 bp −0.0 to +1.8¢. ETH 15m at 4 bp +0.1 to +0.6¢. Every 4 bp interval is through zero.
 - SOL, XRP, DOGE: negative at 1 s in every row but two (SOL 15m 8 bp and XRP 15m 4 bp with a 10¢ limit, 40 and 75
   fills, through zero), most with intervals below zero: SOL to −2.1¢, XRP to −2.4¢, DOGE −1.4 to −3.7¢.
-- So from this box, on the one NEX day, a Binance-move taker has no edge on any book at any limit; where the
-  settlement column said otherwise it was noise. What the intervals allow at best is ETH at 4 bp, under +2¢.
+- So from this box, on the one NEX day, with the brief's 150 ms hold, a Binance-move taker has no edge on any book
+  at any limit; where the settlement column said otherwise it was noise. What the intervals allow at best is ETH
+  at 4 bp, under +2¢.
+
+**The same re-read with the brief's other hold, 100 ms** (`python nex/c8_markout.py … 100`, `cache/c8_markout_100.txt`;
+this box then matches at about T+205–225 ms):
+
+| market | BP | limit ¢ | fills | settlement ¢ [90% CI] | value at T+1 s ¢ | T+5 s | T+30 s |
+|---|---|---|---|---|---|---|---|
+| BTC 5m | 4 | 10 | 151 | +3.94 [−1.88, +9.61] | **+3.06 [+2.09, +4.17]** | +2.07 [+0.87, +3.39] | +1.45 [−0.40, +3.25] |
+| BTC 5m | 4 | 3 | 88 | +2.88 [−4.65, +9.94] | +2.56 [+1.49, +3.75] | +1.06 [−0.30, +2.55] | +1.42 [−0.96, +3.86] |
+| BTC 5m | 2 | 3 | 231 | +0.70 [−4.31, +5.52] | +0.84 [+0.43, +1.26] | +0.67 [+0.05, +1.30] | +1.15 [−0.14, +2.45] |
+| ETH 5m | 4 | 10 | 145 | +1.41 [−4.74, +7.52] | +1.13 [+0.32, +2.10] | +1.78 [+0.43, +3.29] | +1.36 [−0.64, +3.41] |
+| ETH 15m | 4 | 10 | 102 | +4.39 [−4.04, +12.88] | +1.40 [+0.41, +2.76] | +1.69 [+0.53, +3.06] | +0.87 [−0.74, +2.55] |
+| BTC 15m | 4 | 10 | 106 | −3.47 [−11.49, +4.29] | +0.66 [+0.19, +1.18] | +0.72 [−0.09, +1.59] | +0.13 [−1.12, +1.41] |
+| SOL / XRP / DOGE 5m | 4 | 10 | 216 / 100 / 332 | not computed | −1.15 / −0.97 / −1.88 | −1.31 / −1.88 / −2.76 | −1.29 / −1.32 / −3.84 |
+
+- **Everything about the taker side from this box turns on 50 ms of hold.** With 150 ms the BTC 5m chase is worth
+  zero; with 100 ms it is worth +2 to +3¢ a share by the later book, interval above zero at 1 s and 5 s, 151 fills
+  a day, and ETH at 4 bp +1 to +2¢. No cell clears the brief's bar under either hold (every settlement interval
+  runs through zero on one day). The alts lose under both.
+- The brief gives both figures and A6 could not measure the hold from public data. One timed 5-share marketable
+  order settles it (Operator decision 1, question 1).
 
 ### C8L. What an earlier signal would be worth (frozen/C8L_plan.json; a what-if, not a candidate cell)
 
