@@ -1,0 +1,10 @@
+{
+ "name": "C22: the fair-value-pull maker with BOTH Binance feeds in the pull (spot and USD-M), BTC 5m and 15m",
+ "registered": "2026-12-15 ~05:10 UTC. Known: the report to C21. C21 found that book moves with no USD-M move behind them still continue, so some other price is informing the book. Every pull tonight used one Binance feed only (recorder src 1). The recorder also holds the other Binance feed (src 0; 52,568 BTC rows against 68,450 in one hour, same 102 ms lag here). No number using src 0 has been computed in any maker test.",
+ "rule": "C15F / C17 at D = 0, TH = 0.25 bp, TTL 30 s, unchanged except the pull: the order is cancelled X ms after the first trade on EITHER feed that is TH beyond that feed's own last price at the decision, against the order.",
+ "grid": "tf in {5, 15} x X in {0, 175} ms = 4 cells; the two at X = 175 are held to the bar. Comparison rows: the same cells of C15F and C17 (one feed).",
+ "bar": "net >= +0.5c with 1 s markout > 0, 90% low > 0 resampling windows, >= 100 fills. 2 cells: 0.1 by chance",
+ "dev_data": "NEX 2026-12-14 hours 09-23 UTC",
+ "limits": "as C15; more pulls mean less time in the market",
+ "code": "nex/c15_deepmaker.py --fair 1 --both 1 --tf <5|15> --out cache/c22-<tf>"
+}
