@@ -1068,6 +1068,20 @@ orders a cell; legacy 12-13 beside it. Rows at this box's latency (175 ms) and a
 - **Do not trust the settlement column.** 60 windows on one day; the D = 1 cells have the opposite sign; the same
   rule on legacy 12-13 is +0.2¢ with 30 s markouts of −1.8¢. Read as inventory direction until another day says otherwise.
 - NEX fills half as often as legacy (10% against 20% of orders) and marks out no worse at 1 s and better at 30 s.
+- **Five legacy days say the 12-14 settlement number is the day.** The nearest cell (D 0, 0.25 bp, 175 ms), 09:00–24:00 each day:
+
+| day | fills | 1 s markout ¢ | 5 s | 30 s | settlement ¢ |
+|---|---|---|---|---|---|
+| 12-09 (legacy) | 412 | −0.30 | −0.38 | −0.91 | −2.27 |
+| 12-10 (legacy) | 465 | −0.49 | −0.59 | −0.20 | −3.16 |
+| 12-11 (legacy) | 530 | −0.54 | −0.50 | −0.59 | −1.08 |
+| 12-12 (legacy) | 831 | −0.85 | −1.19 | −0.92 | −0.13 |
+| 12-13 (legacy) | 740 | −0.71 | −1.07 | −1.76 | +0.19 |
+| 12-14 (NEX) | 355 | −0.63 | −0.35 | +0.29 | +5.36 |
+
+  The 1 s markout on NEX sits inside the legacy range (−0.30 to −0.85¢): NEX did not make this maker's fills any
+  less adverse. Settlement was negative or flat on all five legacy days. The one thing that differs on NEX is the
+  30 s markout, on one day.
 - One forward read is frozen (`frozen/C17h_plan.json`): the D 0, 0.25 bp, 175 ms cell on 12-15 00:00–07:00, read once
   after the final chain. Result below under "C17h".
 
@@ -1149,7 +1163,7 @@ Everything else stays where it was.
 | Part 0 (R3T holdout) | none | 11-30, 12-01..03, 12-09..13 (12-04 left out, Operator decision 7) |
 | R3TN | 12-14 08:05–24:00; 12-15 00:00–07:00 at the final read | none |
 | A2–A6, B1, B3, B4 | 12-14 08:05–24:00, 12-15 00:00–03:00; live sockets 12-15 00:15–01:30 | 12-09..12-13 and 12-14 00:00–06:00 |
-| B2, B6 (Data API census) | 12-14 08:05 → 12-15 02:00 | 12-13, 12-14 00:00–06:00 |
+| B2, B6 (Data API census, `act-*.bin`) | 12-14 08:05 → 12-15 02:00 | 12-09 → 12-14 06:00 |
 | C1, C2, C4, C6 | 12-14 08:05 → 12-15 03:00 (re-read once with the 12-15 hours) | 12-09..12-13 as contrast |
 | C3, C3b, C3c, C7, C8, C8L, C9b, C10, C12, C14b | 12-14 08:05–24:00 | contrast days as each section says, inside 12-09..12-14 06:00 |
 | C5 | 12-14 08:05–24:00 | none |
