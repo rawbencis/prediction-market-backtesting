@@ -1,0 +1,6 @@
+{
+ "name": "Amendment to C25 and C25b, written before any of their numbers",
+ "registered": "2026-12-15 ~05:55 UTC",
+ "correction": "C25 and C25b say that no chase number for 12-15 had been computed. That is wrong: C8's dev read (settlement measure) covered NEX up to 12-15 02:00, as C11's plan records. Hours 03:00 onward are unread by any chase rule.",
+ "change": "both forward reads use signals with T >= 2026-12-15 03:00 UTC only (hours 03-06), the same window as C11. Hours 00-02 are printed beside them and labelled as already seen at settlement. Predictions unchanged; expect about 40-60 BTC signals and 5-15 ETH 8 bp fills, so the read is for the sign."
+}
