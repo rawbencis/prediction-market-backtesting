@@ -39,7 +39,7 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 | # | candidate | tonight | deciding number | needs |
 |---|---|---|---|---|
 | 1 | **Chase taker on BTC 5m at 4 bp with a 10¢ limit, from a faster box** (C8, C8L, C13) | From Dublin (match at about T+276 ms): +3.5¢ [−2.2, +8.9] on 145 fills; with a 3¢ limit −6.2¢. By match time on 12-14: +8.6¢ at T+110, +5.3¢ at T+160, +4.8¢ at T+210, +1.9¢ at T+260, 0 by T+560 | net ≥ +1¢ with the 90% low above 0 on ≥ 1,500 fills at the latency actually achieved | **Tokyo** (or any Binance feed about 100 ms sooner: the curve is worth about 1.5¢/share per 50 ms) **and 10 NEX days**; then an operator probe for the real fill price inside the hold. From Dublin alone I expect about +1 to +2¢ before any error in the fill model |
-| 2 | **Improve-maker on XRP 5m** (C3c; legacy F7i) | fills by prints: +2.2¢ [+0.8, +3.8] on 2,724 fills, but 1 s markout −0.15¢; strict fills −0.5¢. The two fill models bracket the truth | 1 s markout > 0 and net ≥ +0.5¢ on real fills | **operator probe**: 5-share post-only quotes one tick inside the XRP 5m spread for a day, to learn which fill model is right. Forward read tonight: see C11 |
+| 2 | **Improve-maker on XRP 5m** (C3c; legacy F7i) | fills by prints: +2.2¢ [+0.8, +3.8] on 2,724 fills, but 1 s markout −0.15¢; strict fills −0.5¢. The two fill models bracket the truth. A second implementation (C16c): 1 s markout −0.26¢, 5 s −1.28¢, settlement +2.2¢ [−1.5, +6.2] on 286 fills; left without a cancel for 30 s (C16b) −2.1¢ at 1 s | 1 s markout > 0 and net ≥ +0.5¢ on real fills | **operator probe**: 5-share post-only quotes one tick inside the XRP 5m spread for a day, to learn which fill model is right. Forward read tonight: see C11 |
 | 3 | **Chase taker at 8 bp on ETH 5m and SOL/XRP/DOGE 5m** (C8, C8X, C13) | NEX at our match time: ETH +8.0¢ on 27 fills, alts +5.3¢ on 75 fills, intervals through 0. **C13 says this is 12-14's outcomes** (it pays the same 30 s after the move; ten legacy days say that does not exist) | the same cells on fresh days: I expect about 0 | **6 NEX days** of recorder data, nothing else |
 
 **A shadow is not running.** No rule reached the bar. One C12 cell passed the report script's interval and failed the
@@ -47,7 +47,7 @@ window-clustered one; it is not counted. Operator decision 2 has the detail.
 
 **Closed tonight:** tight-limit takers everywhere (C1, C4: the 8% that fill are the losers), Polymarket as a signal for
 Binance (C2), joining the touch as a maker with or without a Binance pull (C3b: 1 s markout −0.9 to −2.3¢ on strict
-fills), a queue-aware maker on BTC 5m with any pull this box can make (C15 to C15F: −1.3¢ at best), a post-only bid after the move (C7), last-seconds favourites (C5, C10: priced at 98–99¢), stream-stall
+fills), a queue-aware maker on BTC 5m with any pull this box can make (C15 to C15F: −1.3¢ at best), the same maker on the thin books (C16b: −1.1 to −2.4¢), a post-only bid after the move (C7), last-seconds favourites (C5, C10: priced at 98–99¢), stream-stall
 sniping (C6), the 15m/5m payoff bound (C9b: it holds 99.9% of the time).
 
 
@@ -572,6 +572,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C10 | Last 5–20 s with the contract's 60 s TWAP arithmetic | 36 | 0 | 1.8 | Winner known 99–100%, and priced: ask ≤ 97¢ in 0–5% |
 | C15, C15L, C15Q, C15F | Queue-aware maker on BTC 5m from the 5-level depth file: stationary; Binance pull; leave-when-thin; 0.25 bp fair-value pull | 6 + 4 + 8 + 4 (at this box's latency) | 0 | 1.1 | 1 s markout −2.1¢ stationary, −1.3¢ with the best pull at 175 ms, −0.8¢ at zero latency |
 | C16b | The 0.5–1 bp fair-value-pull maker on ETH/SOL/XRP/DOGE 5m, join and improve (best-level files; C16 void) | 16 (at this box's latency) | 0 | 0.8 | 1 s markout −1.1 to −2.4¢ in every cell |
+| C16c | Improve-maker that cancels when the touch changes, ETH/SOL/XRP/DOGE 5m (second implementation of C3c) | 8 | 0 | 0.4 | 1 s markout −0.6 to 0.0¢; 5 s and 30 s negative |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -1007,10 +1008,40 @@ USD-M trades at 0.5 or 1 bp. NEX 12-14 09:00–24:00, 180 windows an asset. Cell
 - A 5-share order left for up to 30 s on a thin book is filled by the print that moves the price: −2¢ a second
   later, as on BTC. The wider spread does not pay for it.
 - This does not agree with C3c's print-driven XRP 5m improve fills (1 s markout −0.15¢, settlement +2.24). The two
-  differ in what the order does between decisions: C3c re-prices with the touch, C16b leaves it for up to 30 s. I
-  have not reconciled them cell by cell; candidate 2 in the first lines should be read with C16b beside it (it weakens it).
+  differ in what the order does between decisions: C3c re-prices with the touch, C16b leaves it for up to 30 s.
+  C16c below adds that cancel and closes the gap.
 - Limits: best level only, so an order that falls behind the touch keeps an unknown queue (treated as unchanged);
   one day; 42–576 fills a cell.
+
+### C16c. The improve-maker that re-prices with the touch, on the C16b replay (cross-check of C3c and candidate 2)
+
+Every second, both sides, when the spread is 2 ticks or more: 5 shares one tick inside the touch, live DL ms later;
+cancelled DL ms after the first book row in which the touch on its side has changed or the spread has closed. No
+Binance pull. Fill model as C16b. A second implementation of C3c's rule, in exchange time. NEX 12-14 09:00–24:00.
+
+| asset | DL ms | orders | fills | 1 s markout ¢ | 5 s | 30 s | settlement ¢ [90% CI] |
+|---|---|---|---|---|---|---|---|
+| XRP | 50 | 27,816 | 286 | −0.26 | −1.28 | −1.06 | +2.23 [−1.47, +6.17] |
+| XRP | 150 | 27,816 | 278 | −0.58 | −1.95 | −2.79 | −0.60 [−4.72, +3.49] |
+| DOGE | 50 | 34,866 | 445 | −0.01 | −0.40 | −0.18 | −6.58 [−10.72, −2.47] |
+| DOGE | 150 | 34,866 | 456 | −0.01 | −0.43 | −0.53 | −4.89 [−9.17, −0.32] |
+| SOL | 50 | 21,416 | 203 | −0.35 | −0.89 | −2.14 | −0.91 [−6.33, +4.48] |
+| SOL | 150 | 21,416 | 180 | −0.04 | −0.21 | −1.06 | −2.68 [−7.89, +2.80] |
+| ETH | 50 | 4,684 | 37 | −0.22 | −1.64 | −5.76 | −5.86 [−17.11, +7.53] |
+| ETH | 150 | 4,684 | 16 | +0.16 | +0.12 | −6.70 | −19.0 (16 fills, no interval) |
+
+8 cells, **0 clear** (0.4 by chance).
+
+- **The cancel on a touch change is worth about 2¢ at 1 s** (C16b −1.6 to −2.4¢ → C16c −0.6 to 0.0¢). That is the
+  whole difference between C3c and C16b, and it reproduces C3c's 1 s number (−0.15¢) to within noise.
+- **It stops at zero, and goes negative after.** The 5 s and 30 s markouts are negative in 7 of 8 cells. An
+  improving quote that is hit has given up a tick and then drifts against.
+- **C3c's +2.2¢ at settlement on XRP is not reproduced as a result.** Here XRP is +2.2¢ at 50 ms and −0.6¢ at
+  150 ms, both through zero, on a tenth of C3c's fills (one order a second a side, against C3c's continuous quote
+  on both tokens). DOGE is −5 to −7¢. Settlement P&L on this day is inventory direction, as in B6.
+- Candidate 2 stays on the list only because nothing better exists; I now expect its probe to show a 1 s markout
+  near zero and no edge.
+- Limits: exchange-time decisions (this box's copy is 28 ms late at the median, 200 ms in busy minutes); one day.
 
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
