@@ -10,6 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(Path.home() / "rd3-tail" / "r3t"))
 sys.path.insert(1, str(HERE))
+sys.path.append(str(Path.home() / "rd3-tail"))  # as the registered command: PYTHONPATH = the rd3-tail root (act_rec)
 import dsim as d  # the frozen copy in ~/rd3-tail/r3t  # noqa: E402
 import rd3_eval  # noqa: E402
 from winners import load  # noqa: E402

@@ -7,14 +7,22 @@ L=cache/chain.log
 say() { echo "$(date -u +%T) $*" >> $L; }
 gate() { while [ "$(free -m | awk '/Mem/{print $7}')" -lt 650 ]; do say "low memory, waiting"; sleep 30; done; say "start $* | avail $(free -m | awk '/Mem/{print $7}') MB load $(cut -d' ' -f1 /proc/loadavg) free $(df -BG --output=avail ~ | tail -1)"; }
 while [ "$(date -u +%H%M)" -ge 0012 ] && [ "$(date -u +%H%M)" -lt 0110 ]; do sleep 15; done
+P0_END=$(( $(date -u +%s) + 1800 ))
 # ---- Part 0: R3T holdout, the 10 fully recorded legacy days inside 11-30..12-13
-DAYS="2026-11-30 2026-12-01 2026-12-02 2026-12-03 2026-12-04 2026-12-09 2026-12-10 2026-12-11 2026-12-12 2026-12-13"
+DAYS="2026-11-30 2026-12-01 2026-12-02 2026-12-03 2026-12-09 2026-12-10 2026-12-11 2026-12-12 2026-12-13"
 for D in $DAYS; do
   gate "r3t $D"
-  [ -f ~/r3t-out/r3t-$D.csv ] || $CAP $PY nex/r3t_run.py $D >> cache/r3t.log 2>&1 || say "r3t $D FAILED rc=$?"
+  [ "$(date -u +%s)" -gt "$P0_END" ] && { say "PART0 over its 30 min cap: chain stops"; exit 4; }
+  if [ ! -f ~/r3t-out/r3t-$D.csv ]; then
+    systemd-run --user --scope -q -p MemoryMax=800M -p CPUQuota=80% nice -n 19 $PY nex/r3t_run.py $D >> cache/r3t.log 2>&1; rc=$?
+    if [ $rc -eq 137 ]; then say "r3t $D killed at the 800M cap: day left out"; echo $D >> cache/r3t_skipped.txt
+    elif [ $rc -ne 0 ]; then say "r3t $D FAILED rc=$rc: chain stops (no later job may run before Part 0)"; exit 3; fi
+  fi
 done
 gate "r3t report"
-$CAP $PY ~/rd3-tail/r3t/p3_report.py --days "$(echo $DAYS | tr ' ' ',')" --pick ~/rd3-tail/frozen/R3T_pick.json --out ~/r3t-out/holdout.md > cache/r3t_holdout.txt 2>&1 || say "r3t report FAILED"
+HAVE=$(for D in $DAYS; do [ -f ~/r3t-out/r3t-$D.csv ] && echo -n "$D,"; done); HAVE=${HAVE%,}
+say "r3t days evaluated: $HAVE"
+$CAP $PY ~/rd3-tail/r3t/p3_report.py --days "$HAVE" --pick ~/rd3-tail/frozen/R3T_pick.json --out ~/r3t-out/holdout.md > cache/r3t_holdout.txt 2>&1 || { say "r3t report FAILED: chain stops"; exit 3; }
 say "PART0 DONE"
 gate c3b;     $CAP $PY nex/c3b_maker.py --days 2026-12-14..2026-12-14 --assets eth,sol,xrp,doge >> cache/chain.out 2>&1
 gate c3bbtc;  $CAP $PY nex/c3b_maker.py --days 2026-12-14..2026-12-14 --assets btc --hours 09,13,17,21 --tag -btc >> cache/chain.out 2>&1

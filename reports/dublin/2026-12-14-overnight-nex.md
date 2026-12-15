@@ -41,6 +41,38 @@ share (BTC 5m 2 bp 17% → 36%) without a positive cell. C5: the leader's ask is
 C6: quotes vanish faster during stalls, not slower (BTC 2 bp alive at +100 ms: 34% in a stall, 56% outside).
 C3 proxy flags ETH 5m; the strict-fill replay C3b is running.
 
+## 2. Part 0 — R3T holdout (read once, 2026-12-15 01:17 UTC)
+
+**Both frozen cells pass on the legacy holdout days.** This is a result about the old engine only (see below).
+
+| cell (s left × seen ask) | hold | attempts | fills | net ¢/share | 90% window bootstrap | SE | halves (n) | days positive | net on pessimistic fills (n) | 2 s markout |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 60–120 s × 20–30¢ | 150 ms | 503 | 412 | **+9.81** | [+4.32, +15.24] | 3.30 | +7.00 (216) / +12.91 (196) | 7/9 | +10.61 (362) | +5.59 |
+| 60–120 s × 20–30¢ | 250 ms | 503 | 372 | +10.27 | [+4.69, +15.84] | 3.46 | +7.07 / +13.96 | 8/9 | +9.81 (321) | +5.57 |
+| 60–120 s × 10–20¢ | 150 ms | 651 | 585 | **+7.56** | [+2.68, +12.46] | 3.05 | +9.75 (315) / +5.01 (270) | 9/9 | +8.16 (518) | +4.15 |
+| 60–120 s × 10–20¢ | 250 ms | 651 | 522 | +8.17 | [+3.20, +13.40] | 3.09 | +9.60 / +6.50 | 9/9 | +7.38 (456) | +4.13 |
+
+All five registered pass conditions hold for each cell (net ≥ +2.0¢ at 150 ms, bootstrap low > 0, ≥ 100 fills, net > 0 at
+250 ms, net > 0 on pessimistic fills). Dev values were +12.30¢ and +7.35¢.
+
+**Days read:** 2026-11-30, 12-01, 12-02, 12-03, 12-09, 12-10, 12-11, 12-12, 12-13 (9 days, BTC 5m, legacy engine).
+
+**How this differs from the registered read (all decided before any holdout number was seen):**
+- 9 days, not 14. 12-05..08 are not on disk and 12-14 onward is NEX; the window was not extended.
+- **12-04 is missing.** The frozen evaluator was killed by the memory cap on that day twice (once at 700 MB, once at
+  the 800 MB the holdout script itself uses). I did not raise the cap. See Operator decisions.
+- Winners came from the shared cache plus my own Gamma fetch (the shared cache stops at 12-04); every day printed
+  "winners 290/290".
+- The first start failed on an import path before computing anything (my wrapper, fixed); 12-03 ran once to completion.
+- Wall time 7 minutes of the 30 allowed.
+
+**What it does and does not mean.**
+- It is the simulator agreeing with itself out of sample on the old engine. The pick's own warnings stand: the fill
+  model was never validated against live fills (R-D3 simulated +3.7¢ against a live −21.8¢ with ~12% fills).
+- On the legacy engine 82–90% of these attempts filled in the simulator. On NEX the same kind of quote is gone before a
+  Dublin order can match in most cases (Part B1), and the C1 read on NEX data shows filled signals losing. **The pass
+  does not transfer to NEX and is not a case for a live probe now.**
+
 ## 3. Part A — how NEX works for a trader on this box
 
 ### A1. What the documentation says (read 2026-12-15 00:00–00:15 UTC; full sourced notes in `cache/docs/nex_docs_notes.md`, not committed)
@@ -91,4 +123,7 @@ Could not be read: the X account (HTTP 402), the Telegram announcement channel, 
    of rule 5; everything long now waits for 01:10.
 
 ### Operator decisions
-- _(collected below as they arise)_
+1. **R3T holdout, day 12-04.** Left out because the frozen evaluator needs more than 800 MB on that day (Binance file
+   678 MB). Conservative choice taken: do not raise the cap, report 9 days. To complete it (about 1 minute, needs
+   ~1.1 GB): `cd ~/overnight-1214 && PYTHONDONTWRITEBYTECODE=1 systemd-run --user --scope -q -p MemoryMax=1200M -p CPUQuota=80% nice -n 19 ~/shadow-venv/bin/python nex/r3t_run.py 2026-12-04`,
+   then rerun `p3_report.py` with the ten days. Adding one day to a read already seen is a second look; say so if done.
