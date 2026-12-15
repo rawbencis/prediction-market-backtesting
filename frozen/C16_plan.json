@@ -1,0 +1,12 @@
+{
+ "name": "C16: the fair-value-pull maker of C15F on the thin books (ETH, SOL, XRP, DOGE 5m), with the honest queue from the depth file",
+ "registered": "2026-12-15 ~03:55 UTC. Known: C15 family on BTC 5m in full; C3b/C3c on these assets from the best-level files (strict fills -0.6 to -1.7c at 1 s; print-driven improve fills -0.3 to +0.35c; pulls at 2-4 bp change nothing). Spreads here are 1.1c (ETH) to 3.3c (DOGE) and the touch is 40-220 shares, so the queue is short and the half-spread is larger than on BTC. No depth-file number for these assets has been computed.",
+ "why_not_priced": "B1: makers on SOL/XRP/DOGE are slow; A4: wide spreads. C3b's strict fill model only filled when a level was cleared, which is the worst case for a thin book. With the real queue and a pull at a fraction of a bp, a slow maker may keep part of the spread. Against it: C15F stayed negative on BTC even at zero latency; alt takers are few and may be mostly informed.",
+ "rule": "as C15F, per asset, 5m: every 10 s, both sides, 5 shares, TTL 30 s, mid 20-80c, >= 60 s left, live 300 ms after the decision. MODE join = at the touch; MODE improve = one tick inside the touch, only when the spread is >= 2 ticks. Pull: cancel X ms after the first Binance USD-M trade OF THE SAME ASSET that is TH bp beyond the price at the decision, against the order.",
+ "fill_model": "C15's bounded FIFO queue from ~/feeds-rec/pmbook (queue ahead = displayed size at our price at go-live; 0 for an improving order)",
+ "grid": "asset in {eth, sol, xrp, doge} x MODE in {join, improve} x TH in {0.5, 1} bp x X in {0, 100, 175} ms = 48 cells; the 16 cells at X = 175 (this box) are held to the bar",
+ "bar": "net >= +0.5c with 1 s markout > 0, 90% low > 0 resampling windows, >= 100 fills. 16 cells: 0.8 by chance",
+ "dev_data": "NEX 2026-12-14 hours 09-23 UTC",
+ "limits": "as C15; an improving order changes the book other makers see, which a replay cannot show; one day",
+ "code": "nex/c15_deepmaker.py --fair 1 --asset <a> --out cache/c16"
+}

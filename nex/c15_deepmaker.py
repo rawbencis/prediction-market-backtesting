@@ -26,6 +26,7 @@ COLS = ["day", "e", "D", "ttl", "pb", "X", "K", "dl", "side", "x", "px", "q0", "
 PULL = 0
 THIN = 0
 FAIR = 0
+ASSET = "btc"
 THS, FXS = (0.25, 0.5), (0, 50, 100, 175)
 BN = {}  # "T": ms array, "p": price array (Binance USD-M BTC, this hour)
 KS, DLS = (300, 800), (150, 400)
@@ -106,10 +107,10 @@ class Win:
                     continue
                 i1 = int(np.searchsorted(BN["T"], t + LIVE_MS + 30_000, "right"))
                 segT, segp, P0 = BN["T"][i0 + 1 : i1], BN["p"][i0 + 1 : i1], BN["p"][i0]
-            for D in (0, 1) if PULL or THIN or FAIR else DS:
+            for D in ((0, -1) if ASSET != "btc" else (0, 1)) if PULL or THIN or FAIR else DS:  # C16: -1 = one tick inside the touch
                 for ttl in (30,) if PULL or FAIR else (120,) if THIN else TTLS:
                     for side, px in (("b", self.b[0][0] - D), ("a", self.a[0][0] + D)):
-                        if not 1 <= px <= 99:
+                        if not 1 <= px <= 99 or (D < 0 and self.a[0][0] - self.b[0][0] < 2):
                             continue
                         cfgs = [(1, th, X, 0, 0) for th in THS for X in FXS] if FAIR else [(1, pb, X, 0, 0) for pb in PBS for X in XS] if PULL else [(1, 0, 0, K, dl) for K in KS for dl in DLS] if THIN else [(1, 0, 0, 0, 0), (0, 0, 0, 0, 0)]
                         for cap, pb, X, K, dl in cfgs:
@@ -172,7 +173,8 @@ def run(a):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     h0, h1 = (int(v) for v in a.hours.split("-"))
-    with open(out / f"fills-{a.day}.csv", "w", newline="") as fo, open(out / f"sent-{a.day}.csv", "w") as fs:
+    tag = "" if ASSET == "btc" else f"-{ASSET}"
+    with open(out / f"fills-{a.day}{tag}.csv", "w", newline="") as fo, open(out / f"sent-{a.day}{tag}.csv", "w") as fs:
         wr = csv.DictWriter(fo, fieldnames=COLS)
         wr.writeheader()
         fs.write("day,e,sent\n")
@@ -185,7 +187,7 @@ def run(a):
                 import dsim as d
 
                 bn = np.fromfile(d.REC / a.day / f"bn-{h:02d}.bin", d.BN_DT)
-                bn = bn[(bn["src"] == 1) & (bn["a"] == 0)]
+                bn = bn[(bn["src"] == 1) & (bn["a"] == d.ASSETS.index(ASSET))]
                 bn = bn[np.argsort(bn["T"], kind="stable")]
                 T, pr = bn["T"].astype(np.int64), bn["p"]
                 BN["T"], BN["p"] = T, pr
@@ -195,7 +197,7 @@ def run(a):
                     for X in XS:
                         SIG[(pb, X, "a")] = (T[r >= pb] + X).tolist()  # up move: asks are in danger
                         SIG[(pb, X, "b")] = (T[r <= -pb] + X).tolist()
-            p = subprocess.Popen(f"zcat {f} | grep -F 'btc-updown-5m-'", shell=True, stdout=subprocess.PIPE, bufsize=1 << 20)
+            p = subprocess.Popen(f"zcat {f} | grep -F '{ASSET}-updown-5m-'", shell=True, stdout=subprocess.PIPE, bufsize=1 << 20)
             n = 0
             for ln in p.stdout:
                 j = orjson.loads(ln)
@@ -214,7 +216,7 @@ def run(a):
             p.wait()
             nf = 0
             for e, w in sorted(wins.items()):
-                rows = w.rows(a.day, W.get(f"btc-updown-5m-{e}"))
+                rows = w.rows(a.day, W.get(f"{ASSET}-updown-5m-{e}"))
                 wr.writerows(rows)
                 fs.write(f"{a.day},{e},{w.sent}\n")
                 nf += len(rows)
@@ -284,6 +286,9 @@ if __name__ == "__main__":
     ap.add_argument("--pull", type=int, default=0)
     ap.add_argument("--thin", type=int, default=0)
     ap.add_argument("--fair", type=int, default=0)
+    ap.add_argument("--asset", default="btc")
     a = ap.parse_args()
-    PULL, THIN, FAIR = a.pull, a.thin, a.fair
+    PULL, THIN, FAIR, ASSET = a.pull, a.thin, a.fair, a.asset
+    if ASSET != "btc":
+        THS, FXS = (0.5, 1.0), (0, 100, 175)
     report(a.report) if a.report else run(a)
