@@ -615,6 +615,7 @@ day what settlement cannot.
 | C22 | The C15F / C17 maker with the pull on both Binance feeds | 2 (at this box's latency) | 0 | 0.1 | 1 s markout unchanged (−1.26¢ 5m, −0.66¢ 15m) |
 | C23, C23h | Binance-move taker on the next BTC 5m window in the 45 s before it starts | 4 | 1 on NEX dev (2 bp, +3¢: 113 fills, +9.9¢ [+2.5, +17.1]); 0 on the 14-day legacy holdout | 0.2 | Holdout: 2 bp −1.2¢, 4 bp +1 to +2¢ through zero; by the mid at the start, +0.5¢ after the fee at 4 bp. No shadow |
 | C24 | C8's chase with the earlier of two Binance feeds as the signal, BTC and ETH 5m | 4 | 0 | 0.2 | BTC 4 bp +0.1¢ ± 0.4 by the book 1 s later; ETH 8 bp +1 to +4¢ on 30 fills |
+| C26 | The 4 bp chase split by time left (150 s) and by price (35–65¢ or outside), BTC and ETH 5m | 8 | 0 | 0.3 | four cells have under 10 fills; the rest −0.3 to +0.5¢ at 1 s; best ETH early mid-price +1.35¢ [+0.01, +2.70] at 5 s but +0.5¢ at 1 s |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -1456,6 +1457,29 @@ later book, 30 fills a day, interval above zero at 5 s only).
 - **C2:** 12-14..12-15, gross +0.0 to +0.6 bp at every threshold and horizon against 9 bp of cost. 0 of 12.
 - **C5:** not re-read. The rerun stopped on the Chainlink file of the hour still being written; the 12-14 read stands.
 
+### C26. The 4 bp chase by time left and by price
+
+Frozen `frozen/C26_plan.json` before reading (the first run printed no rows because of a wrong regime label in the
+filter; fixed, no number had been seen). `nex/c26_report.py`, NEX 12-14, this box's match with the 150 ms hold,
+10¢ limit. Bar: +1.0¢ at both 1 s and 5 s with the low above 0 on ≥ 40 fills.
+
+| asset | time left | ask at T | signals | fills | settlement ¢ [90% CI] | value at T+1 s ¢ [90% CI] | T+5 s | T+30 s |
+|---|---|---|---|---|---|---|---|---|
+| BTC | < 150 s | 35–65¢ | 10 | 1 | too few | | | |
+| BTC | < 150 s | outside | 10 | 5 | too few | | | |
+| BTC | ≥ 150 s | 35–65¢ | 71 | 63 | +5.27 [−5.17, +14.72] | +0.37 [−0.13, +0.88] | −0.18 [−1.36, +0.99] | +0.18 [−2.12, +2.51] |
+| BTC | ≥ 150 s | outside | 84 | 66 | −2.51 [−10.46, +5.11] | −0.04 [−0.59, +0.53] | −1.37 [−2.50, −0.26] | +0.48 [−1.20, +2.18] |
+| ETH | < 150 s | 35–65¢ | 10 | 3 | too few | | | |
+| ETH | < 150 s | outside | 7 | 3 | too few | | | |
+| ETH | ≥ 150 s | 35–65¢ | 75 | 63 | −5.71 [−16.30, +5.15] | +0.50 [−0.07, +1.08] | +1.35 [+0.01, +2.70] | +0.32 [−2.58, +3.24] |
+| ETH | ≥ 150 s | outside | 78 | 70 | +4.08 [−2.22, +10.17] | −0.30 [−0.78, +0.22] | −1.09 [−2.20, +0.04] | −0.54 [−2.42, +1.26] |
+
+- **0 of 8 clear.** The rule takes the first two signals of a window, and nine in ten of those come with more
+  than 150 s left, so the late cells are empty: the split by time cannot be read from this rule. A rule that
+  waits for late signals is a different rule and was not tested.
+- By price there is a lean (mid-range better than the wings by about 0.5¢ at 1 s on both assets) and no cell
+  near the bar. Not pursued; no forward read.
+
 ### How to get the deciding numbers later
 
 `nex/decide.sh FIRST_DAY LAST_DAY` now runs all of the following and prints where to look. By hand, for the three
@@ -1525,6 +1549,7 @@ Everything else stays where it was.
 | C16b, C16c | 12-14 09:00–24:00 | none |
 | C19 | 12-14 08:05–24:00 | 12-12, 12-13 |
 | C24, low-noise re-reads of C8L | 12-14 08:05–24:00 | re-reads: the ten legacy days of C13 |
+| C26 | 12-14 08:05–24:00 | none |
 | C23, C23h | 12-14 08:05–24:00 (dev); 12-15 00:00–07:00 at the final read | contrast 12-09..12-14 06:00; holdout 11-20..12-03 (pm, bn, `~/dublin-retest/winners.csv`) |
 | B7 tables, C20 | 12-14 08:05–24:00 in-sample; 12-15 00:00–07:00 at the final read | in-sample 12-09..12-14 06:00; holdout 11-20..12-03 (pm files and `~/dublin-retest/winners.csv`, read-only) |
 | C11, C17h (forward reads) | 12-15 03:00–07:00 (C11), 00:00–07:00 (C11 H3, C17h) | none |
