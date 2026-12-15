@@ -363,7 +363,80 @@ Prints per recorded hour (`tr` rows; legacy 126 hours 12-09..12-14 06:00, NEX 16
 - BTC 5m is 89% of the dollar volume of the five 5m markets. The slow corners of B1 (SOL, XRP, DOGE) trade $2–7k an hour.
 - Prints reach this box late too: BTC 5m print lag p90 770 ms against 12 ms before.
 
-(B2 and B5 follow below once the census runs finish.)
+### B2. Wallets (Data API census; `nex/takers.py`, wallets shown as 6-hex prefixes only)
+
+Legacy = 12-09 00:00 to 12-14 06:00 (6 census days). NEX = 12-14 08:05 to 12-15 about 02:00 (18 hours).
+P&L is settled at the window result; takers after the fee in the census row; makers with no rebate counted.
+
+| regime | group | role | wallets | shares | top-10 wallets' share | P&L $ | ¢/share | wallets with P&L > 0 |
+|---|---|---|---|---|---|---|---|---|
+| legacy | BTC 5m | taker | 14,101 | 69.2 M | 18% | −518,876 | −0.75 | 34% |
+| NEX | BTC 5m | taker | 6,163 | 9.8 M | 17% | −67,736 | −0.70 | 45% |
+| legacy | BTC 5m | maker | 5,804 | 69.2 M | 18% | +38,580 | +0.06 | 37% |
+| NEX | BTC 5m | maker | 2,796 | 9.8 M | 28% | −2,178 | −0.02 | 38% |
+| legacy | BTC 15m | taker | 4,590 | 13.7 M | 30% | −122,919 | −0.89 | 41% |
+| NEX | BTC 15m | taker | 1,929 | 1.9 M | 32% | −22,538 | −1.17 | 52% |
+| legacy | BTC 15m | maker | 1,901 | 13.6 M | 31% | +30,451 | +0.22 | 40% |
+| NEX | BTC 15m | maker | 882 | 1.9 M | 43% | +10,503 | +0.55 | 42% |
+| legacy | alts | taker | 4,567 | 12.4 M | 30% | −17,395 | −0.14 | 43% |
+| NEX | alts | taker | 2,214 | 1.7 M | 28% | −16,307 | −0.95 | 47% |
+| legacy | alts | maker | 1,669 | 12.4 M | 35% | −1,712 | −0.01 | 38% |
+| NEX | alts | maker | 934 | 1.7 M | 42% | +13,793 | +0.81 | 41% |
+
+No standard errors here: these are sums over 18 NEX hours where a handful of windows decide the sign. Read the
+direction, not the size.
+
+- **Takers lose about the fee, as before, on BTC 5m (−0.75 → −0.70¢/share). On the alts they lose seven times more
+  (−0.14 → −0.95¢) and alt makers went from flat to +0.81¢.** That agrees with B3 (alt prints mark out in the maker's
+  favour on NEX).
+- **Making got more concentrated.** Top-10 maker share: BTC 5m 18% → 28%, BTC 15m 31% → 43%, alts 35% → 42%. Taker
+  concentration did not change.
+- **Who earns among makers moved down a tier.** Legacy: top-3 makers +0.51¢/share, ranks 4–10 +0.45¢, ranks 11–100
+  +0.08¢, the rest −0.08¢. NEX: top-3 −0.13¢, ranks 4–10 −0.02¢, ranks 11–100 **+0.75¢** (+$45k), the rest −0.51¢.
+- **Who pays among takers:** the small wallets, more than before (rank > 1000: −1.23 → −2.09¢/share). Ranks 11–100
+  went from −0.57¢ to −0.08¢.
+- **The makers are the same wallets:** 14 of the legacy top-20 makers are in the NEX top-20 and none left; of the
+  legacy top-100, 5 have no NEX fill. 494 maker wallets are new (4.6% of NEX maker shares).
+- **The takers turned over more:** 7 of the legacy top-20 are still top-20, 4 have no NEX fill; 21 of the legacy
+  top-100 are absent; the legacy top-100 took 43.9% of taker shares before and 33.5% after. 1,446 taker wallets are
+  new (10.9% of NEX taker shares). 18 hours cannot tell "left" from "did not trade on Monday".
+- Fewer wallets act on both sides: wallets with both roles held 64% of taker shares before, 47% after.
+- Taker order size, price and time-in-window did not move (BTC 5m median fill 9.2 → 6.5 shares, p90 62 → 50; alts
+  unchanged at 5–6 shares; median 160–175 s left in both regimes).
+
+**Fast takers** (taker fills in the favoured token after a ≥ 4 bp Binance move, by print time minus Binance trade time):
+
+| regime | group | print − T | fills | wallets | top-3 share | paid − ask seen here ¢ | P&L ¢/share |
+|---|---|---|---|---|---|---|---|
+| legacy | BTC | 0–150 ms | 253 | 191 | 31% | −0.37 | +8.84 |
+| legacy | BTC | 150–300 | 345 | 215 | 16% | +0.43 | +6.16 |
+| legacy | BTC | 300–500 | 883 | 400 | 13% | +3.07 | +0.22 |
+| NEX | BTC | 0–150 ms | 423 | 209 | 12% | +3.32 | +1.97 |
+| NEX | BTC | 150–300 | 1,410 | 348 | 10% | +5.47 | +3.98 |
+| NEX | BTC | 300–500 | 1,022 | 408 | 12% | +8.48 | +7.13 |
+| legacy | alts | 150–300 | 406 | 103 | 32% | +0.57 | +2.94 |
+| NEX | alts | 150–300 | 640 | 119 | 20% | +2.59 | +7.10 |
+| NEX | alts | 300–500 | 523 | 159 | 24% | +11.65 | +1.81 |
+
+- Before NEX the money was in the first 150 ms at the price on screen. **On NEX the fills come 150–500 ms after the
+  move, 5–8¢ above the ask this box saw, and still settle +4 to +7¢/share** (no interval; 18 hours; a few hundred
+  wallets, not three). The fast taker did not disappear: it pays up and arrives later. This is what C8 tests.
+- No wallet dominates: the largest fast wallet on NEX has 869 shares in 53 fills (−17¢/share); the top eight range
+  from −17 to +21¢/share.
+
+### B5. In ten lines
+
+1. Makers on BTC and ETH got faster against Binance and quote tighter and larger (B1, A4); spread on BTC 5m is one tick.
+2. Alt makers (SOL, XRP, DOGE) did not get faster; their quotes are still alive 100 ms after a Binance move 73–84% of the time.
+3. Top-of-book traffic on BTC 5m is 3.6 times higher at the same number of price changes: size churn.
+4. Dollar volume did not change on BTC and ETH; XRP fell a third on one Monday.
+5. Takers lose the fee on BTC as before; on the alts they lose about 1¢/share where they lost 0.1¢.
+6. Maker profit moved from the top ten wallets to ranks 11–100; the top ten kept their volume share and lost their edge.
+7. The maker population is the same; the taker population turned over by a tenth to a quarter.
+8. Taker order size, price and timing did not change.
+9. Fast takers still win after a Binance move, but 150–500 ms later and 5–8¢ through the book this box sees.
+10. All of this is 18 hours on the first day of a new engine, with a maintenance pause in the middle. Expect it to move.
+
 
 ## 5. Part C — niches tested
 
@@ -381,8 +454,8 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C5 | Last 5–20 s: take the leader when the ask ≤ 97¢ | 9 | 0 | 0.5 | 5–14 fills a day |
 | C6 | Take during stream stalls with a fresh snapshot | 21 | 0 | 1.1 | 188 signals; quotes vanish faster in a stall |
 | C7 | Post-only bid on the favoured token right after a Binance move | 46 | 0 | 2.3 | Whoever sells to us then is right |
-| C3c | Improve-maker with a Binance pull | 72 | _pending_ | 3.6 | _running_ |
-| C8 | Chase taker: the C1 signal with a 3–10¢ limit | 54 | _pending_ | 2.7 | _running_ |
+| C3c | Improve-maker with a Binance pull | 72 | 0 | 3.6 | Strict fills mark out −0.6 to −1.7¢; XRP 5m is the open cell |
+| C8 | Chase taker: the C1 signal with a 3–10¢ limit | 54 | 0 | 2.7 | Fills come back, the edge is not measurable on 18 hours |
 
 ### C1. Slow corners (frozen/C1_plan.json)
 
@@ -463,7 +536,10 @@ touch leaves us or on an adverse Binance move; placements and cancels land C ms 
 - The ETH 5m proxy result does not survive: with a queue, even print-driven fills mark out at −0.8¢.
 - Legacy hours of the same day look the same (ETH 5m −1.0 to −1.7¢), so NEX did not make the joiner worse; it did not
   rescue it either. **Matches the legacy finding (1.1–1.4¢ lost in the first second).**
-- Not run for BTC (sample hours pending) because of output size; C3 proxy says ≈ 0 markout before the queue.
+- BTC, four sample hours of 12-14 (09, 13, 17, 21 UTC): strict fills mark out −1.67¢ at 1 s on 5m (10,084 fills, 48
+  windows, settlement −0.67¢ [−2.26, +0.87]) and −1.34¢ on 15m. The BTC touch is the worst place to join.
+- With the first hours of 12-15 added for ETH: 5m no-pull C = 10 ms, 79,927 strict fills, 1 s markout −1.21¢,
+  settlement −1.25¢ [−1.62, −0.87]. 0 of 90 cells over both reads.
 
 ### C5. Last 30 seconds (frozen/C5_plan.json)
 
@@ -502,6 +578,78 @@ Rule: on the C1 signal, post-only BUY 5 shares of the favoured token at the seen
 0 of 46 cells with orders clear (2 of the 48 had none). In every cell with ≥ 100 fills the 1 s markout is −1 to −2¢ and
 C = 10 or 50 ms makes no difference. **The bid is filled when the move reverses, not by stale sellers.** With Binance
 arriving here 105–250 ms late the hold window has closed before our bid exists. A Tokyo signal would be a different test.
+
+### C3c. Improve-maker (frozen/C3c_plan.json; legacy family F7i)
+
+Rule: as C3b, but the quote sits one tick inside the spread when the spread is ≥ 2 ticks. ETH, SOL, XRP, DOGE on
+NEX 12-14 (16 hours). Two fill models side by side: **strict** (filled when the exchange-time book crosses our
+price; for an improved quote that only happens when the market moves through us, so it is the pessimistic end) and
+**print-driven** (filled only by a print at our price or worse; the optimistic end, because it gives us the whole print).
+
+| market | pull bp | C ms | strict fills | 1 s markout ¢ | settlement ¢ [90% CI] | print fills | 1 s markout ¢ | settlement ¢ [90% CI] |
+|---|---|---|---|---|---|---|---|---|
+| XRP 5m | none | 10 | 59,885 | −0.99 | −0.47 [−1.43, +0.45] | 2,724 | −0.15 | +2.24 [+0.76, +3.79] |
+| XRP 5m | 2 | 10 | 54,620 | −1.00 | −0.43 [−1.37, +0.55] | 2,388 | −0.13 | +2.65 [+0.99, +4.30] |
+| XRP 5m | 4 | 150 | 36,226 | −1.17 | −0.49 [−1.21, +0.25] | 1,832 | −0.12 | +1.92 [+0.24, +3.65] |
+| XRP 15m | none | 10 | 38,802 | −0.81 | +0.91 [−0.45, +2.27] | 1,015 | −0.00 | +2.21 [−0.47, +4.98] |
+| ETH 5m | none | 10 | 19,451 | −0.78 | −0.75 [−1.71, +0.13] | 459 | +0.35 | +3.08 [+0.06, +6.22] |
+| SOL 5m | none | 10 | 75,409 | −0.82 | −0.96 [−1.62, −0.29] | 2,512 | −0.31 | +0.18 [−1.71, +1.98] |
+| DOGE 5m | none | 10 | 23,875 | −1.48 | −2.43 [−3.36, −1.51] | 1,992 | +0.12 | −1.55 [−3.69, +0.71] |
+
+- **0 of 72 on the frozen (strict) fill model.** Every strict cell has a 1 s markout of −0.6 to −1.7¢.
+- The Binance pull changes nothing (2 bp, 4 bp and no pull are within 0.3¢ of each other everywhere): being hit is
+  not about Binance moves this box can see in time.
+- **XRP 5m is the one cell worth another look.** Print-driven fills settle +1.6 to +2.7¢ in all nine cells, seven with
+  the interval above zero. Against it: the 1 s markout is still −0.1 to −0.2¢, the bar asks for a positive markout,
+  the strict model says −0.5¢, the same cell on the legacy hours of 12-14 is −0.6 to −2.4¢ on print fills, and nine
+  correlated cells on 191 windows is one observation. The truth is between the two fill models and only a live
+  post-only order can say where (operator probe).
+- Legacy check: XRP 5m and ETH 5m print-driven were −2.4 to −0.2¢ on the legacy hours of 12-14 (72 windows), so F7i stays where it was there.
+
+### C8. Chase taker (frozen/C8_plan.json; from B2's fast takers)
+
+Rule: the C1 signal (Binance move ≥ BP in 1 s, first two signals per window), buy the favoured token with a limit
+L¢ above the ask seen here (3, 6, 10), fill at the exchange-time ask at match time (+153 ms; +103 ms beside it) if
+it is inside the limit. Data: NEX 12-14 08:05 to 12-15 02:00, 5,141 signals.
+
+| group | BP | L ¢ | signals | fills | paid − seen ¢ | net ¢/share [90% CI] | net at 100 ms |
+|---|---|---|---|---|---|---|---|
+| BTC 5m | 2 | 10 | 416 | 372 (89%) | +3.83 | −2.53 [−6.27, +1.30] | −0.71 |
+| BTC 5m | 4 | 3 | 210 | 49 (23%) | +1.78 | −6.20 [−16.06, +3.37] | −4.25 |
+| BTC 5m | 4 | 10 | 210 | 145 (69%) | +5.01 | +3.51 [−2.19, +8.92] | +4.94 |
+| BTC 15m | 8 | 10 | 36 | 27 (75%) | +4.93 | +17.35 [+6.59, +28.24] | +13.28 |
+| ETH 5m | 4 | 10 | 189 | 155 (82%) | +4.28 | −0.81 [−7.13, +5.02] | −0.49 |
+| ETH 5m | 8 | 6 | 43 | 23 (53%) | +3.30 | +9.66 [−2.22, +19.90] | +10.00 |
+| SOL/XRP/DOGE 5m | 2 | 3 | 1,268 | 1,025 (81%) | −0.19 | −3.17 [−5.49, −0.78] | −2.98 |
+| SOL/XRP/DOGE 5m | 4 | 6 | 842 | 673 (80%) | +0.88 | +0.23 [−2.55, +2.93] | −0.29 |
+| SOL/XRP/DOGE 5m | 8 | 6 | 149 | 60 (40%) | +2.03 | +6.53 [−2.36, +14.85] | +7.73 |
+| SOL/XRP/DOGE 15m | 4 | 3 | 377 | 283 (75%) | +0.44 | +4.71 [−0.33, +9.73] | +5.82 |
+
+- **0 of 54 clear** (2.7 expected by chance). One cell has its interval above zero (BTC 15m 8 bp, 27 fills: below the
+  100-fill floor, and one in 54 is what chance gives).
+- **The wide limit does what B2 said it would: it brings the fills back.** BTC 5m at 4 bp: 23% filled with a 3¢ limit,
+  69% with 10¢, and the net goes from −6.2¢ to +3.5¢. With the 1¢ limit of C1 only 8% filled and they were the losers.
+  The cost is 4–5¢ of slippage a share, which a 4 bp move on BTC 5m (+9.6¢ gross at the seen ask) can pay and a
+  2 bp move (+3.1¢) cannot.
+- The 2 bp cells are negative everywhere, the 8 bp cells are positive almost everywhere with 11–100 fills each. The
+  pattern is what an edge would look like; the intervals are ±6 to ±15¢.
+- The alt 15m cell at 4 bp (+4.7¢, 283 fills, interval from −0.3) was −3.0¢ [−4.7, −1.4] on 2,182 legacy fills. Treat as noise.
+- **Legacy contrast, same code:** 27 of 54 cells clear on 12-09..12-14 06:00 (BTC 5m 4 bp: +11.3¢ [+9.3, +13.3] on
+  1,309 fills, 96% filled, slippage 0.2¢). This is the old latency edge in the simulator, without queue priority
+  against faster takers; it is the R-D3 family and says nothing about NEX.
+- **Deciding number:** BTC 5m, 4 bp, 10¢ limit needs about 1,500 fills for an interval of ±1.7¢, about 10 NEX days at
+  the rate seen (145 fills in 18 hours). It is the rule a Tokyo box would improve most: the signal there is
+  ~100 ms earlier, which is most of the hold.
+
+### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
+
+- **C1 / C4:** 5,211 signals (was 4,595 on 12-14 alone). Still 0 of 30, and no cell with its interval above zero.
+- **C6:** the stalls of 12-15 raised the stalled signals from 188 to 1,593 (3.0% of 52,762). Quotes still die faster in
+  a stall (alive at T+100: SOL/XRP/DOGE 2 bp 54% against 84%; BTC 2 bp 35% against 55%). A snapshot reader would
+  see a fillable ask more often than a stream reader (alts 2 bp: 91% against 62%), and still loses: pooled ≥ 4 bp,
+  64 fills, −5.14¢ [−11.94, +1.74]. 0 of 29.
+- **C2:** 12-14..12-15, gross +0.0 to +0.6 bp at every threshold and horizon against 9 bp of cost. 0 of 12.
+- **C5:** not re-read. The rerun stopped on the Chainlink file of the hour still being written; the 12-14 read stands.
 
 ## 7. Housekeeping (kept current)
 
