@@ -30,7 +30,10 @@ ADT = np.dtype(ACT_DT)
 
 def act_day(rec, day):
     parts = [np.fromfile(f, ADT) for f in sorted((rec / day).glob("act-*.bin"))]
-    a = np.concatenate(parts) if parts else np.zeros(0, ADT)
+    return act_frame(np.concatenate(parts) if parts else np.zeros(0, ADT))
+
+
+def act_frame(a):
     f = pd.DataFrame({"ts": a["ts"].astype(np.int64), "a": a["a"], "tf": a["tf"], "e": a["e"].astype(np.int64), "tok": a["tok"], "sd": a["sd"],
                       "p": a["p"].astype(float), "sz": a["sz"].astype(float), "fee": a["fee"].astype(float)})  # fmt: skip
     f["w"] = [x.hex() for x in a["w"]]
@@ -54,17 +57,23 @@ def cmd_wallets(a):
     for day in days(a.days):
         if (a.out / f"wal-{day}.csv").exists() or not (a.rec / day).is_dir():
             continue
-        f = add_pnl(act_day(a.rec, day), W)
-        if not len(f):
+        gs, ts = [], []
+        for hf in sorted((a.rec / day).glob("act-*.bin")):  # one hour file at a time (a whole day does not fit in 700 MB)
+            f = add_pnl(act_frame(np.fromfile(hf, ADT)), W)
+            if not len(f):
+                continue
+            f["role"] = np.where(f.taker, "taker", "maker")
+            f["usd"] = f.p * f.sz
+            f["sz_set"] = np.where(f.pnl.notna(), f.sz, 0.0)
+            gs.append(f.groupby(["reg", "asset", "tf", "role", "w"]).agg(fills=("sz", "size"), sh=("sz", "sum"), usd=("usd", "sum"), pnl=("pnl", "sum"), sh_set=("sz_set", "sum")).reset_index())
+            ts.append(f.loc[f.taker, ["reg", "asset", "tf", "sz", "p", "left"]])
+        if not gs:
             continue
-        f["role"] = np.where(f.taker, "taker", "maker")
-        f["usd"] = f.p * f.sz
-        f["has"] = f.pnl.notna()
-        g = f.groupby(["reg", "asset", "tf", "role", "w"]).agg(fills=("sz", "size"), sh=("sz", "sum"), usd=("usd", "sum"), pnl=("pnl", "sum"),
-                                                              sh_set=("sz", lambda v: v[f.loc[v.index, "has"]].sum())).reset_index()  # fmt: skip
+        g = pd.concat(gs).groupby(["reg", "asset", "tf", "role", "w"])[["fills", "sh", "usd", "pnl", "sh_set"]].sum().reset_index()
         g.insert(0, "day", day)
         g.round(4).to_csv(a.out / f"wal-{day}.csv", index=False)
-        t = f[f.taker]
+        t = pd.concat(ts)
+        f = g
         t = t.assign(lb=np.array(LEFT)[np.clip(np.searchsorted(LEFT, t.left.values, "right") - 1, 0, len(LEFT) - 2)], pb=(t.p * 10).astype(int).clip(0, 9) * 10)
         q = t.groupby(["reg", "asset", "tf"]).agg(fills=("sz", "size"), sh=("sz", "sum"), sz50=("sz", "median"), sz90=("sz", lambda v: v.quantile(0.9)),
                                                  p25=("p", lambda v: v.quantile(0.25)), p50=("p", "median"), p75=("p", lambda v: v.quantile(0.75)),

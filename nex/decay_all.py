@@ -39,7 +39,7 @@ XD = (0, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500)
 OFFS = np.arange(-1000, 1001, 10)
 SEND_MS, MIN_SHOW = 3, 5.0
 COLS = (["day", "reg", "asset", "tf", "bp", "T", "lrx", "e", "tok", "left", "ask", "ex_ask0", "stale", "feedlag", "bn_lag"]
-        + [f"al_{x}" for x in XD] + ["own150", "px150", "own100", "px100", "askF", "ownF150", "pxF150", "pull_ms", "take_dt", "win"])  # fmt: skip
+        + [f"al_{x}" for x in XD] + ["own150", "px150", "own100", "px100", "am150", "as150", "am100", "as100", "askF", "ownF150", "pxF150", "pull_ms", "take_dt", "win"])  # fmt: skip
 
 
 def signals(T, p, L, bp):
@@ -118,6 +118,9 @@ def hour(day, hh, rec, W, ll):
                         a, s = xa(lrx + SEND_MS + hold)
                         ok = 0 < a <= a0 + 100 and s >= MIN_SHOW
                         r[f"own{hold}"], r[f"px{hold}"] = int(ok), (a if ok else "")
+                    for hold in (150, 100):  # C8: the exchange's top ask at our match time whatever it is, and its size
+                        a, sz_ = xa(lrx + SEND_MS + hold)
+                        r[f"am{hold}"], r[f"as{hold}"] = (a or ""), round(sz_, 2)
                     aF, _ = xa(lrx - 20)  # C4: decision book = a snapshot 20 ms old instead of the stream as received
                     r["askF"] = aF or ""
                     a, s = xa(lrx + SEND_MS + 150)

@@ -1,0 +1,14 @@
+{
+ "name": "C8 (own idea) chase taker: the C1 signal with a wide limit, paying the exchange's ask at our match time",
+ "registered": "2026-12-15 ~02:05 UTC. Known at registration: C1 (limit seen ask + 1c) fills only the stale quotes and loses; B1 lead-lag (BTC 5m: 59-86% of the 1 s mid move is done between T+200 and T+300 ms, i.e. around our match time; the 1 s move after a 4-8 bp signal is 9-15c); the census join (B2e, 12-14 NEX, BTC, >= 4 bp): takers whose favoured-token fills print 150-300 ms after the Binance trade paid 5.7c above the pre-move ask and show +7.0c/share at settlement on 1,214 joined fills, no interval computed. No C8 number has been computed; the match-time ask column did not exist before this commit.",
+ "why_not_priced": "if the book has not finished repricing ~260 ms after the Binance trade, a taker that accepts the repriced ask still buys below fair value; C1's tight limit selected the quotes nobody wanted. Against it: the residual drift after our match time is small (the mid has done most of its move), the fee on BTC is up to 1.25c, and the mid can overshoot.",
+ "rule": "signal and filters as C1 (Binance USD-M >= BP bp / 500 ms, 2 s debounce, >= 30 s left, seen ask 10-90c, stream not stale, first 2 signals per window). Marketable BUY of 5 shares of the favoured token with limit = seen ask + L.",
+ "fill_model": "match at signal receipt + 3 + 150 ms: filled at the exchange-time top ask if it is <= the limit, <= 95c and shows >= 5 shares; otherwise no fill. Taker fee by schedule (0.05 BTC, 0.01 others). 100 ms beside it.",
+ "grid": "group in {btc 5m, btc 15m, eth 5m, eth 15m, sol/xrp/doge 5m, sol/xrp/doge 15m} x BP in {2, 4, 8} x L in {3, 6, 10}c = 54 cells",
+ "bar": "dev net >= +1.0 c/share, 90% window-cluster bootstrap low > 0, >= 100 fills",
+ "cells_by_chance": "54 cells: 2.7 by chance; the L values of one group x BP share most fills",
+ "dev_data": "NEX 2026-12-14 08:05 UTC to the last complete hour at run time; legacy 12-09..12-14 06:00 as contrast (allowed after Part 0)",
+ "holdout": "none tonight",
+ "limits": "only the top ask is recorded: a 5-share order is assumed to fill at the top if it shows >= 5 shares; the model ignores whatever else is queued in the 150 ms hold",
+ "code": "nex/decay_all.py (am150, as150, am100, as100) + nex/c8_report.py"
+}
