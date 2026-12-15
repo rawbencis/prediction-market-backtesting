@@ -22,7 +22,7 @@ def main():
     d["k"] = d.groupby(["asset", "tf", "bp", "e"]).cumcount()
     d = d[(d.k < 2) & d.win.notna()]
     d["grp"] = np.where(d.asset.isin(["btc", "eth"]), d.asset, "sol/xrp/doge") + " " + d.tf.astype(str) + "m"
-    d["cl"] = d.asset + d.tf.astype(str) + "_" + d.e.astype(str)
+    d["cl"] = d.tf.astype(str) + "_" + d.e.astype(str)  # whole windows: the assets of a pooled group fill on the same move
     print(f"regime {want}: days {sorted(d.day.unique())}; signals {len(d)}")
     print("| group | BP | L c | signals | fills @150 | fill share | paid - seen c | NET c/share [90% CI] | fills @100 | net @100 | mid 1 s after the match - price paid (c) |")
     print("|---|---|---|---|---|---|---|---|---|---|---|")

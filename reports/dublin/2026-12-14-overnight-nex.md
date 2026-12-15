@@ -945,6 +945,13 @@ average has decided by ≥ 5 or ≥ 10 bp, post-only bid one tick above the favo
 - **C2:** 12-14..12-15, gross +0.0 to +0.6 bp at every threshold and horizon against 9 bp of cost. 0 of 12.
 - **C5:** not re-read. The rerun stopped on the Chainlink file of the hour still being written; the 12-14 read stands.
 
+### How to get the deciding numbers later
+
+`nex/decide.sh FIRST_DAY LAST_DAY` (complete days, from the worktree, inside `tmux -L research`) rebuilds the signal
+files under the 700 MB cap and prints where to read each candidate's number and its bar. It reads the recorder files
+and Gamma winners only. `nex/c8_report.py` now resamples whole windows for the pooled groups; the C8 table above was
+printed before that change and its pooled intervals are the narrower kind (the wider ones are quoted in the text).
+
 ## 6. The legacy families against tonight's data
 
 Numbering as in `~/briefs/brief-1214-nex-retest.md`. "Closed" = tonight's NEX data argues against it from this box;
