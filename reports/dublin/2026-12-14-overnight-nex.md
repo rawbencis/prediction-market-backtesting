@@ -1002,6 +1002,21 @@ has a negative 1 s markout.** Full tables in `cache/c15*/report.txt`.
   feed); tonight's data cannot say which. The size at one's own level is not it (C15Q: the fills that remain are the
   sweeps faster than the cancel).
 - The settlement column is positive in most pull cells while every markout is negative: the day's direction again (B6).
+  Checked afterwards on five legacy days (C15F cell D 0, 0.25 bp, 175 ms; 09:00–24:00 each day; contrast, no bar):
+
+| day | fills | 1 s markout ¢ | 5 s | 30 s | settlement ¢ |
+|---|---|---|---|---|---|
+| 12-09 (legacy) | 1,077 | −0.55 | −0.36 | −0.06 | +1.97 |
+| 12-10 (legacy) | 1,127 | −0.59 | −0.63 | −1.11 | −1.32 |
+| 12-11 (legacy) | 1,289 | −0.72 | −0.82 | −0.71 | −0.78 |
+| 12-12 (legacy) | 1,697 | −0.88 | −1.33 | −0.96 | −0.97 |
+| 12-13 (legacy) | 1,702 | −0.81 | −1.34 | −0.68 | −1.53 |
+| 12-14 (NEX) | 1,334 | −1.27 | −1.15 | −0.80 | +1.65 |
+
+  Legacy pooled: 6,892 fills, settlement −0.67¢ [−1.73, +0.32]. Two things follow. The rule lost on four legacy
+  days of five, so 12-14's +1.65¢ is the day. And **NEX made this maker's 1 s markout about 0.5¢ worse** (−1.27¢
+  against −0.55 to −0.88¢ on every legacy day): the same order is picked off harder on the new engine. On BTC 15m
+  the same comparison shows no change (C17).
 - Limits: one day; our 5 shares are not in the recorded book and nobody reacts to them; an order is re-sent only on
   the 10 s grid; 5 levels.
 
