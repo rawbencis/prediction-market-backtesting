@@ -673,9 +673,9 @@ otherwise. A basket bought under 100¢ after fees cannot lose if both legs fill.
 | NEX | SOL/XRP/DOGE | 202 | 4.0% | 0.10% | 11 | 1 | 7 | +0.05 |
 
 - **The makers enforce the bound.** The basket is under 100¢ for 0.00–0.10% of the time; the median window never gets
-  below 112–120¢. Of 60 triggers over all days, 13 filled both legs (all profitable, most by under 1¢/share); the
+  below 112–120¢. Of 60 triggers over all days, 13 filled both legs (all 13 profitable, median +2.7¢/share); the
   other fills are single legs, which are plain directional bets (±50¢). 0 of 9 cells; nothing to shadow.
-- Days read: 12-09 18:00 to 12-15 01:00, all five assets, 5m and 15m books, Chainlink ticks from `~/feeds-rec`.
+- Days read: 12-09 (from where the Chainlink file starts) to 12-15 01:00, all five assets, 5m and 15m books, Chainlink ticks from `~/feeds-rec`.
 
 ### C10. Last seconds with the TWAP arithmetic (frozen/C10_plan.json; own idea, from C9)
 

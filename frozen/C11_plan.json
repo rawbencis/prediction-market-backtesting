@@ -1,0 +1,13 @@
+{
+ "name": "C11: one forward read of the two near-misses on hours not yet seen",
+ "registered": "2026-12-15 ~02:45 UTC. Dev reads known: C8 (NEX to 12-15 02:00) and C3c (NEX 12-14 only). Hours 12-15 03:00 onward have not been read by any C-test (the recorder was still writing them).",
+ "cells": [
+  "H1: C8, btc 5m, BP 4, L 10c, own match at receipt + 153 ms (dev +3.51c [-2.19, +8.92], 145 fills)",
+  "H2: C8, all groups pooled, BP 8, L 10c (dev: positive in 5 of 6 groups, 21-104 fills each; pooled dev number not computed)",
+  "H3: C3c, xrp 5m, no pull, C = 10 ms, PRINT-driven fills: settlement c/share and 1 s markout (dev +2.24c [+0.76, +3.79], markout -0.15c, 2,724 fills); the strict-fill number is reported beside it"
+ ],
+ "data": "2026-12-15 03:00 UTC to the last complete hour at about 07:00 UTC, read once (H3: 2026-12-15 00:00 onward, since C3c never read 12-15)",
+ "bar": "same as dev (H1, H2: net >= +1.0c, CI low > 0, >= 100 fills; H3: net >= +0.5c with positive 1 s markout, CI low > 0, >= 100 fills). Four hours give about 30 fills for H1: it cannot pass tonight and is read for direction only. H3 has about 150 print fills an hour and can fail or pass.",
+ "cells_by_chance": "3 cells: 0.15",
+ "code": "nex/decay_all.py + nex/c11_report.py; nex/c3b_maker.py --imp 1"
+}

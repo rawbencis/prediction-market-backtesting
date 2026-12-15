@@ -1,0 +1,10 @@
+{
+ "name": "C8L: latency what-if for the C8 chase taker (not a candidate rule; no cell can clear the bar from this)",
+ "registered": "2026-12-15 ~02:45 UTC. Known: the whole C8 table on NEX 12-14..12-15 02:00 (0 of 54; BTC 5m 4 bp L 10: +3.5c [-2.2, +8.9] on 145 fills) and legacy. No number with a match time other than our own receipt + 153 / 103 ms has been computed.",
+ "question": "the brief asks what each candidate needs (NEX days, operator probe, Tokyo). How does the C8 result move with the time between the Binance trade and our match? This box matches at T + Binance feed lag (about 105-250 ms) + 3 + 150.",
+ "rule": "C8 signals unchanged (first 2 per window, >= 30 s left, pre-move ask 10-90c). Hypothetical box: marketable BUY with limit = exchange-time ask at T (the Binance trade stamp) + 10c, matched at T + X ms: filled at the exchange-time ask then if <= limit, <= 95c, >= 5 shares.",
+ "grid": "X in {110, 160, 210, 260, 310, 360, 460, 560} ms x group in {btc 5m, eth 5m, sol/xrp/doge 5m} x BP in {4, 8}. Reported as a curve; X = 160 is 'signal and order at zero latency plus the hold' and is not reachable.",
+ "data": "NEX 2026-12-14 08:05-24:00 only (12-15 is kept for the C11 holdout)",
+ "limits": "exploratory read on data already used for C8; the same signals at every X, so the points are not independent; a real earlier taker would also move the book",
+ "code": "nex/decay_all.py (at_X, st_X) + nex/c8l_report.py"
+}

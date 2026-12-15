@@ -38,8 +38,10 @@ BPS = (2, 4, 8)
 XD = (0, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500)
 OFFS = np.arange(-1000, 1001, 10)
 SEND_MS, MIN_SHOW = 3, 5.0
+TL = (110, 160, 210, 260, 310, 360, 460, 560)  # C8L: exchange ask at Binance trade time + X
 COLS = (["day", "reg", "asset", "tf", "bp", "T", "lrx", "e", "tok", "left", "ask", "ex_ask0", "stale", "feedlag", "bn_lag"]
-        + [f"al_{x}" for x in XD] + ["own150", "px150", "own100", "px100", "am150", "as150", "am100", "as100", "askF", "ownF150", "pxF150", "pull_ms", "take_dt", "win"])  # fmt: skip
+        + [f"al_{x}" for x in XD] + ["own150", "px150", "own100", "px100", "am150", "as150", "am100", "as100", "askF", "ownF150", "pxF150", "pull_ms", "take_dt", "win"]
+        + [f"at_{x}" for x in TL] + [f"st_{x}" for x in TL])  # fmt: skip
 
 
 def signals(T, p, L, bp):
@@ -121,6 +123,9 @@ def hour(day, hh, rec, W, ll):
                     for hold in (150, 100):  # C8: the exchange's top ask at our match time whatever it is, and its size
                         a, sz_ = xa(lrx + SEND_MS + hold)
                         r[f"am{hold}"], r[f"as{hold}"] = (a or ""), round(sz_, 2)
+                    for x in TL:  # C8L
+                        a, sz_ = xa(Ts + x)
+                        r[f"at_{x}"], r[f"st_{x}"] = (a or ""), round(sz_, 2)
                     aF, _ = xa(lrx - 20)  # C4: decision book = a snapshot 20 ms old instead of the stream as received
                     r["askF"] = aF or ""
                     a, s = xa(lrx + SEND_MS + 150)
