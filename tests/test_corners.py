@@ -90,6 +90,24 @@ def test_x1_band_and_one_entry_per_cell():
         assert all(r["win"] == "" for r in rows)  # no winners known
 
 
+def test_x2_hedge_leg_sides_and_staleness():
+    import x2_hedge as x2
+
+    l = np.array([1000, 2000, 3000])  # local ms
+    lb, lk = np.array([4800, 4900, 5000]), np.array([4900, 5000, 5100])
+    x = np.array([990, 1990, 2990, 3100])  # exchange ms
+    b, k = np.array([4800, 4900, 5000, 5200]), np.array([4900, 5000, 5100, 5300])
+    bs, ks = np.array([10.0, 20.0, 30.0, 40.0]), np.array([11.0, 21.0, 31.0, 41.0])
+    # entry bought UP at local 3000 -> hedge is BTC DOWN: seen 1 - bid(local) = 5000; match at 3153 sees the 3100 row
+    seen, ask, sz, mid = x2.hedge_leg(l, lb, lk, x, b, k, bs, ks, 3000, True)
+    assert (seen, ask, sz, mid) == (5000, 4800, 40.0, 4750.0)
+    # entry bought DOWN -> hedge is BTC UP at the UP ask
+    seen, ask, sz, mid = x2.hedge_leg(l, lb, lk, x, b, k, bs, ks, 3000, False)
+    assert (seen, ask, sz, mid) == (5100, 5300, 41.0, 5250.0)
+    # local book older than 2 s -> no hedge
+    assert x2.hedge_leg(l, lb, lk, x, b, k, bs, ks, 5001, True)[0] == 0
+
+
 if __name__ == "__main__":
     fns = [v for k, v in sorted(globals().items()) if k.startswith("test_") and callable(v)]
     for fn in fns:
