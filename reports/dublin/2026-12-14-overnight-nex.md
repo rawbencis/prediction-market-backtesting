@@ -42,7 +42,7 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 
 | # | candidate | tonight | deciding number | needs |
 |---|---|---|---|---|
-| 1 | **Chase taker on BTC 5m (and ETH 5m) at 4 bp that matches before T+210 ms** (C8, C8L, C24) | From Dublin (T+255–276 ms): **zero**, +0.2¢ ± 0.4 by the book 1 s later; C8's +3.5¢ [−2.2, +8.9] at settlement was noise around that. Matched 50 ms sooner +3.2¢ [+2.2, +4.4]; 100 ms sooner +4.4¢ [+3.3, +5.7]; ETH 4 bp 100 ms sooner +2.2¢ [+1.3, +3.2]. A second Binance feed does not get us there (C24). **If the hold is 100 ms and not 150 (the brief gives both), this box itself is at T+205–225: +3.1¢ [+2.1, +4.2] at 1 s, +2.1¢ [+0.9, +3.4] at 5 s, 151 fills a day** | value by the book 5 s later ≥ +1¢ with the 90% low above 0 on ≥ 500 fills at the match time actually achieved; then settlement | **NEX days after 12-18 16:00 UTC**, when the documentation says the hold drops to 100 ms: rerun `nex/c8_markout.py` on two of them (recorder data only). An **operator probe** of the send-to-match time confirms the hold. **Tokyo** adds nothing obvious: it hears Binance 100 ms sooner and loses about that on the order leg |
+| 1 | **Chase taker on BTC 5m (and ETH 5m) at 4 bp that matches before T+210 ms** (C8, C8L, C24) | From Dublin (T+255–276 ms): **zero**, +0.2¢ ± 0.4 by the book 1 s later; C8's +3.5¢ [−2.2, +8.9] at settlement was noise around that. Matched 50 ms sooner +3.2¢ [+2.2, +4.4]; 100 ms sooner +4.4¢ [+3.3, +5.7]; ETH 4 bp 100 ms sooner +2.2¢ [+1.3, +3.2]. A second Binance feed does not get us there (C24). The planned cut of the hold to 100 ms (12-18) does not hand this to us: the ask we miss by 50 ms is taken by other takers in 46–82% of BTC signals, and they stay ahead. Forecast after the cut: BTC +0.4¢ [+0.05, +0.76], ETH 4 bp +0.7¢ [+0.03, +1.57] at 1 s | value by the book 5 s later ≥ +1¢ with the 90% low above 0 on ≥ 500 fills at the match time actually achieved; then settlement | To be 50 ms ahead of the other takers, which this box is not and a shorter hold does not make it. **Two NEX days after 12-18 16:00 UTC** (recorder data, `nex/c8_markout.py … 100`) check the forecast; the ETH row is the one that could surprise. An **operator probe** of the send-to-match time confirms the hold. **Tokyo** adds nothing obvious: it hears Binance 100 ms sooner and loses about that on the order leg |
 | 2 | **Chase taker on ETH 5m at 8 bp, from this box** (C8, C13, C24) | 30 fills a day. By the later book +1.2 to +1.4¢ at 1 s, +3.5 to +4.2¢ [+0.7, +7.4] at 5 s, +0.8 to +2.9¢ at 30 s (through zero); at settlement +6 to +11¢ through zero, on a day when the favoured side won 84%. The old engine paid +8 to +9¢ | later-book value ≥ +1¢ with the low above 0 on ≥ 300 fills | **10 NEX days** of recorder data (`nex/decay_all.py`, `nex/c24_report.py`); nothing else |
 | 3 | **Taker on the next BTC 5m window before it starts, after a 4 bp Binance move** (C23) | 14-day legacy holdout: +1.0 to +2.0¢ at settlement, intervals through zero, 583–661 fills; +0.5¢ after the fee by the mid at the start. NEX 12-14: the quote survives 39% of the time, 28–37 fills. The 2 bp version cleared the bar on the NEX day and failed the holdout | settlement ≥ +1¢ with the low above 0 and the mid at the start above the price paid by more than the fee, on ≥ 300 NEX fills | **10 NEX days** of recorder data (`nex/c23_prestart_bn.py`); the pre-start match time from the operator probe |
 
@@ -833,18 +833,37 @@ this box then matches at about T+205–225 ms):
 | BTC 15m | 4 | 10 | 106 | −3.47 [−11.49, +4.29] | +0.66 [+0.19, +1.18] | +0.72 [−0.09, +1.59] | +0.13 [−1.12, +1.41] |
 | SOL / XRP / DOGE 5m | 4 | 10 | 216 / 100 / 332 | not computed | −1.15 / −0.97 / −1.88 | −1.31 / −1.88 / −2.76 | −1.29 / −1.32 / −3.84 |
 
-- **Everything about the taker side from this box turns on 50 ms of hold.** With 150 ms the BTC 5m chase is worth
-  zero; with 100 ms it is worth +2 to +3¢ a share by the later book, interval above zero at 1 s and 5 s, 151 fills
-  a day, and ETH at 4 bp +1 to +2¢. No cell clears the brief's bar under either hold (every settlement interval
-  runs through zero on one day). The alts lose under both.
+- Read alone, this says everything turns on 50 ms of hold: zero at 150 ms, +2 to +3¢ on BTC 5m at 100 ms. No cell
+  clears the brief's bar under either hold (every settlement interval runs through zero). The alts lose under both.
 - The documentation says the hold is 150 ms now and "we plan to lower it to 100 ms" in the 12-18 15:00–16:00 UTC
-  window (A1). So the 100 ms table is a forecast for after that hour, with one caveat it cannot price: every
-  faster taker also arrives 50 ms sooner then, and takes the ask this replay still finds at T+210. The fill
-  share at T+210 today (88%) is an upper bound for then.
-- **The cheap decisive read: rerun this table on the first two NEX days after 12-18 16:00 UTC**
-  (`nex/decay_all.py --days …`, then `nex/c8_markout.py FILE 100`; the `100` argument reads this box's match at
-  receipt + 103 ms). A6 could not measure the hold from
-  public data; one timed 5-share marketable order would confirm it (Operator decision 1, question 1).
+  window (A1). So the table above looks like a forecast for after that hour. **It is not, and the next table says
+  why**: a shorter hold moves every taker 50 ms earlier, so it does not change who is ahead of whom. It only puts
+  us ahead of the makers' cancels that today land in our last 50 ms.
+
+**Forecast for the 100 ms hold with the other takers moved too** (`nex/c8_hold100_forecast.py`; not pre-registered).
+M = this box's match under a 100 ms hold. Taker prints that today lift the favoured ask in [M, M + 50 ms] are
+assumed to arrive before us. "Shares": if they total at least the size shown at M, we pay the ask at M + 50 ms
+instead. "Any": if there is any such print, we do.
+
+| market | model | fills | signals with such prints | settlement ¢ [90% CI] | value at T+1 s ¢ | T+5 s | T+30 s |
+|---|---|---|---|---|---|---|---|
+| BTC 5m 4 bp | nobody else moves (upper bound) | 160 | — | +4.47 [−1.35, +10.07] | +3.00 [+2.09, +4.02] | +2.40 [+1.14, +3.83] | +2.41 [+0.59, +4.31] |
+| BTC 5m 4 bp | **shares** | 143 | 46% | +2.22 [−3.52, +7.94] | **+0.40 [+0.05, +0.76]** | −0.08 [−1.08, +1.00] | +1.09 [−0.47, +2.81] |
+| BTC 5m 4 bp | any | 142 | 82% | +1.86 [−4.04, +7.84] | +0.32 [−0.02, +0.68] | −0.28 [−1.26, +0.80] | +0.85 [−0.74, +2.47] |
+| ETH 5m 4 bp | nobody else moves (upper bound) | 146 | — | +1.67 [−4.46, +7.57] | +1.17 [+0.33, +2.14] | +1.84 [+0.51, +3.25] | +1.26 [−0.73, +3.26] |
+| ETH 5m 4 bp | **shares** | 144 | 8% | +0.89 [−5.32, +6.88] | +0.74 [+0.03, +1.57] | +1.24 [+0.10, +2.50] | +0.87 [−1.16, +3.05] |
+| ETH 5m 4 bp | any | 143 | 21% | +0.61 [−5.82, +6.79] | +0.50 [−0.14, +1.27] | +0.98 [−0.15, +2.15] | +0.85 [−1.24, +2.94] |
+
+- **On BTC 5m the ask this box misses by 50 ms is taken, not cancelled**: in 82% of the 4 bp signals other takers'
+  prints lift the favoured ask in those 50 ms, and in 46% they take at least the whole displayed size. Those takers
+  stay ahead of us at any hold. With them ahead, the BTC chase after the hold is cut is worth about +0.4¢ ± 0.4 by
+  the later book: not a candidate. The +3¢ belongs to whoever is 50 ms ahead of this box among takers.
+- On ETH 5m the 50 ms is mostly makers' cancels (prints in 8–21% of signals), so the cut should help there: about
+  +0.7¢ at 1 s and +1.2¢ at 5 s, intervals just above zero, 144 fills a day. Thin, and one day.
+- The decisive read is still cheap: rerun `nex/c8_markout.py` (with the `100` argument: this box's match at
+  receipt + 103 ms) on the first two NEX days after 12-18 16:00 UTC. I expect BTC near +0.4¢ and ETH near +1¢.
+  A6 could not measure the hold from public data; one timed 5-share marketable order would confirm it
+  (Operator decision 1, question 1).
 
 ### C8L. What an earlier signal would be worth (frozen/C8L_plan.json; a what-if, not a candidate cell)
 
