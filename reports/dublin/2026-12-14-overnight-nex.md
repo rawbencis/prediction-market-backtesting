@@ -461,6 +461,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C7 | Post-only bid on the favoured token right after a Binance move | 46 | 0 | 2.3 | Whoever sells to us then is right |
 | C3c | Improve-maker with a Binance pull | 72 | 0 | 3.6 | Strict fills mark out −0.6 to −1.7¢; XRP 5m is the open cell |
 | C8 | Chase taker: the C1 signal with a 3–10¢ limit | 54 | 0 | 2.7 | Fills come back, the edge is not measurable on 18 hours |
+| C8L | Latency what-if for C8 (not a candidate) | — | — | — | 4 bp: value gone by T+260 ms; 8 bp alts/ETH: +6 to +11¢ at any latency |
 | C9b | Nested strikes: 15m market + its last 5m market, basket that pays ≥ 1 | 9 | 0 | 0.45 | The bound holds 99.9% of the time; 13 triggers on NEX |
 | C10 | Last 5–20 s with the contract's 60 s TWAP arithmetic | 36 | 0 | 1.8 | Winner known 99–100%, and priced: ask ≤ 97¢ in 0–5% |
 
@@ -647,6 +648,33 @@ it is inside the limit. Data: NEX 12-14 08:05 to 12-15 02:00, 5,141 signals.
 - **Deciding number:** BTC 5m, 4 bp, 10¢ limit needs about 1,500 fills for an interval of ±1.7¢, about 10 NEX days at
   the rate seen (145 fills in 18 hours). It is the rule a Tokyo box would improve most: the signal there is
   ~100 ms earlier, which is most of the hold.
+
+### C8L. What an earlier signal would be worth (frozen/C8L_plan.json; a what-if, not a candidate cell)
+
+The same C8 signals on 12-14 NEX hours, for a hypothetical box matched X ms after the Binance trade stamp T, with a
+limit 10¢ above the exchange's ask at T. This box sees the Binance trade 102 / 123 / 253 ms late (p10 / p50 / p90),
+so it matches at about **T + 276 ms**. X = 160 is zero latency plus the hold and cannot be reached.
+
+| group | BP | signals | T+110 | T+160 | T+210 | T+260 | T+310 | T+460 |
+|---|---|---|---|---|---|---|---|---|
+| BTC 5m | 4 | 175 | +8.6 [+2.7, +14.1] | +5.3 [−0.5, +10.8] | +4.8 [−0.9, +10.3] | +1.9 [−4.2, +7.9] | +1.2 [−5.0, +7.2] | +1.1 [−5.1, +7.1] |
+| ETH 5m | 4 | 170 | +3.7 | +3.3 | +1.5 | +0.5 | −1.1 | −0.7 |
+| SOL/XRP/DOGE 5m | 4 | 738 | +2.2 [−0.5, +4.8] | +0.7 | −0.1 | +0.3 | +0.1 | +0.1 |
+| ETH 5m | 8 | 40 | +19.1 | +17.2 | +12.2 | +11.1 | +11.8 | +10.4 |
+| SOL/XRP/DOGE 5m | 8 | 137 | +14.1 [+8.4, +19.7] | +8.9 [+2.2, +15.4] | +10.7 [+3.3, +17.5] | +6.3 [−1.8, +14.0] | +8.2 [+0.5, +15.3] | +8.3 [+0.5, +16.0] |
+
+Net ¢/share; fills are 70–95% of signals at 4 bp and 50–90% at 8 bp. The points in a row share their signals.
+
+- **At 4 bp the value is gone by T+260 on BTC and by T+210 on ETH and the alts.** Every 50 ms earlier is worth about
+  1.5¢/share on BTC 5m between T+310 and T+160. A box that receives Binance 100 ms sooner would sit near T+175
+  (about +5¢ on this one day, interval from −1); this box sits at the end of the curve (+1 to +2¢, interval ±6).
+- **At 8 bp the alts and ETH do not depend on latency:** +6 to +11¢/share from T+260 to T+560 on 70 alt fills and 27
+  ETH fills. The book takes more than half a second to finish a move that size; a slow taker who pays 4¢ through
+  still buys under fair value. Same sign in C8 at this box's real match time (+5.3 to +6.5¢ on 60–75 fills,
+  interval from −2) and on the legacy days (+6.3¢ [+3.6, +9.0], 721 fills, simulator). **This is the cell with the
+  most support tonight and it needs no speed.** About 4 fills an hour; 600 fills (interval ±3¢) is 6 NEX days.
+- Limits: one day; exploratory on data already read for C8; the model takes the top ask only and assumes nobody else's
+  queued taker order removes it first.
 
 ### C9 / C9b. Nested strikes (frozen/C9_plan.json void, frozen/C9b_plan.json; own idea)
 
