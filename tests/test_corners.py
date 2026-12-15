@@ -268,6 +268,36 @@ def test_p5r_queue_fill_and_cancels():
     assert trg == [(1_000_000 * 1000 + 11_000, True, 51.0)]
 
 
+def test_u1_events_alive_pulled_and_marks():
+    import ud_report as ur
+
+    e = 1797330300  # a 5m window start
+    T = (e + 100) * 1000
+    R = lambda kind, l_ms, x, b=0, a=0, s1=0.0: (0, kind, l_ms * 1000, x, e, b, a, s1, 0.0)  # noqa: E731
+    rows = [R(5, T - 900 + 105, T - 900, s1=100.0), R(5, T + 105, T, s1=100.05)]  # +5 bp in 500 ms window? (900 ms apart: no signal)
+    rows += [R(5, T - 400 + 105, T - 400, s1=100.0)]  # 400 ms before: +5 bp over 500 ms -> one UP signal at T, received at T + 105
+    rows += [R(0, T - 5000 + 40, T - 5000, 4900, 5100)]  # the quote seen at the receipt: UP ask 51c
+    rows += [R(0, T + 200 + 40, T + 200, 5000, 5200)]  # +1c at T+200: still alive (within 1c)
+    rows += [R(0, T + 1300, T + 1258 + 0, 5300, 5500)]  # the book 1 s after the match (M = T + 105 + 153 = T + 258)
+    r = np.array(rows, dtype=ur.ROW)
+    ev = [x for x in ur.events(r, [["bnb", "5m", "BNBUSDT"]]) if x["bp"] == 4]
+    assert len(ev) == 1 and ev[0]["up"] and ev[0]["seen"] == 5100 and ev[0]["M"] == T + 258
+    assert ev[0]["a0"] and ev[0]["a500"] and ev[0]["own"] and ev[0]["ask_m"] == 5200  # pays the ask at the match, not the seen one
+    assert ev[0]["mid_m1000"] == 5400 and not ev[0]["taken"]
+    # the same with the ask pulled to 53c at T+200: dead at our match, alive at T+100
+    r2 = r.copy()
+    r2["a"][r2["x"] == T + 200] = 5300
+    ev = [x for x in ur.events(r2, [["bnb", "5m", "BNBUSDT"]]) if x["bp"] == 4]
+    assert ev[0]["a100"] and not ev[0]["own"] and ev[0]["pull_ms"] == 200.0
+    # a down move favours the DOWN token: its ask is 1 - UP bid
+    r3 = r.copy()
+    m = r3["kind"] == 5
+    r3["s1"][m] = np.where(r3["x"][m] == T, 99.95, 100.0)
+    ev = [x for x in ur.events(r3, [["bnb", "5m", "BNBUSDT"]]) if x["bp"] == 4]
+    assert len(ev) == 1 and not ev[0]["up"] and ev[0]["seen"] == 5100 and ev[0]["ask_m"] == 5000 and ev[0]["mid_m1000"] == 4600
+    assert ur.window_of("1d", 61200, 1797330300) == (1797267600, 1797354000)
+
+
 def test_x2_hedge_leg_sides_and_staleness():
     import x2_hedge as x2
 
