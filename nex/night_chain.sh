@@ -16,6 +16,9 @@ done
 gate "r3t report"
 $CAP $PY ~/rd3-tail/r3t/p3_report.py --days "$(echo $DAYS | tr ' ' ',')" --pick ~/rd3-tail/frozen/R3T_pick.json --out ~/r3t-out/holdout.md > cache/r3t_holdout.txt 2>&1 || say "r3t report FAILED"
 say "PART0 DONE"
+gate c3b;     $CAP $PY nex/c3b_maker.py --days 2026-12-14..2026-12-14 --assets eth,sol,xrp,doge >> cache/chain.out 2>&1
+gate c3bbtc;  $CAP $PY nex/c3b_maker.py --days 2026-12-14..2026-12-14 --assets btc --hours 09,13,17,21 --tag -btc >> cache/chain.out 2>&1
+say "C3B DONE"
 gate decay;   $CAP $PY nex/decay_all.py --days 2026-12-09..2026-12-13 >> cache/chain.out 2>&1
 gate prints;  $CAP $PY nex/prints.py --days 2026-12-09..2026-12-13 >> cache/chain.out 2>&1
 say "DECAY PRINTS DONE"
