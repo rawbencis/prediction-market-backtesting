@@ -25,7 +25,7 @@ NEX_MS = 1797235500000  # 2026-12-14 08:05 UTC
 COLS = ["day", "reg", "asset", "tf", "e", "bp", "C", "tok", "x", "px", "size", "ahead", "byprint", "left", "mo1", "mo5", "set"]
 
 
-def window(m_rows, t_rows, e, tf, sig, W, asset, day):
+def window(m_rows, t_rows, e, tf, sig, W, asset, day, imp=0):
     """All variants for one window. m_rows in file (local) order."""
     if len(m_rows) < 5:
         return []
@@ -43,6 +43,9 @@ def window(m_rows, t_rows, e, tf, sig, W, asset, day):
     for tok in (0, 1):
         q = b if tok == 0 else np.where(k > 0, 10000 - k, 0)  # our join price on this token, per local row
         two = (b > 0) & (k > 0)
+        if imp:  # C3c: one tick better than the touch, only while the spread is >= 2 ticks
+            two = two & (k - b >= 200)
+            q = np.where(two, q + 100, 0)
         chg = np.flatnonzero(np.r_[True, (q[1:] != q[:-1]) | (two[1:] != two[:-1])])
         nxt_chg = np.r_[chg[1:], n]  # per run: index of the next row where the join price changes
         run_of = np.searchsorted(chg, np.arange(n), "right") - 1
@@ -86,7 +89,7 @@ def window(m_rows, t_rows, e, tf, sig, W, asset, day):
     return out
 
 
-def hour(day, hh, rec, W, assets, tfs):
+def hour(day, hh, rec, W, assets, tfs, imp=0):
     pmf, trf, bnf = (rec / day / f"{x}-{hh}.bin" for x in ("pm", "tr", "bn"))
     if not (pmf.exists() and trf.exists() and bnf.exists()):
         return []
@@ -105,7 +108,7 @@ def hour(day, hh, rec, W, assets, tfs):
             for e in np.unique(pt["e"]):
                 if int(e) * 1000 < int(pt["x"][pt["x"] > 0].min()) - 60_000 and False:
                     continue
-                rows += window(pt[pt["e"] == e], tt[tt["e"] == e], int(e), tf, sig, W, asset, day)
+                rows += window(pt[pt["e"] == e], tt[tt["e"] == e], int(e), tf, sig, W, asset, day, imp)
     return rows
 
 
@@ -145,10 +148,13 @@ def main():
     ap.add_argument("--tfs", default="5,15")
     ap.add_argument("--hours", default="")
     ap.add_argument("--tag", default="")
+    ap.add_argument("--imp", type=int, default=0)
     ap.add_argument("--report")
     a = ap.parse_args()
     if a.report:
         return report(a.report)
+    if a.imp and a.out == Path("cache/c3b"):
+        a.out = Path("cache/c3c")
     a.out.mkdir(parents=True, exist_ok=True)
     W = load_winners("cache/winners.csv")
     now_h = dt.datetime.now(dt.UTC).strftime("%Y-%m-%d/%H")
@@ -161,7 +167,7 @@ def main():
             w.writeheader()
             for hh in a.hours.split(",") if a.hours else [f"{h:02d}" for h in range(24)]:
                 if f"{day}/{hh}" < now_h:
-                    w.writerows(hour(day, hh, a.rec, W, a.assets.split(","), [int(t) for t in a.tfs.split(",")]))
+                    w.writerows(hour(day, hh, a.rec, W, a.assets.split(","), [int(t) for t in a.tfs.split(",")], a.imp))
                     f.flush()
         Path(str(fn) + ".tmp").rename(fn)
         print(day, "done", flush=True)

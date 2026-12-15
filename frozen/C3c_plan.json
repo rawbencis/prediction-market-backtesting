@@ -1,0 +1,13 @@
+{
+ "name": "C3c improve-maker with a Binance-triggered pull (the F7i idea under NEX timing), dsim strict fills",
+ "registered": "2026-12-15 ~01:42 UTC. Known at registration: C3b (join the touch) cleared 0 of 72 cells on 12-14, strict fills mark out at about -1c, print-driven fills at -0.3 to -0.9c on ETH/SOL. No C3c number computed.",
+ "rule": "as C3b, but the quote improves the touch: whenever the seen spread of the token is >= 2 ticks, post-only BUY 5 shares at seen best bid + 1 tick (10-90c, >= 30 s left). Cancel when the seen best bid changes, the spread closes below 2 ticks, an adverse Binance USD-M move of >= BP bp / 500 ms is received (stand down 2 s), or at 30 s left.",
+ "timing": "placements and cancels take effect at decision + C ms, C in {10, 50, 150}",
+ "fill_model": "dsim.maker 'pess' (alone at a new level: queue ahead 0; prints at or through our price; crossing book rows); print fallback 0 ms on NEX; no fee, no rebate",
+ "grid": "asset in {eth, sol, xrp, doge} x tf in {5, 15} x BP in {none, 2, 4} x C in {10, 50, 150} = 72 cells (BTC left out: its spread is one tick almost always)",
+ "bar": ">= +0.5 c/share at settlement with positive 1 s markout, 90% window bootstrap low > 0, >= 100 fills; read on all strict fills, print-driven fills shown beside",
+ "cells_by_chance": "72 cells: 3.6 by chance",
+ "dev_data": "NEX 2026-12-14 08:05 UTC to the last complete hour at run time; the legacy hours of 12-14 as contrast",
+ "holdout": "none tonight",
+ "code": "nex/c3b_maker.py --imp 1"
+}
