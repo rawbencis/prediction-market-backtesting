@@ -1,0 +1,10 @@
+{
+ "name": "R3TN: the frozen R3T rule read on NEX hours (not a holdout; the registered R3T holdout was Part 0)",
+ "registered": "2026-12-15 ~02:50 UTC. Known: Part 0 (both cells pass on 9 legacy days), B1, C1, C8. No R3T number on NEX data has been computed.",
+ "rule": "the frozen evaluator ~/rd3-tail/r3t/rd3_eval.py unchanged, scenario dublin, hold 150 ms (250 beside it); the two frozen cells: 60-120 s left x seen ask 20-30c and x 10-20c. Output goes to cache/r3t_nex, not ~/r3t-out.",
+ "data": "2026-12-14 from 08:05 UTC (rows with T >= 1797235500000); 2026-12-15 00:00 to the last complete hour is added at the final read if the evaluator accepts a partial day. Read once each.",
+ "bar": "as Part 0: net >= +2.0c at 150 ms, window-bootstrap low > 0, >= 100 fills, net > 0 at 250 ms and on pessimistic fills. With about 16-23 hours it will have roughly 30-60 fills per cell and cannot pass on n; the read is for fill share and sign.",
+ "cells_by_chance": "2 cells: 0.1",
+ "limits": "the evaluator's fill model was built for the legacy engine (print fallback 21 ms, queue assumptions); its NEX numbers are the simulator's, as in Part 0",
+ "code": "nex/r3t_run.py DAY cache/r3t_nex"
+}
