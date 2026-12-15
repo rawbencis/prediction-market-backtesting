@@ -509,6 +509,12 @@ direction, not the size.
   move, 5–8¢ above the ask this box saw, and still settle +4 to +7¢/share** (no interval; 18 hours; a few hundred
   wallets, not three). The fast taker did not disappear: it pays up and arrives later. This is what C8 tests; C8 and C13 put the same trade
   at 0 to +3.5¢ with intervals of ±6¢, so the census figure is a direction, not a measurement.
+- **Who is ahead of this box, and how much is there** (added 06:15 UTC from the same file, BTC 5m, NEX 12-14):
+  fills printed 150–210 ms after the Binance stamp: 187 fills, 1,731 shares, 114 wallets, top five 27% of shares;
+  210–260 ms: 420 fills, 4,799 shares, 134 wallets, top five 31%. Ten shares a fill. Only uniquely matched census
+  rows are counted, so the true volume is higher by an unknown factor, but the order of size is a few thousand
+  shares a day: at the +3 to +4¢ of C8L that is a few hundred dollars a day across more than a hundred wallets.
+  The race this box loses by 50 ms is crowded and small.
 - No wallet dominates: the largest fast wallet on NEX has 869 shares in 53 fills (−17¢/share); the top eight range
   from −17 to +21¢/share.
 
