@@ -62,6 +62,7 @@ async def run(kind, sink, stop):
     k = KINDS[kind]
     last = {0: (0, 0), 1: (0, 0)}
     skip = {0: 0, 1: 0}
+    lastkey = {0: None, 1: None}
     while time.time() < stop:
         try:
             async with websockets.connect(url, max_queue=4096, ping_interval=None) as ws:
@@ -69,12 +70,25 @@ async def run(kind, sink, stop):
                 while time.time() < stop:
                     raw = await asyncio.wait_for(ws.recv(), 30)
                     l = time.time_ns() // 1000
+                    if k == 0:
+                        # fast path: most bookTicker messages change sizes only; compare the price substrings unparsed
+                        i = raw.find('"b":"')
+                        j = raw.find('"a":"', i)
+                        key = (raw[i + 5 : raw.find('"', i + 5)], raw[j + 5 : raw.find('"', j + 5)])
+                        s = 1 if '"s":"ETH' in raw else 0
+                        if key == lastkey[s]:
+                            sink.n[0] += 1
+                            skip[s] += 1
+                            if skip[s] < KEEP:
+                                continue
+                        lastkey[s] = key
                     d = orjson.loads(raw)["data"]
                     s = SYMS.get(d.get("s"))
                     if s is None:
                         continue
-                    sink.n[k] += 1
                     if k == 0:
+                        if skip[s] < KEEP:
+                            sink.n[0] += 1
                         a, b = round(float(d["b"]) * 100), round(float(d["a"]) * 100)
                         if (a, b) == last[s]:
                             skip[s] += 1
@@ -84,6 +98,7 @@ async def run(kind, sink, stop):
                         last[s] = (a, b)
                         sink.write(ROW.pack(0, s, l, d["E"], d["T"], a, b, float(d["B"]), float(d["A"])))
                     else:
+                        sink.n[k] += 1
                         sink.write(ROW.pack(k, s, l, d["E"], d["T"], round(float(d["p"]) * 100), 1 if d["m"] else 0, float(d["q"]), 0.0))
         except Exception as e:  # noqa: BLE001
             with open(OUT / "errors.log", "a") as f:
