@@ -927,6 +927,10 @@ of at settlement. BTC 5m, 4 bp, 10¢ limit, at most two signals a window, window
   with tight intervals; the 8 bp alt chase that showed +6.3¢ at settlement is −0.8¢ a second later, which agrees
   with C13). The old engine paid +4 to +9¢ on the same rows. A match 100–150 ms sooner would be worth +2 to +4¢ on
   ETH at 4 bp and +4 to +9¢ on the alts at 8 bp (89–166 fills, one day).
+- A fill whose later ask is missing (the favoured token has no seller left; 1–4 fills a cell, 9 of 10 of them
+  winners) is dropped, which biases these columns down a little. Counting them at 99.5¢ instead: BTC 5m 4 bp at
+  this box's match +0.29 / −0.10 / +1.02¢ at 1 / 5 / 30 s (hold 150 ms) and +3.36 / +2.20 / +2.31¢ [+0.39, +4.29]
+  (hold 100 ms, table further up under C8). No conclusion changes.
 - One NEX day; the later value assumes a one-tick spread (the NEX mean spread on BTC 5m is 1.00¢, A4; legacy 1.29¢, so the legacy rows are about 0.15¢ kind).
 
 ### C8X. The 8 bp chase on four legacy days it had not seen (frozen/C8X_plan.json; read once)
