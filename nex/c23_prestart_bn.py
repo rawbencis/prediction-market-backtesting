@@ -21,7 +21,7 @@ def run(out, days):
     W.update(load_winners("cache/winners.csv"))
     with open(out, "w", newline="") as fo:
         wr = csv.writer(fo)
-        wr.writerow(["day", "e", "bp", "t", "lead_s", "r", "up", "seen", "am", "sz", "win"])
+        wr.writerow(["day", "e", "bp", "t", "lead_s", "r", "up", "seen", "am", "sz", "win", "m1", "m5", "m0"])
         for day in days:
             n = 0
             for hh in range(24):
@@ -70,7 +70,13 @@ def run(out, days):
                         win = W.get(f"btc-updown-5m-{e}")
                         if win is None:
                             continue
-                        wr.writerow([day, e, bp, t // 1000, round(lead, 1), round(float(r[i]), 2), int(up), seen, am, sz, int((win == "UP") == up)])
+                        mo = []
+                        xm = t // 1000 + 153
+                        for tt in (xm + 1000, xm + 5000, e * 1000 - 1):  # favoured token's mid later, 1e-4 $
+                            q = np.searchsorted(px["x"], min(tt, e * 1000 - 1), "right") - 1
+                            mu = (int(px["b"][q]) + int(px["k"][q])) / 2
+                            mo.append(mu if up else 10000 - mu)
+                        wr.writerow([day, e, bp, t // 1000, round(lead, 1), round(float(r[i]), 2), int(up), seen, am, sz, int((win == "UP") == up), *mo])
                         n += 1
             print(day, n, flush=True)
 
@@ -92,6 +98,8 @@ def report(f, t0=0, t1=10**18):
             n += 1
             if len(fl) >= 100 and v.mean() >= 1.0 and lo > 0:
                 ok.append((bp, L))
+            if "m1" in fl.columns and len(fl):
+                print(f"|   | markout of these fills vs the mid, c: +1 s {((fl.m1 - fl.am) / 100).mean():+.2f}, +5 s {((fl.m5 - fl.am) / 100).mean():+.2f}, at the start {((fl.m0 - fl.am) / 100).mean():+.2f} (SE {((fl.m0 - fl.am) / 100).std() / np.sqrt(len(fl)):.2f}) | | | | | | | | |")
             print(f"| {bp} | {L} | {len(g)} | {(g.am <= g.seen).mean():.0%} | {len(fl)} | {fl.am.mean() / 100:.1f} | {((fl.am - fl.seen) / 100).mean():+.2f} | {fl.win.mean():.1%} | {v.mean():+.2f} [{lo:+.2f}, {hi:+.2f}] | {v.std() / np.sqrt(max(len(v), 1)):.2f} |")
     print(f"\ncells: {n}; clearing the bar: {len(ok)} {ok}; expected by chance: 0.2")
 

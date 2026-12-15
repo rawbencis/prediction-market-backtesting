@@ -1,0 +1,8 @@
+{
+ "name": "C23h: legacy holdout for C23, added after the dev read",
+ "registered": "2026-12-15 ~05:40 UTC. Known: C23 dev in full. NEX 12-14: the (2 bp, +3c) cell clears the bar (113 fills, +9.91c [+2.52, +17.14]); (2 bp, +1c) 98 fills +10.24 [+2.43, +17.62]; 4 bp cells 28-37 fills. Legacy 12-09..12-14 06:00 (contrast): 2 bp +2.6 to +3.1c, 4 bp +10.4 to +10.9c [+5.6, +16.4] on 221-260 fills. C23's plan named no holdout; this file adds one before any number from these days exists for this rule. C20 passed in-sample tonight and failed its holdout, so nothing is believed without one.",
+ "holdout": "legacy 2026-11-20..2026-12-03 (14 days; pm and bn hour files, winners from ~/dublin-retest/winners.csv read-only). The same four cells, code unchanged except three added diagnostic columns (the UP mid 1 s and 5 s after the match and at the window start). Read ONCE.",
+ "what_counts": "PASS if at least one of the two 4 bp cells and at least one of the two 2 bp cells has net >= +1.0c with the 90% low > 0. Anything else is FAIL and C23's NEX cell is then treated as a chance cell.",
+ "diagnostic_not_a_bar": "markout of the fills against the mid 1 s and 5 s after the match and at the start: if the edge is real the book should move toward the fill within seconds, which is a far less noisy check than settlement.",
+ "then": "NEX 2026-12-15 00:00-07:00 once at the end (C23's plan). A shadow is considered only if the holdout passes, since the NEX dev cell alone is 113 fills on one day."
+}
