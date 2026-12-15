@@ -23,10 +23,26 @@ def main(base):
     print("|---|---|---|---|---|---|---|---|")
     for r, p in d.items():
         lag = p["l"] / 1000 - p["x"]
-        ds = np.diff(p["seq"].astype(np.int64))
-        newc = np.diff(p["l"]) > 20e6  # cycle change
+        allk = parts[r][(parts[r]["seq"] > 0) & (parts[r]["k"] != 9)]  # every sequenced frame kind consumes seq
+        if r == "B":  # the fat socket carries 39 other tokens: keep the frames of this market only (kind 0 rows are)
+            allk = allk[np.isin(allk["k"], (0,))]
+        ds = np.diff(allk["seq"].astype(np.int64))
+        newc = np.diff(allk["l"]) > 20e6  # cycle change
         print(f"| {NAME['ABC'.index(r)]} | {len(p):,} | {q(lag)} | {np.mean(lag > 250):.1%} | {np.mean(lag > 1000):.1%} |"
               f" {int(np.sum((ds > 1) & ~newc))} | {int(np.sum((ds <= 0) & ~newc & (ds > -10**6)))} | {int(np.sum(parts[r]['k'] == 9))} |")  # fmt: skip
+    # sequence numbers seen on one socket and not another, inside the span both cover (per 5-minute cycle = per market)
+    for u, v in (("A", "C"), ("C", "A"), ("B", "A")):
+        miss = tot = 0
+        for cyc in np.unique(d[u]["x"] // 300_000):
+            su = np.unique(d[u]["seq"][d[u]["x"] // 300_000 == cyc])
+            sv = np.unique(d[v]["seq"][d[v]["x"] // 300_000 == cyc])
+            if len(su) < 10 or len(sv) < 10:
+                continue
+            lo, hi = max(su[0], sv[0]), min(su[-1], sv[-1])
+            sv = sv[(sv >= lo) & (sv <= hi)]
+            tot += len(sv)
+            miss += int((~np.isin(sv, su)).sum())
+        print(f"seq seen on {v} and missing on {u} (overlapping span): {miss:,} of {tot:,} ({miss / max(tot, 1):.3%})")
     # same event on two connections: key (exchange ts, seq)
     def keyed(p):
         return pd.DataFrame({"x": p["x"], "seq": p["seq"], "l": p["l"]}).drop_duplicates(["x", "seq"]).set_index(["x", "seq"]).l
