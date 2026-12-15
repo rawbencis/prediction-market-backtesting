@@ -1,0 +1,22 @@
+{
+ "name": "D1 (brief-1215-corners Part 2b): Deribit-implied probability against the live Polymarket book of the BTC / ETH daily strike and range markets",
+ "registered": "2026-12-15, before any gap was computed. Seen before freezing: the structure of one sample line (field names, one book, one Deribit row) and the market list. Prior work: DV1 / DV1b (overnight-1208; history at 10 min price points with an assumed 1c half-spread: closed as an edge, Sep-Oct -5.33c on 113 trades). D1 does not repeat it: it measures the real ask / bid and size against the surface every 5 minutes.",
+ "data": "cache/rec/d1/samples-20261215.jsonl.gz from 08:46 UTC to the stop (corners/d1_sampler.py): Binance spot bookTicker, POST /books of every YES token (top 5 levels), Deribit book summaries (options, futures) and index, within about 10 s of each other. Markets: series btc-multi-strikes-weekly, ethereum-multi-strikes-weekly ('above K on <date>', resolve on the Binance spot 1 m candle closing 12:00 ET = 17:00 UTC) and bitcoin-neg-risk-weekly, ethereum-neg-risk-weekly (price ranges, same candle). A market-sample is kept if it resolves within 9 days, is not yet resolved at the sample, and its YES book is two-sided with ask - bid <= 10c.",
+ "model": {
+  "vol": "Deribit mark_iv of the listed options of an expiry (calls and puts carry the same mark IV; the out-of-the-money one is used), as total variance w = iv^2 * (T_exp - t), interpolated linearly in log-moneyness ln(K / F_exp) between the listed strikes (flat outside them).",
+  "time": "target T = the market's resolution instant. Total variance at T at the same log-moneyness: linear in calendar time between the two Deribit expiries that bracket T; if T is before the first live expiry, w(T) = w(T1) * (T - t) / (T1 - t); if after the last used, flat forward variance from the last two.",
+  "forward": "F(T): Deribit underlying_price of the expiries, interpolated in time from the Deribit index at t; then multiplied by (Binance spot mid / Deribit index) of the same sample, because the market settles on Binance spot.",
+  "digital": "P(S_T > K) = [C(K(1-h)) - C(K(1+h))] / (2 h K), h = 0.25%, C = undiscounted Black call with the interpolated smile at each strike (so the skew term is included). Range market [K1, K2): P(> K1) - P(> K2); open-ended ranges use one digital.",
+  "band": "the same with every iv + 2 and - 2 vol points: the model band."
+ },
+ "gap": "buy YES: g_yes = p_model - ask - fee(ask); buy NO: g_no = bid - p_model - fee(1 - bid); fee(p) = rate * p * (1 - p) with the market's own feeSchedule rate (0.01). gap = max(g_yes, g_no). Size at the price = shares at that best level; also dollars available at gap > 0 through the 5 levels.",
+ "report": [
+  "by asset, market kind (above / range) and time to resolution (< 8 h, 8-32 h, 32 h - 9 d): market-samples, median |p_model - mid|, share with gap > 0, > 1c, > 3c, share with gap > 3c that is also outside the model band, median shares and dollars at that price",
+  "episodes of gap > 3c per market and side (5 min grid; an episode ends at the first sample with gap <= 3c or a missing sample): count, duration distribution (minutes)",
+  "after an episode start, at +30, +60, +120 min: change of the Polymarket mid and of p_model in the closing direction, and the share of the closing done by each",
+  "paper value of entering at the episode start at the real ask (fee paid): against the Polymarket mid at +60 and +120 min, and at settlement for the events resolving at 17:00 UTC today (outcome from the Binance 1 m candle; the 11 strikes of an event are one draw)",
+  "settlement mismatch: Deribit index against Binance spot in each sample (bp: mean, sd), and what 1 sd is worth in cents for an at-the-money strike at 1 h, 8 h and 24 h to go; 1 m close against the instantaneous price: sd of a 1 m return times the digital's density"
+ ],
+ "reading_rule": "D1 is 'open' only if episodes with gap > 3c outside the model band and >= $200 at the price occur on >= 20 distinct markets today AND their value against the Polymarket mid at +60 min is >= +1.0c with the 90% interval (bootstrap by sample time) above 0. Otherwise 'closed for today's surface' or 'needs N days', with N from the episode count. One day cannot say more: the strikes of one expiry are one draw at settlement.",
+ "code": "corners/d1_gap.py, test in tests/test_corners.py"
+}
