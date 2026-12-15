@@ -21,6 +21,7 @@ from nex.scan import days, regime
 from nex.winners import load as load_winners
 
 BPS, CS, SIZE, STAND_MS = (0, 2, 4), (10, 50, 150), 5.0, 2000
+NEX_MS = 1797235500000  # 2026-12-14 08:05 UTC
 COLS = ["day", "reg", "asset", "tf", "e", "bp", "C", "tok", "x", "px", "size", "ahead", "byprint", "left", "mo1", "mo5", "set"]
 
 
@@ -28,6 +29,8 @@ def window(m_rows, t_rows, e, tf, sig, W, asset, day):
     """All variants for one window. m_rows in file (local) order."""
     if len(m_rows) < 5:
         return []
+    # A3: on NEX a print carries the ms of its book change (legacy: ~21 ms later), so unmatched prints are not shifted
+    d.PRINT_FALLBACK_MS = 0 if e * 1000 >= NEX_MS else 21
     m = d.mk_market(m_rows, t_rows)
     ml = m_rows["l"] / 1000.0
     b, k = m_rows["b"].astype(np.int64), m_rows["k"].astype(np.int64)
