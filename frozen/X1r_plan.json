@@ -1,0 +1,10 @@
+{
+ "name": "X1r: the reverse of X1 (buy against the cross-asset catch-up), own idea from X1's dev read",
+ "registered": "2026-12-15 ~09:15 UTC. Known: X1's dev table (11-14..11-29): the catch-up side loses 1.9 to 5.9c a share in 17 of 18 cells, more than its costs (won 43-47% at 47-48c paid). So the other side of the same signal may earn its costs. No reverse number has been computed (it needs the other side's ask and fill), and no validation or NEX number of X1 has been read.",
+ "rule": "X1's signal, grid, band (the ask of the side bought within 35-65c), fill model, fees and measures, with the side flipped: s_a >= theta -> buy a's DOWN; s_a <= -theta -> buy a's UP. Pair version: plus the side in the direction of s on the asset with the most extreme z among the others.",
+ "data": "dev 2026-11-14..11-29 (the same days X1's dev read used: this rule was suggested by them, so dev is in-sample); validation 12-01..12-13 read once; NEX 12-14 08:05 onward once, after the validation.",
+ "selection": "cells with dev net >= +0.5 c/share at settlement and >= 300 dev fills go to validation; the others are not read there.",
+ "bar": "validation net >= +1.0 c/share at settlement, 90% low above 0 by window bootstrap, >= 300 fills; then the NEX read must have the same sign. The value by the mid 30 s later is reported beside it.",
+ "cells_by_chance": "18 cells on dev (in-sample, not counted); on validation 5% of the cells carried over",
+ "code": "corners/x1_catchup.py --reverse, corners/x1_report.py"
+}
