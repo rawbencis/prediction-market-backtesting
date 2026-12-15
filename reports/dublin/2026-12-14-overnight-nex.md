@@ -60,6 +60,119 @@ Everything here is from Polymarket's own pages (docs.polymarket.com, status.poly
 
 Could not be read: the X account (HTTP 402), the Telegram announcement channel, Discord.
 
+### A2. Feed delivery
+
+**Recorder log, per minute (all markets, `pm_lag_ms` = local receipt − exchange timestamp):**
+
+| period | minutes | p50 lag (median minute) | p90 lag (median minute / worst 10% of minutes) | minutes with p90 > 250 ms | > 1 s | top-of-book rows per minute | dropped connections per day |
+|---|---|---|---|---|---|---|---|
+| legacy 12-09..12-14 06:00 | ~7,500 | 9–10 ms | 15–21 ms | 0% | 0% | 15–22k | 24–63 |
+| NEX 12-14 08:05–24:00 | 953 | 17 ms | 198 ms / 738 ms | 41% | 5% | 34k | 586 |
+| NEX 12-15 00:00–01:00 | 60 | — | 905 ms | — | 42% | — | — |
+
+The best case is unchanged (p10 8 ms), so the exchange timestamp means the same thing as before. Binance lags did not
+move (USD-M p50 106 ms, spot 104 ms). The per-market tables from the recorded rows are in A2 (recorded) below.
+
+**Live test, 2026-12-15 00:15–01:00 UTC (46 minutes), BTC 5m UP token, public market stream.** Four processes: A = one
+socket with 1 token, B = one socket with 40 tokens, C = one socket with 2 tokens and `custom_feature_enabled`, R = REST
+`GET /book` every 0.6 s. 3.26 million `price_change` frames per socket. Tools: `nex/ws_layout_test.py`,
+`nex/layout_report.py`, `nex/layout_minutes.py`.
+
+| | A lean (1 token) | B fat (40 tokens) | C lean twin (2 tokens) | REST `/book` |
+|---|---|---|---|---|
+| lag p10 / p50 / p90 / p99, all 46 min (ms) | 10 / 323 / 4,198 / 4,405 | 10 / 401 / 4,277 / 10,834 | 9 / 176 / 4,179 / 4,376 | snapshot age 15 / 19 / 25 / 42 |
+| outside stalls: median minute p50 / p90 (ms) | 131 / 947 | 161 / 749 | 57 / 432 | round trip 25 / 28 / 34 / 50 |
+| frames more than 1 s late | 30% | 37% | 24% | 0% |
+| reconnects | 0 | 8 | 1 | — |
+| sequence numbers the other lean socket saw and this one missed | 3 of 3.25M | 107k of 3.25M (3.3%) | 5,203 of 3.25M (0.16%) | — |
+
+Where the lag comes from, in order of size:
+
+1. **Publisher stalls, per market.** In three of the nine 5-minute markets of the test (the ones starting 00:25,
+   00:30 and 00:55 UTC) every frame of that market arrived a constant ~4.2 s late, on all three sockets, for the whole
+   life of the market (13 of 46 minutes; p10 4,082 ms, p90 4,338 ms). It is not our client: the three processes
+   show the same delay to the millisecond, B reconnected inside a stall and its fresh socket received a snapshot that
+   was 55 ms old followed by deltas 3.2 s old, and REST stayed 19 ms fresh throughout. The recorder's own p90 sat at
+   4.0–4.3 s in the same minutes.
+2. **Per-connection queueing that grows with message rate.** Outside stalls the same event reached the two lean
+   sockets up to seconds apart (C − A: p10 −529 ms, p50 −3 ms, p90 +27 ms, p99 +1.6 s; more than 50 ms apart for 42%
+   of events). BTC 5m alone carries 970 frames/s at the median, 2,530/s at p90, 7,700/s at the peak. In the two quiet
+   minutes of the test (230–390 frames/s) all sockets were at 9–10 ms with p90 14–18 ms, the legacy figure.
+3. A floor of 8–10 ms (network), unchanged.
+
+Does a lean subscription help? **Not reliably.** The 40-token socket was worse in the busiest minutes (p90 2.7–14 s
+against 0.5–1.1 s at 00:21–00:23 and 00:39–00:43) and reconnected eight times, but for 00:45–00:51 it was the
+*better* one (p50 25–463 ms against 131–1,023 ms on A). Which socket is slow changes from minute to minute. Taking the
+first arrival of two lean sockets gains a mean of 195 ms over one socket; `best_bid_ask` events are no faster (p50 502 ms).
+The recorder already uses one socket per token, so it is already "lean".
+
+**What removes the lag: polling `GET /book`.** The snapshot is 15–25 ms old on receipt at every moment of the test,
+stalls included (limit 1,500 requests / 10 s per IP; the test used 1.7/s). At the moment a REST snapshot arrived, the
+stream's top of book differed from it in 44% of polls overall: 1.6% when the stream was under 50 ms late, 30% at
+50–250 ms, 59% at 250 ms–1 s, 75% above 1 s (mean mid gap 3.2¢).
+
+**The recorded exchange-time book is sound.** Replaying the recorder's rows in exchange-time order and comparing with
+the 4,424 REST snapshots: the top prices differ in 3.2% of polls, mean mid gap 0.005¢, ≥ 1¢ in 0.1%. Every survival,
+fill and markout number in this report uses that exchange-time book, so the feed lag makes our *decisions* late, not
+our *measurements* wrong.
+
+**Sequence numbers.** No duplicates; 9 backward steps per lean socket (at market changes). Steps equal the number of
+level changes in the frame for 99.8% of frames. The rest are 7,800 gaps (≈ 170 a minute, median 6 numbers, 3.0% of all
+numbers) that both lean sockets miss identically and that are not tied to trades or full-book frames, so they are
+dropped or withheld at the publisher. A client that follows the documented rule (resync on any gap) would resubscribe
+about three times a second on BTC 5m. The price comparison above says the gaps do not corrupt the top of book we record.
+
+What the data cannot show: whether other participants see the same stalls (the three sockets were all from this box
+and one IP), and how often stalls happen over a normal day (see the recorded table below for 12-14).
+
+### A3. Timestamps and print-to-book alignment
+
+| day:hour | market | prints | matched to a book change | offset print − book row, p10 / p50 / p90 / p99 (ms) | offset = 0 | a book row exists at the print's own ms |
+|---|---|---|---|---|---|---|
+| 12-11 14h (legacy) | BTC 5m | 18,996 | 95.5% | 17 / 22 / 32 / 67 | 0.6% | 9.0% |
+| 12-13 10h (legacy) | BTC 5m | 14,721 | 95.5% | 17 / 22 / 30 / 61 | 0.5% | 14.4% |
+| 12-13 10h (legacy) | ETH 5m | 2,502 | 94.2% | 17 / 21 / 29 / 63 | 0.6% | 10.1% |
+| 12-14 10h (NEX) | BTC 5m | 38,521 | 60.2% | 0 / 0 / 27 / 91 | 82.5% | 99.4% |
+| 12-14 14h (NEX) | BTC 5m | 34,358 | 62.2% | 0 / 0 / 19 / 89 | 85.8% | 100.0% |
+| 12-14 20h (NEX) | BTC 5m | 38,194 | 64.6% | 0 / 0 / 22 / 88 | 82.4% | 99.6% |
+| 12-14 20h (NEX) | ETH 5m | 3,198 | 77.3% | 0 / 0 / 0 / 54 | 97.7% | 99.9% |
+
+- **On NEX a print carries the millisecond of its book change.** Before, `last_trade_price` came ~21 ms after the book
+  moved. `PRINT_FALLBACK_MS = 21` is wrong for NEX: **use 0.** (`nex/c3b_maker.py` and `nex/c7_sigmaker.py` do; `dsim`
+  itself is unchanged, so any other replay on NEX days must set it.)
+- Fewer prints are matched by size (60–77% against 95%) because one book row now often covers several prints; with a
+  fallback of 0 ms the unmatched prints still land on the right millisecond (a book row exists at the print's ms for
+  99.4–100% of prints).
+- `book`, `price_change` and `last_trade_price` timestamps behave as one event clock at the exchange: the best-case
+  transit is 8–10 ms as before, a stalled market's frames arrive seconds after their timestamps while REST shows the
+  later state, and the REST snapshot's own timestamp is 15–25 ms before receipt. The docs do not say which clock it is.
+
+### A6. The taker delay, from public data
+
+Age of the touch a print hit (exchange ms since that side's best price became at least as good as the print price),
+NEX 12-14 against legacy 12-09..12-14 06:00:
+
+| market | regime | prints | touch younger than 20 ms | 20–150 ms | 150–500 ms | 0.5–5 s | older |
+|---|---|---|---|---|---|---|---|
+| BTC 5m | legacy | 1,956,264 | 0.9% | 7.8% | 13.5% | 35.1% | 42.7% |
+| BTC 5m | NEX | 506,895 | 0.9% | 4.7% | 10.8% | 38.0% | 45.4% |
+| ETH 5m | legacy | 272,198 | 2.3% | 19.8% | 23.8% | 28.9% | 25.2% |
+| ETH 5m | NEX | 45,271 | 4.8% | 15.0% | 17.3% | 28.4% | 34.7% |
+
+(Legacy print timestamps run ~21 ms after the book change, A3, so legacy ages are overstated by about that much.)
+
+- What can be inferred: 0.9% of BTC prints hit a price that had been the touch for under 20 ms and ~5.6% one younger
+  than 150 ms. A taker cannot have seen those quotes before sending, so those orders were already in the hold when the
+  quote appeared: the hold exists and releases into whatever is there. There is no step in the histogram at 150 ms.
+- Makers' cancels are honoured during the hold: on BTC 5m the favoured quote is gone a median 64–95 ms after the
+  Binance trade and only 23–27% of removals are takes (B1). A hold that froze the book would not look like this.
+- What cannot be inferred: the exact length of the hold, where it starts, and whether a cancel that arrives while a
+  taker is already held always wins.
+- **Only the operator's order probe can answer:** (1) send-to-match time of a marketable 5-share order, and its spread;
+  (2) send-to-book and cancel-to-gone time of a post-only order; (3) whether a cancel sent at T beats a taker order that
+  another wallet sent at T − 100 ms; (4) the fee actually charged against the schedule, since prints now show 0;
+  (5) whether `GET /book` and the match agree at the same instant; (6) the per-signer rate limit in force.
+
 ### A5. Fees, minimum size, tick, as observed
 
 - Hourly `clob-market` lines in the recorder log are identical before and after the cut-over: `mos` 5, `mts` 0.01, `itode`
