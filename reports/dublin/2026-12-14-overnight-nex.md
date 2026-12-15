@@ -845,6 +845,10 @@ of at settlement. BTC 5m, 4 bp, 10¢ limit, at most two signals a window, window
   hold (the 150 ms in the fill model is the brief's figure; A6 could not measure it) and where the engine is. This
   box hears Binance 102–123 ms late, which is about the fibre time from Tokyo; a box in Tokyo would hear the trade
   at once and then need that long to reach an engine near here. Operator probe question (1) decides.
+- A warning about "sooner": on NEX the favoured ask is gone within 4 ms of the Binance trade stamp for a quarter
+  of the 4 bp signals and within 87 ms for half (legacy: 277 and 565 ms). Nobody reacts to a Tokyo print in 4 ms
+  from anywhere. Whoever moves the book first is not waiting for this trade feed: they act on something that
+  precedes it (the Binance book, another venue), so "50 ms sooner" is a race against that, not against us.
 - NEX 8 bp, T+110 and T+160: 26–27 fills, +7 to +12¢ at every horizon with intervals above zero; later columns
   have under 20 fills.
 - The same re-read for the other books (`nex/c8l_markout_alts.py`; later value = ask minus the asset's mean
