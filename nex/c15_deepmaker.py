@@ -27,6 +27,7 @@ PULL = 0
 THIN = 0
 FAIR = 0
 TF = 5
+BOTH = 0  # C22: pull on either Binance feed (src 0 and src 1)
 FADE = 0  # C21: quote against a book move that Binance did not make; TH (cents) is stored in K
 IMB = 0  # C18: quote only the side the 5-level depth leans to; the ratio R is stored in K
 REPR = 0  # C16c: improve order cancelled when the touch changes
@@ -164,16 +165,20 @@ class Win:
                     continue
                 i1 = int(np.searchsorted(BN["T"], t + LIVE_MS + 30_000, "right"))
                 segT, segp, P0 = BN["T"][i0 + 1 : i1], BN["p"][i0 + 1 : i1], BN["p"][i0]
+                if BOTH:
+                    k0 = max(int(np.searchsorted(BN["T2"], t, "right")) - 1, 0)
+                    k1 = int(np.searchsorted(BN["T2"], t + LIVE_MS + 30_000, "right"))
+                    sg2T, sg2p, P02 = BN["T2"][k0 + 1 : k1], BN["p2"][k0 + 1 : k1], BN["p2"][k0]
             if IMB:
                 Bs, As = sum(z[1] for z in self.b), sum(z[1] for z in self.a)
-            for D in (0,) if IMB else (-1,) if REPR else ((0, -1) if ASSET != "btc" else (0, 1)) if PULL or THIN or FAIR else DS:  # C16: -1 = one tick inside the touch
+            for D in (0,) if IMB or BOTH else (-1,) if REPR else ((0, -1) if ASSET != "btc" else (0, 1)) if PULL or THIN or FAIR else DS:  # C16: -1 = one tick inside the touch
                 for ttl in (30,) if PULL or FAIR or REPR else (120,) if THIN else TTLS:
                     for side, px in (("b", self.b[0][0] - D), ("a", self.a[0][0] + D)):
                         if not 1 <= px <= 99 or (D < 0 and self.a[0][0] - self.b[0][0] < 2):
                             continue
                         if IMB:
                             rt = (Bs / As if side == "b" else As / Bs) if min(Bs, As) > 0 else 0.0
-                        cfgs = [(1, 0.25, X, R, 0) for R in (1.5, 3) for X in (0, 175) if rt >= R] if IMB else [(1, 0, 0, 0, dl) for dl in (50, 150)] if REPR else [(1, th, X, 0, 0) for th in THS for X in FXS] if FAIR else [(1, pb, X, 0, 0) for pb in PBS for X in XS] if PULL else [(1, 0, 0, K, dl) for K in KS for dl in DLS] if THIN else [(1, 0, 0, 0, 0), (0, 0, 0, 0, 0)]
+                        cfgs = [(1, 0.25, X, 0, 0) for X in (0, 175)] if BOTH else [(1, 0.25, X, R, 0) for R in (1.5, 3) for X in (0, 175) if rt >= R] if IMB else [(1, 0, 0, 0, dl) for dl in (50, 150)] if REPR else [(1, th, X, 0, 0) for th in THS for X in FXS] if FAIR else [(1, pb, X, 0, 0) for pb in PBS for X in XS] if PULL else [(1, 0, 0, K, dl) for K in KS for dl in DLS] if THIN else [(1, 0, 0, 0, 0), (0, 0, 0, 0, 0)]
                         for cap, pb, X, K, dl in cfgs:
                             if (D, ttl, side, cap, pb, X, K, dl) in busy:
                                 continue
@@ -188,6 +193,10 @@ class Win:
                                 hit = np.flatnonzero(segp <= P0 * (1 - pb / 1e4)) if side == "b" else np.flatnonzero(segp >= P0 * (1 + pb / 1e4))
                                 if len(hit):
                                     cx = int(segT[hit[0]]) + X
+                                if BOTH and len(sg2T):
+                                    h2 = np.flatnonzero(sg2p <= P02 * (1 - pb / 1e4)) if side == "b" else np.flatnonzero(sg2p >= P02 * (1 + pb / 1e4))
+                                    if len(h2):
+                                        cx = min(cx, int(sg2T[h2[0]]) + X)
                                 if cx <= t + LIVE_MS:
                                     self.sent += 1
                                     continue  # cancelled before it rests
@@ -259,6 +268,10 @@ def run(a):
                 import dsim as d
 
                 bn = np.fromfile(d.REC / a.day / f"bn-{h:02d}.bin", d.BN_DT)
+                if BOTH:
+                    b2 = bn[(bn["src"] == 0) & (bn["a"] == d.ASSETS.index(ASSET))]
+                    b2 = b2[np.argsort(b2["T"], kind="stable")]
+                    BN["T2"], BN["p2"] = b2["T"].astype(np.int64), b2["p"]
                 bn = bn[(bn["src"] == 1) & (bn["a"] == d.ASSETS.index(ASSET))]
                 bn = bn[np.argsort(bn["T"], kind="stable")]
                 T, pr = bn["T"].astype(np.int64), bn["p"]
@@ -390,7 +403,9 @@ if __name__ == "__main__":
     ap.add_argument("--tf", type=int, default=5)
     ap.add_argument("--imb", type=int, default=0)
     ap.add_argument("--fade", type=int, default=0)
+    ap.add_argument("--both", type=int, default=0)
     a = ap.parse_args()
+    BOTH = a.both
     FADE = a.fade
     IMB = a.imb
     TF = a.tf
