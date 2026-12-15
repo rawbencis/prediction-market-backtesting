@@ -38,7 +38,7 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 
 | # | candidate | tonight | deciding number | needs |
 |---|---|---|---|---|
-| 1 | **Chase taker on BTC 5m at 4 bp with a 10¢ limit, from a faster box** (C8, C8L, C13) | From Dublin (match at about T+276 ms): +3.5¢ [−2.2, +8.9] on 145 fills; with a 3¢ limit −6.2¢. By match time on 12-14: +8.6¢ at T+110, +5.3¢ at T+160, +4.8¢ at T+210, +1.9¢ at T+260, 0 by T+560 | net ≥ +1¢ with the 90% low above 0 on ≥ 1,500 fills at the latency actually achieved | **Tokyo** (or any Binance feed about 100 ms sooner: the curve is worth about 1.5¢/share per 50 ms) **and 10 NEX days**; then an operator probe for the real fill price inside the hold. From Dublin alone I expect about +1 to +2¢ before any error in the fill model |
+| 1 | **Chase taker on BTC 5m at 4 bp with a 10¢ limit, from a faster box** (C8, C8L, C13) | From Dublin (match at about T+260–276 ms): at settlement +3.5¢ [−2.2, +8.9] on 145 fills; valued at the book 1 s later **+0.25¢ [−0.12, +0.62]**, so about zero. Matched 50 ms sooner **+3.2¢ [+2.2, +4.4]**, 100 ms sooner +4.4¢ [+3.3, +5.7] (154–156 fills, one day). The old engine paid +9¢ at our latency | net ≥ +1¢ with the 90% low above 0 on ≥ 1,500 fills at the latency actually achieved | **An order that matches before T+210 ms**: a Binance signal 50–100 ms sooner or a shorter hold. First the **operator probe** (send-to-match time of a 5-share marketable order; question 1 in A6), since 150 ms is assumed, not measured; then **Tokyo** only if the arithmetic works (a Tokyo box gains 100 ms on the signal and may lose it on the order leg); then 5 NEX days of replay. From Dublin as it is: about 0 |
 | 2 | **Improve-maker on XRP 5m** (C3c; legacy F7i) | fills by prints: +2.2¢ [+0.8, +3.8] on 2,724 fills, but 1 s markout −0.15¢; strict fills −0.5¢. The two fill models bracket the truth. A second implementation (C16c): 1 s markout −0.26¢, 5 s −1.28¢, settlement +2.2¢ [−1.5, +6.2] on 286 fills; left without a cancel for 30 s (C16b) −2.1¢ at 1 s | 1 s markout > 0 and net ≥ +0.5¢ on real fills | **operator probe**: 5-share post-only quotes one tick inside the XRP 5m spread for a day, to learn which fill model is right. Forward read tonight: see C11 |
 | 3 | **Chase taker at 8 bp on ETH 5m and SOL/XRP/DOGE 5m** (C8, C8X, C13) | NEX at our match time: ETH +8.0¢ on 27 fills, alts +5.3¢ on 75 fills, intervals through 0. **C13 says this is 12-14's outcomes** (it pays the same 30 s after the move; ten legacy days say that does not exist) | the same cells on fresh days: I expect about 0 | **6 NEX days** of recorder data, nothing else |
 
@@ -818,6 +818,36 @@ Net ¢/share; fills are 70–95% of signals at 4 bp and 50–90% at 8 bp. The po
   nothing on ten legacy days; and see C8X). About 4 fills an hour; 600 fills (interval ±3¢) is 6 NEX days.
 - Limits: one day; exploratory on data already read for C8; the model takes the top ask only and assumes nobody else's
   queued taker order removes it first.
+
+**Low-noise re-read of the same fills (added 05:40 UTC; not pre-registered; `nex/c8l_markout.py`).** C20 and C23
+showed how far settlement on 100–200 windows can be from the truth. The same C8L fills are valued here at the
+book a few seconds later (the favoured token's ask minus half a tick, minus the price paid, minus the fee) instead
+of at settlement. BTC 5m, 4 bp, 10¢ limit, at most two signals a window, windows resampled:
+
+| regime | match at T + X ms | fills | settlement ¢ [90% CI] | value 1 s later ¢ | value 5 s later ¢ | value 30 s later ¢ |
+|---|---|---|---|---|---|---|
+| NEX 12-14 | 110 | 167 | +8.59 [+2.66, +14.05] | +6.01 [+4.88, +7.24] | +5.21 [+3.75, +6.81] | +5.02 [+3.08, +7.11] |
+| NEX 12-14 | 160 | 156 | +5.33 [−0.29, +11.13] | +4.40 [+3.25, +5.71] | +3.19 [+1.86, +4.67] | +2.92 [+1.08, +4.82] |
+| NEX 12-14 | 210 | 154 | +4.79 [−0.65, +10.27] | +3.22 [+2.23, +4.36] | +2.62 [+1.21, +4.15] | +2.36 [+0.38, +4.42] |
+| NEX 12-14 | **260** (this box: 255–276) | 136 | +1.86 [−4.14, +7.74] | **+0.25 [−0.12, +0.62]** | −0.19 [−1.19, +0.97] | +0.91 [−0.66, +2.58] |
+| NEX 12-14 | 310 | 134 | +1.20 [−4.68, +7.15] | −0.36 [−0.64, −0.06] | −0.85 [−1.83, +0.28] | +0.48 [−1.20, +2.15] |
+| NEX 12-14 | 560 | 125 | −0.12 [−6.63, +6.14] | −1.23 [−1.43, −1.03] | −1.95 [−2.72, −1.16] | −0.84 [−2.34, +0.68] |
+| legacy, ten days | 260 | 1,335 | +11.53 [+9.52, +13.51] | +2.22 [+1.92, +2.53] | +9.30 [+8.76, +9.86] | +8.67 [+7.84, +9.46] |
+| legacy, ten days | 560 | 1,291 | +10.48 [+8.39, +12.60] | +0.92 [+0.69, +1.17] | +8.26 [+7.74, +8.82] | +7.60 [+6.84, +8.42] |
+
+- **From this box the chase taker on NEX is worth about zero**: +0.25¢ ± 0.4 one second later, −0.2¢ at 5 s, +0.9¢
+  ± 1.6 at 30 s. The +1.9¢ (and C8's +3.5¢) at settlement were noise around that. The same trade was worth
+  +8 to +9¢ on the old engine at the same latency: that is what NEX took away.
+- **50 ms earlier it is worth +2.4 to +3.2¢, 100 ms earlier +2.9 to +4.4¢, with intervals above zero at every
+  horizon.** The edge is real and it ends between T+210 and T+260 ms. This is the first number tonight on the taker
+  side that is positive with a tight interval; it is not reachable from here.
+- Whether it is reachable from anywhere depends on two things this data does not hold: the length of the taker
+  hold (the 150 ms in the fill model is the brief's figure; A6 could not measure it) and where the engine is. This
+  box hears Binance 102–123 ms late, which is about the fibre time from Tokyo; a box in Tokyo would hear the trade
+  at once and then need that long to reach an engine near here. Operator probe question (1) decides.
+- NEX 8 bp, T+110 and T+160: 26–27 fills, +7 to +12¢ at every horizon with intervals above zero; later columns
+  have under 20 fills.
+- One NEX day; the later value assumes a one-tick spread (true for BTC 5m 95% of the time, A4).
 
 ### C8X. The 8 bp chase on four legacy days it had not seen (frozen/C8X_plan.json; read once)
 
