@@ -8,39 +8,6 @@ Box `ip-172-31-25-97`, worktree `~/overnight-1214`, branch `research/overnight-1
 _(filled in at the end)_
 
 
-## Running findings (interim, 00:40 UTC; final tables replace this section)
-
-Data so far: `~/shadow-rec` 12-09..12-14 (legacy to 12-14 06:00, NEX from 12-14 08:05), recorder journal 12-09..12-15 00:35,
-live test 12-15 00:15–00:35. No settlement value of a Binance-triggered BTC 5m rule on 11-30..12-13 has been computed.
-
-**A2, live (three sockets + REST, BTC 5m, 20 min so far).**
-- The market stream has three kinds of delay: a floor of 8–10 ms; per-connection queueing that grows with message rate
-  (the same event reached two identical lean sockets up to ±250 ms apart; the 40-token socket was the worst in busy
-  minutes, p90 2.7–4.2 s against 0.5–1.0 s); and **publisher stalls**: from 00:24:30 UTC the whole BTC 5m stream ran a
-  constant ~4.2 s late on all three sockets for at least 10 minutes and stayed late across two reconnects.
-- **REST `GET /book` stays fresh throughout:** snapshot 15–25 ms old at receipt, round trip 26–35 ms. During the stall
-  the stream's top of book differed from the REST top in ~60% of polls (≥ 3¢ mid gap in 22% of all polls so far).
-- BTC 5m alone carries ~850 book events/s at the median and 2,400/s at p90 (max 7,700/s).
-- Recorder journal: minutes with pm lag p90 > 250 ms: legacy 0%, NEX 12-14 41%, 12-15 00:00–00:20 95%.
-
-**A5.** `fee_rate_bps` is 0 on every NEX print (documented: "always 0 or empty"); the hourly `clob-market` line is
-identical before and after (`mos` 5, `mts` 0.01, `itode` true, `fd.r` 0.05 on BTC 5m, rewards min 50 / max spread 4.5).
-NEX prints carry no transaction hash.
-
-**B1 (12-09..12-14, 383k signals; 12-14 NEX n per cell 31–11,077).** Share of favoured quotes still in the exchange's
-book at the earliest Dublin match (receipt + 3 + 150 ms, limit seen ask + 1¢, ≥ 5 shares), legacy → NEX:
-BTC 5m 8 bp 92% → 9% (n 47), 4 bp 89% → 16%; ETH 5m 4 bp 56% → 30%; SOL 5m 4 bp 64% → 54%; XRP 5m 4 bp 60% → 56%;
-DOGE 5m 4 bp 71% → 60%, DOGE 15m 2 bp 91% → 90%. Median pull time fell from 150–770 ms to 64–150 ms.
-The book does not lead Binance: on BTC 5m 8 bp, 9% of the one-second move is in the mid at the Binance trade time,
-52% at +200 ms, 78% at +300 ms (legacy: 19%, 23%, 27%).
-
-**C dev reads on 12-14 NEX (plans frozen first; all will be re-read once on NEX data to date at the end):**
-C1 (30 cells) none clears; filled signals lose (BTC 5m 2 bp −10.0¢ on 62 fills) while unfilled ones would have won
-(+5.9¢ at the seen ask). C2 (12 cells) gross +0.0 to +0.4 bp against 9 bp of cost. C4 fresh snapshot raises the fill
-share (BTC 5m 2 bp 17% → 36%) without a positive cell. C5: the leader's ask is ≤ 97¢ in 4–8% of windows, 5–14 fills.
-C6: quotes vanish faster during stalls, not slower (BTC 2 bp alive at +100 ms: 34% in a stall, 56% outside).
-C3 proxy flags ETH 5m; the strict-fill replay C3b is running.
-
 ## 2. Part 0 — R3T holdout (read once, 2026-12-15 01:17 UTC)
 
 **Both frozen cells pass on the legacy holdout days.** This is a result about the old engine only (see below).
@@ -100,6 +67,218 @@ Could not be read: the X account (HTTP 402), the Telegram announcement channel, 
 - `fee_rate_bps` is 0 on 100% of NEX prints and the transaction hash is empty on 100% (legacy prints carried both).
   The fee therefore has to be computed from the schedule; the Data API census still carries a fee per taker fill.
 - Nothing observed contradicts the fee table. No rebate is assumed anywhere in this report.
+
+## 4. Part B — how participants react
+
+Data: `~/shadow-rec` 2026-12-09..12-14 (legacy = 12-09 00:00 to 12-14 06:00; NEX = 12-14 08:05 to 24:00), all five
+assets, 5m and 15m. Tools: `nex/decay_all.py`, `nex/decay_report.py`, `nex/ll_report.py`, `nex/prints.py`,
+`nex/prints_report.py`, `nex/takers.py`. Full tables are in `cache/` on the box (not committed).
+
+### B1. Makers against Binance
+
+Signal: Binance USD-M move ≥ BP bp in 500 ms, 2 s debounce, ≥ 30 s left, favoured ask 10–90¢. "Alive" = an ask at or
+below the seen ask + 1¢ with ≥ 5 shares is in the exchange's book at that exchange time. "Own match" = Binance receipt
+on this box + 3 ms + the taker hold. ± is one binomial standard error.
+
+| asset tf | BP | regime | n | alive at T+0 | +100 ms | +200 ms | +500 ms | at own match (150 ms) | (100 ms) | pull p50 ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| BTC 5m | 2 | legacy | 16,250 | 97% | 98% | 87% | 53% | 88% | 92% | 482 |
+| BTC 5m | 2 | NEX | 2,042 | 75% ± 1 | 48% ± 1 | 22% ± 1 | 11% ± 1 | **26% ± 1** | 36% ± 1 | 95 |
+| BTC 5m | 4 | legacy | 3,158 | 96% | 98% | 89% | 60% | 89% | 93% | 574 |
+| BTC 5m | 4 | NEX | 372 | 67% ± 2 | 42% ± 3 | 13% ± 2 | 6% ± 1 | **16% ± 2** | 23% ± 2 | 87 |
+| BTC 5m | 8 | legacy | 417 | 97% | 98% | 92% | 70% | 92% | 94% | 765 |
+| BTC 5m | 8 | NEX | 47 | 70% ± 7 | 26% ± 6 | 4% ± 3 | 4% ± 3 | **9% ± 4** | 13% ± 5 | 64 |
+| BTC 15m | 4 | legacy | 3,743 | 98% | 97% | 76% | 35% | 83% | 89% | 322 |
+| BTC 15m | 4 | NEX | 395 | 87% ± 2 | 60% ± 2 | 30% ± 2 | 16% ± 2 | 42% ± 2 | 48% ± 3 | 117 |
+| ETH 5m | 4 | legacy | 2,753 | 96% | 92% | 51% | 24% | 56% | 66% | 180 |
+| ETH 5m | 4 | NEX | 437 | 75% ± 2 | 40% ± 2 | 19% ± 2 | 17% ± 2 | 30% ± 2 | 32% ± 2 | 79 |
+| ETH 15m | 4 | legacy | 3,245 | 97% | 94% | 61% | 32% | 70% | 78% | 217 |
+| ETH 15m | 4 | NEX | 413 | 79% ± 2 | 54% ± 2 | 35% ± 2 | 23% ± 2 | 47% ± 2 | 51% ± 2 | 101 |
+| SOL 5m | 4 | legacy | 4,094 | 91% | 87% | 66% | 49% | 64% | 69% | 159 |
+| SOL 5m | 4 | NEX | 589 | 81% ± 2 | 59% ± 2 | 46% ± 2 | 42% ± 2 | 54% ± 2 | 54% ± 2 | 95 |
+| XRP 5m | 4 | legacy | 1,838 | 91% | 87% | 64% | 46% | 60% | 65% | 154 |
+| XRP 5m | 4 | NEX | 303 | 84% ± 2 | 61% ± 3 | 49% ± 3 | 41% ± 3 | 56% ± 3 | 58% ± 3 | 96 |
+| DOGE 5m | 4 | legacy | 8,447 | 91% | 89% | 77% | 57% | 71% | 75% | 190 |
+| DOGE 5m | 4 | NEX | 1,347 | 82% ± 1 | 72% ± 1 | 55% ± 1 | 46% ± 1 | 60% ± 1 | 60% ± 1 | 120 |
+| DOGE 15m | 2 | legacy | 71,865 | 92% | 94% | 92% | 80% | 91% | 92% | 518 |
+| DOGE 15m | 2 | NEX | 11,077 | 93% | 93% | 89% | 80% | **90%** | 91% | 582 |
+
+- **BTC and ETH makers now reprice inside the taker hold.** The median pull time fell from 180–765 ms to 64–95 ms on
+  5m. On BTC 5m 8 bp a Dublin order finds the quote 9% of the time (it was 92%).
+- **The 100 ms hold on 12-18 buys little:** +4 to +10 points of survival on BTC, +2 on ETH, nothing on alts.
+- **Slow corners that remain (≥ 50% alive at our match):** DOGE (2 and 4 bp, both timeframes), SOL and XRP at 2–4 bp,
+  BTC 15m 2 bp (52%), ETH 15m 2 bp (57%). They are slow because nobody races for them; see C1 for what a fill there is worth.
+- Fewer quotes are removed by another taker than before on BTC 5m (45% → 23–27% at 4–8 bp); most are cancelled.
+- The BTC 8 bp cell has 47 signals, 31 of them in two hours (22:00 and 23:00 UTC). The operator's first read saw 17
+  (through about 22:00). Treat that row as two volatile hours.
+- This box receives the Binance trade ~105 ms late (BTC, ETH) and ~250 ms late at the median for SOL/XRP/DOGE 2 bp
+  signals. Part of the "own match" loss is that lag, not the engine.
+
+**Does the book move before the Binance trade?** Mean signed move of the favoured token's mid (exchange time) around the
+Binance trade that completes the move; brackets = share of the T−1 s…T+1 s move done by then.
+
+| asset tf BP | regime | n | move by +1 s | T−200 ms | T−50 | T+0 | T+100 | T+200 | T+300 | T+500 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| BTC 5m 4 bp | legacy | 3,164 | +3.5¢ | 6% | 9% | 11% | 14% | 16% | 22% | 41% |
+| BTC 5m 4 bp | NEX | 352 | +9.1¢ | 8% | 19% | 24% | 37% | 59% | 86% | 95% |
+| BTC 5m 8 bp | legacy | 418 | +3.7¢ | 11% | 16% | 19% | 21% | 23% | 27% | 39% |
+| BTC 5m 8 bp | NEX | 43 | +15.3¢ | 4% | 8% | 9% | 25% | 52% | 78% | 93% |
+| ETH 5m 4 bp | legacy | 2,750 | +8.1¢ | 11% | 21% | 25% | 35% | 47% | 59% | 80% |
+| ETH 5m 4 bp | NEX | 436 | +7.6¢ | 18% | 31% | 37% | 59% | 82% | 92% | 97% |
+| SOL 5m 4 bp | NEX | 588 | +7.7¢ | 24% | 39% | 44% | 67% | 94% | 99% | 100% |
+| DOGE 5m 4 bp | NEX | 1,350 | +6.7¢ | 25% | 38% | 44% | 62% | 91% | 96% | 98% |
+
+- The book does **not** lead Binance on BTC: 9–24% of the move is in the mid when the completing trade happens, about
+  what the 500 ms build-up of the move itself explains. The repricing happens between T+50 and T+300 ms and is over by
+  T+500 ms. Before NEX it took more than a second.
+- On alts 40–45% is done by T+0 in both regimes: the alt books follow BTC, and the alt's own Binance trade is late.
+- The one-second move after a BTC signal is 2.5–4 times larger on NEX (one day; volatility differs between the samples).
+
+### B3. Who earns now
+
+All taker prints, settled, per share (share-weighted; 90% CI by window bootstrap). Maker = the resting side, no rebate.
+
+| regime | market | prints/day | shares/day | taker net ¢ | resting side at settlement ¢ | resting-side markout 100 ms | 1 s | 5 s |
+|---|---|---|---|---|---|---|---|---|
+| legacy (5.25 d) | BTC 5m | 373k | 12.6M | −0.69 | +0.05 [−0.21, +0.32] | +0.73 | +0.47 | +0.36 |
+| NEX (0.66 d) | BTC 5m | 763k | 12.3M | −1.07 | +0.42 [−0.13, +0.94] | +0.24 | +0.07 | +0.22 |
+| legacy | BTC 15m | 66k | 2.5M | −0.81 | +0.16 [−0.39, +0.67] | +0.35 | +0.12 | −0.02 |
+| NEX | BTC 15m | 105k | 2.2M | −0.47 | −0.17 [−1.44, +1.11] | +0.15 | −0.13 | −0.09 |
+| legacy | ETH 5m | 52k | 870k | −0.16 | +0.03 [−0.27, +0.34] | +0.59 | +0.30 | +0.27 |
+| NEX | ETH 5m | 68k | 893k | −0.62 | +0.50 [−0.14, +1.15] | +0.36 | +0.07 | −0.02 |
+| legacy | SOL 5m | 25k | 356k | +0.13 | −0.27 [−0.77, +0.22] | +0.82 | +0.35 | +0.28 |
+| NEX | SOL 5m | 28k | 325k | −0.06 | −0.06 [−0.73, +0.56] | +0.14 | −0.12 | −0.34 |
+| legacy | XRP 5m | 17k | 234k | +0.67 | −0.83 [−1.55, −0.09] | +0.96 | +0.32 | −0.12 |
+| NEX | XRP 5m | 19k | 170k | −0.09 | −0.05 [−1.02, +0.93] | +0.76 | +0.47 | +0.49 |
+| legacy | DOGE 5m | 8.6k | 85k | −0.16 | +0.01 [−0.49, +0.56] | +0.84 | +0.24 | +0.04 |
+| NEX | DOGE 5m | 9.5k | 80k | +1.29 | −1.42 [−3.90, +0.94] | +0.91 | +0.46 | +0.46 |
+
+- **Share volume is unchanged; the number of prints doubled on BTC** (average print 34 → 16 shares).
+- **The resting side keeps less in the first second.** On BTC 5m its 1 s markout fell from +0.47¢ to +0.07¢, on ETH 5m
+  from +0.30¢ to +0.07¢, on SOL 5m from +0.35¢ to −0.12¢. Takers as a group are better timed than before, yet they still
+  lose at settlement after fees (BTC 5m −1.07¢).
+- No settlement number on NEX is distinguishable from zero on one day; every NEX interval contains 0.
+- **Calibration (the check for the ~20 calibration families).** Legacy, BTC, cells with ≥ 1M shares: taker win rate minus
+  price paid is within ±2 points in 21 of 24 cells (worst +6.5). On NEX the same table swings ±5 to ±15 points in the
+  mid-price cells, with 20k–550k shares per cell from 192 windows: that is one day's noise, not a finding.
+  **It cannot be judged to 1–2 points yet.** It needs about a week of NEX data.
+
+(B2, B4 and B5 follow below once the census and scan runs finish.)
+
+## 5. Part C — niches tested
+
+Rules of the night: each plan was written to `frozen/<ID>_plan.json` and committed before its first number. Dev data is
+NEX 2026-12-14 08:05–24:00 UTC (16 hours, 192 five-minute windows per asset) unless stated. Nothing here has a
+holdout. All intervals are 90% window-cluster bootstraps.
+
+| ID | Idea | Cells | Clear the bar | By chance | Verdict |
+|---|---|---|---|---|---|
+| C1 | Slow corners: Binance move → take the favoured side, all assets | 30 | 0 | 1.5 | Fills are the losing half |
+| C4 | The same with a 20 ms-old book (REST snapshot) for the seen ask | 30 | 0 | 1.5 | More fills, no value |
+| C2 | Polymarket BTC 5m mid move → Hyperliquid/Binance BTC return | 12 | 0 | 0.6 | Gross ≤ +0.5 bp against 9 bp cost |
+| C3 | Fast-pull maker, proxy (resting side of all touch prints) | 70 | 6 (all ETH 5m) | 3.5 | Upper bound only; see C3b |
+| C3b | The same with strict queue fills (dsim) | 72 | 0 | 3.6 | ETH 5m does not survive the queue |
+| C5 | Last 5–20 s: take the leader when the ask ≤ 97¢ | 9 | 0 | 0.5 | 5–14 fills a day |
+| C6 | Take during stream stalls with a fresh snapshot | 21 | 0 | 1.1 | 188 signals; quotes vanish faster in a stall |
+| C3c, C7 | Improve-maker; post-only bid after a Binance move | 72 + 48 | pending | 3.6 + 2.4 | running |
+
+### C1. Slow corners (frozen/C1_plan.json)
+
+Rule: Binance USD-M ≥ BP bp / 500 ms, buy the favoured token, ≥ 30 s left, first two signals per window, limit = seen
+ask + 1¢, match at receipt + 3 + 150 ms in the exchange-time book, taker fee by schedule.
+
+| cell | signals | value at the seen ask ¢ | fill share | fills | NET on fills ¢ [90% CI] | unfilled, at the seen ask ¢ |
+|---|---|---|---|---|---|---|
+| BTC 5m 2 bp | 372 | +3.3 ± 2.4 | 17% | 62 | −10.0 [−19.9, −0.1] | +5.9 |
+| BTC 5m 4 bp | 179 | +9.4 ± 3.2 | 9% | 16 | −2.8 [−24.3, +16.4] | +10.6 |
+| ETH 5m 2 bp | 371 | +3.8 ± 2.4 | 31% | 115 | −4.6 [−11.1, +2.1] | +7.4 |
+| SOL 5m 2 bp | 380 | −2.0 ± 2.4 | 65% | 247 | −6.0 [−10.9, −1.2] | +6.8 |
+| SOL 5m 4 bp | 255 | +4.4 ± 2.8 | 46% | 118 | −0.7 [−7.2, +5.7] | +9.6 |
+| XRP 5m 2 bp | 377 | −2.8 ± 2.4 | 58% | 217 | −4.6 [−9.6, +0.6] | +1.1 |
+| DOGE 5m 2 bp | 380 | −3.8 ± 2.4 | 81% | 307 | −5.5 [−9.8, −1.1] | +5.6 |
+| DOGE 5m 4 bp | 360 | +2.7 ± 2.3 | 56% | 202 | −2.2 [−7.6, +2.9] | +9.8 |
+| DOGE 15m 2 bp | 126 | −8.8 ± 4.4 | 83% | 104 | −9.1 [−17.0, −1.1] | −4.8 |
+
+- 0 of 30 cells clear; no cell has a positive lower bound. Best cells with ≥ 50 fills: ETH 15m 2 bp +8.1 [−1.6, +17.8]
+  (67 fills), SOL 15m 4 bp +3.7 [−6.2, +13.8] (68 fills). Both are what 30 cells produce by chance.
+- **In every 5m cell the unfilled signals are worth more than the filled ones.** A quote that is still there 250 ms
+  after the move is there because the move was not worth chasing.
+- **Contrast, legacy 12-09..12-14 06:00, same rule and fill model:** BTC 5m +4.3 [+2.7, +5.9] (2,391 fills, 87%
+  filled), +11.2 [+9.1, +13.3] at 4 bp, +14.7 [+10.6, +18.7] at 8 bp; ETH 5m 4 bp +5.6 [+2.4, +8.8]; 10 of 30 cells
+  clear. These are the simulator's legacy numbers that the live R-D3 probe already contradicted (the old engine queued
+  orders ~1 s; the model ignores it). They show what NEX removed on paper, not money that was there.
+- Data read: 12-09..12-14 (legacy P&L only after Part 0).
+
+### C4. A fresher book as the edge (frozen/C4_plan.json)
+
+The seen ask is taken from the exchange's book 20 ms before the decision (what `GET /book` returns, A2) instead of
+this box's stream. Fill share rises (BTC 5m 2 bp 17% → 36%, ETH 5m 2 bp 31% → 51%, DOGE 5m 4 bp 56% → 73%), but the
+net stays negative or inside noise: BTC 5m 2 bp −5.4 [−11.6, +1.2], ETH 5m 2 bp −1.2 [−6.4, +4.1], DOGE 5m 4 bp +1.2
+[−3.6, +5.8], SOL 15m 4 bp +5.8 [−3.4, +15.0]. 0 of 30 clear. **A fresher book fixes the picture, not the race.**
+
+### C2. Polymarket as the signal (frozen/C2_plan.json)
+
+Trigger: BTC 5m UP mid moves ≥ X¢ in 1 s (exchange time, as received here); enter a BTC perp in that direction 1 s
+later; hold H; cost 9 bp round trip (Hyperliquid taker both ways). Binance USD-M is the price proxy.
+
+| regime | X | H | trades | gross bp at 1 s entry | net of 9 bp [90% CI] |
+|---|---|---|---|---|---|
+| NEX | 2¢ | 5 s | 6,233 | +0.11 ± 0.03 | −8.89 [−8.94, −8.84] |
+| NEX | 2¢ | 60 s | 6,213 | +0.29 ± 0.12 | −8.71 [−8.93, −8.46] |
+| NEX | 4¢ | 300 s | 2,976 | +0.21 ± 0.37 | −8.79 [−9.32, −8.23] |
+| NEX | 8¢ | 300 s | 623 | +1.06 ± 0.79 | −7.94 [−9.29, −6.28] |
+| legacy (12-14 00–06 h) | 2¢ | 5 s | 2,284 | +0.13 ± 0.05 | −8.87 [−8.94, −8.80] |
+
+There is a real but tiny continuation (+0.1 bp over 5 s, 4 standard errors) and nothing near the cost. 0 of 12 clear.
+The Polymarket book is a follower of Binance at these horizons, as B1 shows.
+
+### C3 and C3b. Fast-pull maker (frozen/C3_plan.json, frozen/C3b_plan.json)
+
+**C3, the proxy.** Take every taker print at the touch as a fill for the resting side, drop prints that arrive later
+than C ms after an adverse Binance move of BP bp. This ignores the queue, so it is an upper bound. On NEX, ETH 5m
+showed +1.0 to +1.3¢ at settlement with a small positive 1 s markout in six cells (for example 4 bp / C = 10 ms: +1.33
+[+0.24, +2.37], 1 s markout +0.17¢); BTC 5m +0.5 [−0.4, +1.4] with markout ≈ 0. 6 of 70 cells against 3.5 by chance,
+all in one market.
+
+**C3b, strict fills.** Join the best bid with 5 shares on both tokens, queue behind the displayed size, cancel when the
+touch leaves us or on an adverse Binance move; placements and cancels land C ms after the decision.
+
+| market (NEX) | BP | C ms | strict fills | 1 s markout ¢ | settlement ¢ [90% CI] | print-driven fills | 1 s markout | settlement [90% CI] |
+|---|---|---|---|---|---|---|---|---|
+| ETH 5m | none | 10 | 68,608 | −1.24 | −1.26 [−1.67, −0.88] | 3,071 | −0.80 | −1.00 [−2.76, +0.80] |
+| ETH 5m | 4 | 10 | 67,569 | −1.24 | −1.30 [−1.70, −0.90] | 2,951 | −0.80 | −1.25 [−2.94, +0.42] |
+| ETH 5m | 4 | 150 | 42,413 | −1.19 | −1.16 [−1.60, −0.72] | 2,172 | −0.90 | −1.06 [−2.82, +0.64] |
+| ETH 15m | 2 | 10 | 26,171 | −0.97 | −0.88 [−1.82, +0.02] | 1,202 | −0.38 | +2.43 [+0.18, +4.77] |
+| SOL 5m | 2 | 50 | 47,899 | −1.11 | −1.04 [−1.41, −0.68] | 1,225 | −0.50 | +1.24 [−1.17, +3.47] |
+| XRP 5m | 4 | 150 | 30,993 | −1.30 | −1.36 [−1.78, −0.94] | 1,106 | +0.03 | +1.72 [−0.50, +4.03] |
+| DOGE 5m | 4 | 150 | 12,924 | −1.97 | −2.22 [−2.96, −1.50] | 626 | +0.27 | +1.10 [−3.00, +5.07] |
+
+- "Strict" counts every fill the simulator gives, including the moments the book trades through our price; those are
+  ~95% of fills and are the pick-offs. "Print-driven" is the subset where a taker print at our price reached us after
+  the queue. The bar is read on strict fills: **0 of 72 cells clear**, every cell marks out at −0.9 to −2.3¢ in 1 s.
+- The Binance pull changes almost nothing at any C: the loss is not arriving through the signal we can see from here
+  (105 ms late for BTC/ETH, 250 ms for alts). A joiner at the back of the queue is filled when the level is about to go.
+- The ETH 5m proxy result does not survive: with a queue, even print-driven fills mark out at −0.8¢.
+- Legacy hours of the same day look the same (ETH 5m −1.0 to −1.7¢), so NEX did not make the joiner worse; it did not
+  rescue it either. **Matches the legacy finding (1.1–1.4¢ lost in the first second).**
+- Not run for BTC (sample hours pending) because of output size; C3 proxy says ≈ 0 markout before the queue.
+
+### C5. Last 30 seconds (frozen/C5_plan.json)
+
+At 5, 10 and 20 s before the end, if the Chainlink price is ≥ D bp from the strike, buy the leading token if its
+ask ≤ 97¢ (BTC 5m). On NEX the leader wins 94–99% of the time, but its ask is ≤ 97¢ in only 4–8% of windows:
+5–14 fills in 16 hours, nets from −2.1¢ to +1.5¢ with intervals ±6¢. Legacy hours the same (3–7 fills). **Too thin to
+measure and too thin to matter.** 0 of 9.
+
+### C6. Stream stalls (frozen/C6_plan.json, own idea)
+
+A2 found that the public stream of a market sometimes runs seconds late while `GET /book` stays 20 ms fresh. If the
+other takers are blind and the makers slow down, a snapshot reader could take stale quotes.
+First look (microstructure): 188 of 47,059 NEX signals (0.40%) fell in a stall (stream ≥ 2 s late).
+Quotes alive at T+100 ms: BTC 2 bp 34% in a stall against 56% outside; SOL/XRP/DOGE 2 bp 42% against 84%.
+**Makers are faster in a stall, not slower** (stalls come with bursts of activity). Rule cells: 21 with any signal,
+the largest has 10 fills; pooled ≥ 4 bp: 14 fills, −8.2¢. Nothing to read. Needs many more stall minutes to say more;
+the stall share was much higher after 00:00 UTC on 12-15 (A2), so the 12-15 rerun matters here.
 
 ## 7. Housekeeping (kept current)
 
