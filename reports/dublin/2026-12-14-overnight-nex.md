@@ -43,7 +43,7 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 | # | candidate | tonight | deciding number | needs |
 |---|---|---|---|---|
 | 1 | **Chase taker on BTC 5m (and ETH 5m) at 4 bp that matches before T+210 ms** (C8, C8L, C24) | From Dublin (T+255–276 ms): **zero**, +0.2¢ ± 0.4 by the book 1 s later; C8's +3.5¢ [−2.2, +8.9] at settlement was noise around that. Matched 50 ms sooner +3.2¢ [+2.2, +4.4]; 100 ms sooner +4.4¢ [+3.3, +5.7]; ETH 4 bp 100 ms sooner +2.2¢ [+1.3, +3.2]. A second Binance feed does not get us there (C24). The planned cut of the hold to 100 ms (12-18) does not hand this to us: the ask we miss by 50 ms is taken by other takers in 46–82% of BTC signals, and they stay ahead. Forecast after the cut: BTC +0.4¢ [+0.05, +0.76], ETH 4 bp +0.7¢ [+0.03, +1.57] at 1 s | value by the book 5 s later ≥ +1¢ with the 90% low above 0 on ≥ 500 fills at the match time actually achieved; then settlement | To be 50 ms ahead of the other takers, which this box is not and a shorter hold does not make it. **Two NEX days after 12-18 16:00 UTC** (recorder data, `nex/c8_markout.py … 100`) check the forecast; the ETH row is the one that could surprise. An **operator probe** of the send-to-match time confirms the hold. **Tokyo** adds nothing obvious: it hears Binance 100 ms sooner and loses about that on the order leg |
-| 2 | **Chase taker on ETH from this box: 8 bp on 5m and 15m now, 4 bp after the hold is cut** (C8, C13, C24) | 8 bp, both markets, 56 fills a day: +1.3¢ [+0.2, +2.6] by the book 1 s later, +3.1¢ [+1.3, +5.1] at 5 s, +0.2¢ at 30 s. Settlement −1.3¢ [−12.2, +9.4]: undecidable on one day. On 5m alone 29 fills: +1.4¢ at 1 s (through zero), +3.5¢ [+0.6, +7.2] at 5 s. A row selected from 56 re-read cells; its forward read on 12-15 03:00–07:00 is C25b. The old engine paid +8 to +9¢. At 4 bp: zero today; forecast after the hold cut +0.7¢ [+0.03, +1.57] at 1 s and +1.2¢ at 5 s on 144 fills a day (on ETH the 50 ms we miss is makers' cancels, not other takers) | later-book value ≥ +1¢ with the low above 0 on ≥ 300 fills | **10 NEX days** of recorder data, at least two after 12-18 16:00 UTC (`nex/decay_all.py`, `nex/c8_markout.py`); nothing else |
+| 2 | **Chase taker on ETH from this box: 8 bp on 5m and 15m now, 4 bp after the hold is cut** (C8, C13, C24) | 8 bp, both markets, 56 fills a day: +1.3¢ [+0.2, +2.6] by the book 1 s later, +3.1¢ [+1.3, +5.1] at 5 s, +0.2¢ at 30 s. Settlement −1.3¢ [−12.2, +9.4]: undecidable on one day. On 5m alone 29 fills: +1.4¢ at 1 s (through zero), +3.5¢ [+0.6, +7.2] at 5 s. A row selected from 56 re-read cells; its forward read on 12-15 03:00–07:00 is C25b. At 6 bp (C28, frozen before reading): 90 fills, +1.1¢ [+0.3, +2.1] at 1 s, +0.8¢ [−0.6, +2.2] at 5 s: consistent, not confirming. The old engine paid +8 to +9¢. At 4 bp: zero today; forecast after the hold cut +0.7¢ [+0.03, +1.57] at 1 s and +1.2¢ at 5 s on 144 fills a day (on ETH the 50 ms we miss is makers' cancels, not other takers) | later-book value ≥ +1¢ with the low above 0 on ≥ 300 fills | **10 NEX days** of recorder data, at least two after 12-18 16:00 UTC (`nex/decay_all.py`, `nex/c8_markout.py`); nothing else |
 | 3 | **Taker on the next BTC 5m window before it starts, after a 4 bp Binance move** (C23) | 14-day legacy holdout: +1.0 to +2.0¢ at settlement, intervals through zero, 583–661 fills; +0.5¢ after the fee by the mid at the start. NEX 12-14: the quote survives 39% of the time, 28–37 fills. The 2 bp version cleared the bar on the NEX day and failed the holdout | settlement ≥ +1¢ with the low above 0 and the mid at the start above the price paid by more than the fee, on ≥ 300 NEX fills | **10 NEX days** of recorder data (`nex/c23_prestart_bn.py`); the pre-start match time from the operator probe |
 
 Not in the three: the improve-maker on XRP 5m (C3c's +2.2¢ did not survive a second implementation: 1 s markout
@@ -623,6 +623,7 @@ day what settlement cannot.
 | C24 | C8's chase with the earlier of two Binance feeds as the signal, BTC and ETH 5m | 4 | 0 | 0.2 | BTC 4 bp +0.1¢ ± 0.4 by the book 1 s later; ETH 8 bp +1 to +4¢ on 30 fills |
 | C26 | The 4 bp chase split by time left (150 s) and by price (35–65¢ or outside), BTC and ETH 5m | 8 | 0 | 0.3 | four cells have under 10 fills; the rest −0.3 to +0.5¢ at 1 s; best ETH early mid-price +1.35¢ [+0.01, +2.70] at 5 s but +0.5¢ at 1 s |
 | C27 | The chase on late signals only (30–150 s left), BTC and ETH 5m, 2 and 4 bp | 4 | 0 | 0.15 | quote alive at 250 ms 2–14%; we pay 3.5–4.7¢ over the ask at T; value at 1 s −0.3 to +0.2¢ |
+| C28 | Consistency check of candidate 2: the ETH chase at 6 bp, 5m and 15m together | 1 | — (no bar) | — | +1.12¢ [+0.28, +2.13] at 1 s, +0.77¢ [−0.56, +2.20] at 5 s, 90 fills: neither supports nor contradicts by the frozen wording |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 **Totals: 637 pre-registered cells, about 32 expected to clear by chance at 5% each, 11 cleared a dev or
@@ -1509,6 +1510,29 @@ those in a window, 10¢ limit, this box's match with the 150 ms hold. NEX 12-14.
   second later, no more. The 4 bp rows have 23–25 fills and say nothing; the ETH settlement interval above zero
   is one cell of four on 25 fills, beside a 1 s value of +0.2¢.
 
+### C28. Does the ETH chase grow with the size of the move? (check of candidate 2)
+
+Frozen `frozen/C28_plan.json` before reading. Signals rebuilt at 6 bp (`cache/decay6`; `nex/decay_all.py` unchanged,
+threshold set by the caller), `nex/c28_report.py`. NEX 12-14, 10¢ limit, this box's match with the 150 ms hold.
+The 4 and 8 bp rows are from the same script on the existing files (already known).
+
+| market | BP | signals | fills | settlement ¢ [90% CI] | value at T+1 s ¢ [90% CI] | T+5 s | T+30 s |
+|---|---|---|---|---|---|---|---|
+| ETH 5m + 15m | 4 | 278 | 238 | +1.53 [−3.64, +6.60] | +0.26 [−0.07, +0.61] | +0.61 [−0.06, +1.29] | +0.47 [−0.94, +1.89] |
+| ETH 5m | 6 | 64 | 43 | +9.68 [−1.10, +19.36] | +0.75 [−0.52, +2.33] | +0.24 [−2.01, +2.84] | +2.24 [−1.12, +5.96] |
+| ETH 15m | 6 | 59 | 47 | +2.61 [−10.29, +15.75] | +1.46 [+0.43, +2.66] | +1.26 [−0.06, +2.78] | +2.46 [−0.51, +5.28] |
+| **ETH 5m + 15m** | **6** | 123 | 90 | +5.99 [−2.77, +14.50] | **+1.12 [+0.28, +2.13]** | **+0.77 [−0.56, +2.20]** | +2.35 [+0.01, +4.62] |
+| ETH 5m + 15m | 8 | 78 | 56 | −1.31 [−12.78, +9.35] | +1.30 [+0.17, +2.64] | +3.08 [+1.33, +5.10] | +0.24 [−2.68, +3.47] |
+
+- By the frozen wording: **neither**. Both horizons are positive (so not "against"), the 5 s interval includes
+  zero (so not "supports"). My prediction of +0.5 to +3¢ at 5 s held; the fill count was 90, as predicted.
+- The value at 1 s rises with the threshold (+0.26, +1.12, +1.30¢), which is what a real stale-quote edge would
+  do. At 5 s and 30 s the three rows do not line up (6 bp is best at 30 s, 8 bp at 5 s): at those horizons the
+  noise is larger than the differences. All three rows are the same day and overlapping moves.
+- So candidate 2 reads: **ETH, moves of 6 bp or more, about +1¢ a share by the book one second later, on 90–150
+  fills a day at this box's latency.** That is at the bar's edge, on one day, on a measure the brief did not set.
+  Ten NEX days decide it; the forward read on 12-15 (C25b) is too small to.
+
 ### How to get the deciding numbers later
 
 `nex/decide.sh FIRST_DAY LAST_DAY` now runs all of the following and prints where to look. By hand, for the three
@@ -1580,6 +1604,7 @@ Everything else stays where it was.
 | C24, low-noise re-reads of C8L | 12-14 08:05–24:00 | re-reads: the ten legacy days of C13 |
 | C26 | 12-14 08:05–24:00 | none |
 | C27 | 12-14 08:05–24:00 | none |
+| C28 | 12-14 08:05–24:00 | none |
 | C23, C23h | 12-14 08:05–24:00 (dev); 12-15 00:00–07:00 at the final read | contrast 12-09..12-14 06:00; holdout 11-20..12-03 (pm, bn, `~/dublin-retest/winners.csv`) |
 | B7 tables, C20 | 12-14 08:05–24:00 in-sample; 12-15 00:00–07:00 at the final read | in-sample 12-09..12-14 06:00; holdout 11-20..12-03 (pm files and `~/dublin-retest/winners.csv`, read-only) |
 | C11, C17h (forward reads) | 12-15 03:00–07:00 (C11), 00:00–07:00 (C11 H3, C17h) | none |
