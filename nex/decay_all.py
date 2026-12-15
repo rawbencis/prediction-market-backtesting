@@ -39,7 +39,7 @@ XD = (0, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500)
 OFFS = np.arange(-1000, 1001, 10)
 SEND_MS, MIN_SHOW = 3, 5.0
 SIG_ASSET = ""
-TL = (110, 160, 210, 260, 310, 360, 460, 560)  # C8L: exchange ask at Binance trade time + X
+TL = (110, 160, 210, 260, 310, 360, 460, 560, 1000, 2000, 5000, 10000, 30000)  # C8L, C13: exchange ask at Binance trade time + X
 COLS = (["day", "reg", "asset", "tf", "bp", "T", "lrx", "e", "tok", "left", "ask", "ex_ask0", "stale", "feedlag", "bn_lag"]
         + [f"al_{x}" for x in XD] + ["own150", "px150", "own100", "px100", "am150", "as150", "am100", "as100", "askF", "ownF150", "pxF150", "pull_ms", "take_dt", "win"]
         + [f"at_{x}" for x in TL] + [f"st_{x}" for x in TL])  # fmt: skip

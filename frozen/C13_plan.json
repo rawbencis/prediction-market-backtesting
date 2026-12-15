@@ -1,0 +1,11 @@
+{
+ "name": "C13: is candidate 1 a speed edge or a slow one? Buying the favoured token 1-30 s after an 8 bp Binance move",
+ "registered": "2026-12-15 ~02:55 UTC. Known: C8, C8L (8 bp alt/ETH cells flat in latency from T+260 to T+560 ms on 12-14), C8X (alts fail, ETH passes on 11-30..12-03). No number at a delay beyond 560 ms has been computed.",
+ "question": "if the book has still not finished 0.5 s after an 8 bp move, how long does that last? If buying 5-30 s later still pays, the effect is a calibration one (the market under-prices continuation after a large move) and needs no speed at all; it can then be tested on every legacy day. If it is gone by 1-2 s, candidate 1 is a latency rule after all.",
+ "rule": "C8 signals (own-asset Binance move >= 8 bp in 500 ms, first 2 per window, pre-move exchange ask 10-90c). Buy 5 shares of the favoured token at the exchange-time top ask at T + X, whatever it is, if it is <= 95c with >= 5 shares and at least 30 s remain after T + X. Fee by schedule.",
+ "grid": "group in {btc 5m, eth 5m, sol/xrp/doge 5m} x X in {1, 2, 5, 10, 30} s = 15 cells, BP 8 only. 4 bp printed beside it as description, not as cells.",
+ "bar": "net >= +1.0c, 90% low > 0 resampling whole windows, >= 100 fills; read separately on legacy (10 days: 11-30..12-03, 12-09..12-14 06:00) and NEX (12-14 08:05-24:00)",
+ "cells_by_chance": "15 cells per regime: 0.75; the X of one group share signals",
+ "limits": "top ask only; an order 30 s after the move is no longer the same trade: its cells are a test of calibration after large moves",
+ "code": "nex/decay_all.py (TL2 columns) + nex/c13_report.py"
+}
