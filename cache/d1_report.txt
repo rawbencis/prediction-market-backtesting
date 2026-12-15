@@ -1,0 +1,49 @@
+samples 105, 08:46-18:11 UTC; market-samples 28435 (15017 with the mid within 3-97c); markets 329
+
+| asset | kind | to resolution | beyond the last Deribit expiry | market-samples (mid 3-97c) | spread c (median) | median abs(model - mid) c | model band half-width c | gap > 0 | > 1c | > 3c | > 3c and outside the band | shares at the price (median, gap > 3c) | $ available at gap > 0 (median, gap > 3c) |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| BTC | above | 32 h - 9 d | no | 1389 | 2.0 | 1.74 | 0.38 | 70% | 46% | 7.2% | 4.8% | 394 | 4649 |
+| BTC | above | 32 h - 9 d | yes | 2519 | 2.0 | 2.23 | 0.47 | 71% | 49% | 16.2% | 11.8% | 4600 | 1863 |
+| BTC | above | 8-32 h | no | 427 | 1.0 | 2.43 | 0.39 | 75% | 61% | 24.1% | 16.6% | 438 | 5939 |
+| BTC | above | < 8 h | no | 182 | 1.0 | 5.58 | 0.30 | 98% | 93% | 76.4% | 73.6% | 350 | 2168 |
+| BTC | range | 32 h - 9 d | no | 1408 | 3.0 | 1.99 | 0.22 | 62% | 42% | 15.2% | 12.4% | 3220 | 904 |
+| BTC | range | 32 h - 9 d | yes | 2603 | 3.0 | 2.90 | 0.25 | 72% | 53% | 26.2% | 23.4% | 3220 | 832 |
+| BTC | range | 8-32 h | no | 522 | 1.7 | 2.46 | 0.36 | 78% | 64% | 28.9% | 25.7% | 1130 | 2576 |
+| BTC | range | < 8 h | no | 261 | 1.7 | 4.44 | 0.38 | 95% | 90% | 61.7% | 59.0% | 420 | 2972 |
+| ETH | above | 32 h - 9 d | no | 763 | 2.0 | 1.50 | 0.41 | 63% | 23% | 1.4% | 1.2% | 10 | 4033 |
+| ETH | above | 32 h - 9 d | yes | 1421 | 2.0 | 2.49 | 0.50 | 71% | 53% | 29.1% | 27.2% | 845 | 566 |
+| ETH | above | 8-32 h | no | 273 | 1.0 | 2.29 | 0.30 | 71% | 59% | 12.1% | 11.0% | 338 | 3986 |
+| ETH | above | < 8 h | no | 95 | 2.0 | 2.73 | 0.44 | 94% | 74% | 23.2% | 18.9% | 659 | 3043 |
+| ETH | range | 32 h - 9 d | no | 953 | 4.0 | 1.54 | 0.36 | 42% | 22% | 6.3% | 4.1% | 1610 | 891 |
+| ETH | range | 32 h - 9 d | yes | 1662 | 4.0 | 4.34 | 0.44 | 77% | 63% | 40.0% | 37.0% | 1610 | 1083 |
+| ETH | range | 8-32 h | no | 370 | 2.8 | 2.54 | 0.23 | 76% | 52% | 18.1% | 15.1% | 66 | 1027 |
+| ETH | range | < 8 h | no | 169 | 4.0 | 3.13 | 0.49 | 69% | 53% | 24.9% | 20.1% | 28 | 1282 |
+
+episodes of gap > 3c after the fee: 663 on 116 markets
+duration, minutes (5 min grid): median 10, p25 5, p75 15, p90 35; still open at the last sample 6%
+outside the model band at the start: 68%; with >= $200 at gap > 0: 95%; both, distinct markets: 96
+
+| after the episode start | n | Polymarket mid moved towards the model c | model moved towards the mid c | share of the closing done by Polymarket | paper value at the real ask against the later mid c [90%] |
+|---|---|---|---|---|---|
+| +30 min, all | 537 | +0.43 | +0.57 | 43% | -1.03 [-1.37, -0.67] |
+| +30 min, outside the band and >= $200 | 333 | +0.44 | +0.85 | 34% | -1.01 [-1.46, -0.54] |
+| +60 min, all | 516 | +0.44 | +0.86 | 34% | -1.03 [-1.49, -0.57] |
+| +60 min, outside the band and >= $200 | 326 | +0.54 | +1.05 | 34% | -0.93 [-1.49, -0.35] |
+| +120 min, all | 501 | +0.75 | +0.95 | 44% | -0.73 [-1.56, +0.04] |
+| +120 min, outside the band and >= $200 | 322 | +0.94 | +1.13 | 46% | -0.51 [-1.59, +0.43] |
+
+BTC: Binance spot against the Deribit index, bp: mean +9.8, sd 1.9, min +3.0, max +13.9 (105 samples)
+BTC: model probability per bp of settlement price between the two strikes around spot, by time to resolution: < 3 h: 0.22 c per bp, so the mean basis is worth 2.1 c and 1 sd of it 0.41 c; 3-8 h: 0.15 c per bp, so the mean basis is worth 1.5 c and 1 sd of it 0.28 c; 8-32 h: 0.09 c per bp, so the mean basis is worth 0.8 c and 1 sd of it 0.16 c; 32-56 h: 0.07 c per bp, so the mean basis is worth 0.7 c and 1 sd of it 0.13 c; > 56 h: 0.05 c per bp, so the mean basis is worth 0.5 c and 1 sd of it 0.10 c
+
+ETH: Binance spot against the Deribit index, bp: mean +9.8, sd 1.7, min +5.4, max +15.8 (105 samples)
+ETH: model probability per bp of settlement price between the two strikes around spot, by time to resolution: < 3 h: 0.12 c per bp, so the mean basis is worth 1.1 c and 1 sd of it 0.19 c; 3-8 h: 0.09 c per bp, so the mean basis is worth 0.9 c and 1 sd of it 0.15 c; 8-32 h: 0.07 c per bp, so the mean basis is worth 0.6 c and 1 sd of it 0.11 c; 32-56 h: 0.06 c per bp, so the mean basis is worth 0.6 c and 1 sd of it 0.09 c; > 56 h: 0.05 c per bp, so the mean basis is worth 0.5 c and 1 sd of it 0.08 c
+
+Settlement of the events resolving today 17:00 UTC (Binance 1 m candle opening 17:00:00, close: BTC 45047.20, ETH 1386.32); by my own reading of the candle, not Gamma's resolution
+| set | n | distinct markets | events | value at settlement c | value against the mid 60 min later is in the table above | near the strike (settle within 10 bp of a boundary) |
+|---|---|---|---|---|---|---|
+| episode starts, gap > 3c | 54 | 12 | 4 | +17.87 (by event: BTC above +18.8, BTC range +10.6, ETH above +20.4, ETH range +25.0) | | 0% |
+| episode starts, outside the band and >= $200 | 39 | 11 | 4 | +17.06 (by event: BTC above +19.1, BTC range +11.2, ETH above +24.0, ETH range +20.0) | | 0% |
+| every market-sample with gap > 3c | 385 | 12 | 4 | +18.76 (by event: BTC above +12.9, BTC range +22.2, ETH above +19.0, ETH range +24.9) | | 0% |
+| every market-sample with gap > 1c | 765 | 17 | 4 | +13.21 (by event: BTC above +10.7, BTC range +13.9, ETH above +11.7, ETH range +19.5) | | 0% |
+| every live market-sample, the side the model favours (no gap filter) | 755 | 14 | 4 | +15.68 (by event: BTC above +16.4, BTC range +15.3, ETH above +12.5, ETH range +17.3) | | 0% |
+Four events (BTC / ETH x above / range) on one settlement price each: this is four draws, two per asset on the same price, not a sample.

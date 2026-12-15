@@ -1,0 +1,28 @@
+gap > 3c market-samples: is the model more extreme (further from 50c) than the Polymarket mid, and what is bought
+| to resolution | n | model further from 50c than the mid | price paid c (mean) | model probability of the side bought | paying >= 50c (buying the favourite) |
+|---|---|---|---|---|---|
+| < 3 h | 164 | 100% | 84.6 | 92.3 | 100% |
+| 3-8 h | 200 | 98% | 78.7 | 84.1 | 96% |
+| 8-32 h | 354 | 51% | 54.6 | 59.0 | 48% |
+| 32 h - 9 d | 2552 | 40% | 42.6 | 48.8 | 39% |
+
+today's expiry, gap > 3c samples: n 385, price paid 81.0c, model probability 87.4c, won 100%; expected value if the model were right +6.5c, realised +18.8c
+BTC spot at the first sample 44374.97, min 44374.97, max 45937.04, settled 45047.20; distinct markets with gap > 3c: 8
+                     n   paid  model  won
+kind  lo      side                       
+above 42000.0 yes    8  0.949  0.987  1.0
+      44000.0 yes   79  0.874  0.934  1.0
+      46000.0 no    46  0.820  0.877  1.0
+      48000.0 no    16  0.961  0.999  1.0
+range 42000.0 no    52  0.925  0.969  1.0
+      44000.0 yes   79  0.614  0.717  1.0
+      46000.0 no    28  0.882  0.945  1.0
+              yes    1  0.452  0.486  0.0
+      48000.0 no     9  0.965  0.999  1.0
+ETH spot at the first sample 1365.26, min 1365.26, max 1404.80, settled 1386.32; distinct markets with gap > 3c: 4
+                    n   paid  model  won
+kind  lo     side                       
+above 1300.0 yes    4  0.952  0.984  1.0
+      1400.0 no    18  0.779  0.845  1.0
+range 1300.0 yes   36  0.727  0.787  1.0
+      1400.0 no     9  0.848  0.903  1.0
