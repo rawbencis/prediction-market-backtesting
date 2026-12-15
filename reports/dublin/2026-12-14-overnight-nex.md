@@ -1123,17 +1123,17 @@ Numbering as in `~/briefs/brief-1214-nex-retest.md`. "Closed" = tonight's NEX da
 | 7 | Lead-lag fair-value taker | **closed** from Dublin | B1: 59–86% of the move is in the BTC mid between T+200 and T+300 ms, our match is at T+276; C2: Polymarket does not lead Binance |
 | 8 | R-D2 late breakout | **cannot judge** | not run. Any taker now needs a limit several ¢ through the seen ask to fill at all |
 | 9 | M2 final-minute tail / OhioAI late tail | **closed** | C5, C10: the side the 60 s average favours wins 99–100% and its ask is ≤ 97¢ in 0–5% of cases |
-| 10 | F7i improve-maker with pulls | **cannot judge** (candidate 2) | pulls on Binance change nothing; strict fills lose 0.5–2.4¢; print fills on XRP 5m +2.2¢. Needs a live post-only probe |
+| 10 | F7i improve-maker with pulls | **cannot judge, expect closed** (candidate 2) | pulls on Binance change nothing; strict fills lose 0.5–2.4¢; print fills on XRP 5m +2.2¢. A second implementation (C16c): 1 s markout −0.6 to 0.0¢, 5 s and 30 s negative, settlement through zero. Only a live post-only probe can settle it |
 | 11 | Join-maker F3/F3i | **closed** | C3b: 0 of 90 cells, 1 s markout −0.9 to −2.3¢, BTC worst. C15 with an honest queue from the depth file: −2.1¢ |
 | 12 | Lighter L1 | **cannot judge** | not touched; Lighter did not change |
-| 13 | One-touch MM | **closed** from this box | C7, C3b, C15: a quote at the touch is filled when its level is eaten (−2¢ at 1 s). C15F: a 0.25 bp fair-value pull gets to −1.3¢ at this box's latency and −0.8¢ at zero latency |
+| 13 | One-touch MM | **closed** from this box | C7, C3b, C15: a quote at the touch is filled when its level is eaten (−2¢ at 1 s). C15F: a 0.25 bp fair-value pull gets to −1.3¢ at this box's latency and −0.8¢ at zero latency. On BTC 15m the same rule is −0.6¢ at 1 s and positive at 30 s (C17): not closed there, not passed either |
 | 14 | Two-sided quoter / martingale | **closed** | follows 11 and 13 |
 | 15 | Octopus copy | **cannot judge** | not tested. Note: fast takers now fill 150–500 ms after the move and 5–8¢ through, so a copied fill is later and dearer than before |
 | 16 | Wallet copy / front-running | **closed** | no dominant fast wallet (largest 869 shares, top eight −17 to +21¢/share); the maker set is unchanged |
 | 17 | Pascal × PM, Lighter TL1/LF1/CS1/HP1/TL1H | **cannot judge** | not touched |
 | 18 | Calibration deaths (about 20) | **stay closed; cannot be re-judged yet** | NEX calibration is ±5–15 points of noise on one day (B3); needs a week. "Sibling 15m/5m": the payoff bound holds (C9b). Any of these that compared spot with the boundary tick in the last minute used the wrong settlement price (60 s TWAP) |
 
-Reopened by tonight's data: **none outright**. Open pending a probe: **10 on XRP**. Open pending latency and days:
+Reopened by tonight's data: **none outright**. Open pending a probe, expected to close: **10 on XRP**. Open pending NEX days (replay only): **13 on BTC 15m** (C17). Open pending latency and days:
 **2 with a wide limit**. Open pending days, expected to close: **3 at 8 bp**. Closed by a direct read: **4 as built**.
 Everything else stays where it was.
 
@@ -1159,7 +1159,7 @@ Everything else stays where it was.
    of rule 5; everything long now waits for 01:10.
 
 ### Operator decisions
-0. **Order probe (from A6), nothing run by me.** Six questions only a live 5-share order can answer are listed at the
+1. **Order probe (from A6), nothing run by me.** Six questions only a live 5-share order can answer are listed at the
    end of A6. Added tonight: (7) the price a marketable order with a 10¢ limit actually gets 150 ms after a ≥ 4 bp
    Binance BTC move (candidate 1 assumes the top ask at match time); (8) how often a post-only quote one
    tick inside the XRP 5m spread is filled by a taker rather than run over (candidate 2).
@@ -1171,13 +1171,13 @@ Everything else stays where it was.
 4. **Fresher book.** The stream is 200 ms late in busy minutes and `GET /book` is not. A poller at 5–10 requests/s per
    market is inside the documented limit. C4 and C6 found no P&L in it for takers tonight; it would matter for a
    live candidate 1. No patch written.
-6. **Depth and TWAP are already recorded.** `~/feeds-rec/pmbook-*.jsonl.gz` has five levels a side and
+5. **Depth and TWAP are already recorded.** `~/feeds-rec/pmbook-*.jsonl.gz` has five levels a side and
    `twap60-*.jsonl.gz` has the settlement stream itself (its tick stamped one second before a window start equals
    Gamma's `priceToBeat` to the last digit, checked on one BTC window). I found both late. C9b and C10 used the mean of
    1/s ticks instead (within about 1 bp); a rerun with `twap60` would be exact and would not change either conclusion.
-5. **Strike and result are 60 s TWAPs.** Any live or shadow code that takes the tick at the window start as the
+6. **Strike and result are 60 s TWAPs.** Any live or shadow code that takes the tick at the window start as the
    strike is wrong by up to ~10 bp in a fast minute. I did not read the running shadows' code; worth a check.
-1. **R3T holdout, day 12-04.** Left out because the frozen evaluator needs more than 800 MB on that day (Binance file
+7. **R3T holdout, day 12-04.** Left out because the frozen evaluator needs more than 800 MB on that day (Binance file
    678 MB). Conservative choice taken: do not raise the cap, report 9 days. To complete it (about 1 minute; the 1,200 MB below is a guess, not measured;
    `cd ~/overnight-1214 && PYTHONDONTWRITEBYTECODE=1 systemd-run --user --scope -q -p MemoryMax=1200M -p CPUQuota=80% nice -n 19 ~/shadow-venv/bin/python nex/r3t_run.py 2026-12-04`,
    then rerun `p3_report.py` with the ten days. Adding one day to a read already seen is a second look; say so if done.
