@@ -1,0 +1,12 @@
+{
+ "name": "C16c: improve-maker that re-prices with the touch, on the C16b queue replay (cross-check of C3c, candidate 2)",
+ "registered": "2026-12-15 ~04:10 UTC. Known: C3c in full (XRP 5m improve, print-driven fills: +2.24c [+0.76,+3.79], 1 s markout -0.15c; strict fills -0.5c) and C16b in full (improve order left for up to 30 s: 1 s markout -1.6 to -2.1c on SOL/XRP/DOGE). No C16c number has been computed.",
+ "question": "C3c and C16b disagree by about 2c at 1 s on the same market and day. C3c cancels when the touch changes; C16b does not. Does adding that cancel to the C16b replay (a second, independent implementation, in exchange time) reproduce C3c's print-driven number?",
+ "rule": "every 1 s, both sides, when the spread is >= 2 ticks and mid 20-80c and >= 60 s left and no order of this cell is working on that side: post-only 5 shares one tick inside the touch, live DL ms later. Cancel DL ms after the first book row in which the touch on our side differs from the touch at the decision or the spread (ignoring our own order) is below 2 ticks; also at 30 s of age and at 30 s left. No Binance pull (C3c: it changed nothing).",
+ "fill_model": "C16b (queue 0 inside the touch; a print at or through our price on our side fills)",
+ "grid": "asset in {eth, sol, xrp, doge} x DL in {50, 150} ms = 8 cells, 5m",
+ "bar": "net >= +0.5c with 1 s markout > 0, 90% low > 0 resampling windows, >= 100 fills. 8 cells: 0.4 by chance",
+ "dev_data": "NEX 2026-12-14 hours 09-23 UTC",
+ "limits": "as C16b; decisions use the exchange-time book, not this box's copy (28 ms late at the median, 200 ms in busy minutes), which flatters it; nobody reacts to our improving quote",
+ "code": "nex/c15_deepmaker.py --repr 1 --asset <a> --src bin --out cache/c16c"
+}

@@ -26,6 +26,7 @@ COLS = ["day", "e", "D", "ttl", "pb", "X", "K", "dl", "side", "x", "px", "q0", "
 PULL = 0
 THIN = 0
 FAIR = 0
+REPR = 0  # C16c: improve order cancelled when the touch changes
 ASSET = "btc"
 BIN = 0  # C16b: best-level files; a level other than the best is not visible
 THS, FXS = (0.25, 0.5), (0, 50, 100, 175)
@@ -73,6 +74,11 @@ class Win:
                 o["q"] = min(o["q"], lv)
             if o["K"] and lv < o["K"] and o["cx"] > x + o["dl"]:
                 o["cx"] = x + o["dl"]  # C15Q: the level thinned; our cancel lands dl ms later
+        if REPR and self.b and self.a:
+            tb, ta = self.b[0][0], self.a[0][0]
+            for o in self.live + self.pend:
+                if o["cx"] > x + o["dl"] and (ta - tb < 2 or (tb if o["side"] == "b" else ta) != o["t0"]):
+                    o["cx"] = x + o["dl"]
         self.clock(x)
 
     def clock(self, x):
@@ -83,6 +89,8 @@ class Win:
                 if x < o["tl"]:
                     keep.append(o)
                     continue
+                if REPR and o["cx"] <= o["tl"]:
+                    continue  # cancelled before it rests
                 if (o["side"] == "b" and self.a and o["px"] >= self.a[0][0]) or (o["side"] == "a" and self.b and o["px"] <= self.b[0][0]):
                     continue  # post-only would cross
                 if BIN and not self.visible(o["side"], o["px"]):
@@ -105,6 +113,9 @@ class Win:
         while x >= self.next:
             t = self.next
             self.next += STEP_MS
+            if REPR and (self.pend or self.live):
+                self.pend = [o for o in self.pend if o["cx"] > t]
+                self.live = [o for o in self.live if o["cx"] > t and t < o["tx"]]
             if not (t - self.e * 1000 >= 10_000 and self.end - t >= 60_000 and self.b and self.a):
                 continue
             mid = (self.b[0][0] + self.a[0][0]) / 2
@@ -117,12 +128,12 @@ class Win:
                     continue
                 i1 = int(np.searchsorted(BN["T"], t + LIVE_MS + 30_000, "right"))
                 segT, segp, P0 = BN["T"][i0 + 1 : i1], BN["p"][i0 + 1 : i1], BN["p"][i0]
-            for D in ((0, -1) if ASSET != "btc" else (0, 1)) if PULL or THIN or FAIR else DS:  # C16: -1 = one tick inside the touch
-                for ttl in (30,) if PULL or FAIR else (120,) if THIN else TTLS:
+            for D in (-1,) if REPR else ((0, -1) if ASSET != "btc" else (0, 1)) if PULL or THIN or FAIR else DS:  # C16: -1 = one tick inside the touch
+                for ttl in (30,) if PULL or FAIR or REPR else (120,) if THIN else TTLS:
                     for side, px in (("b", self.b[0][0] - D), ("a", self.a[0][0] + D)):
                         if not 1 <= px <= 99 or (D < 0 and self.a[0][0] - self.b[0][0] < 2):
                             continue
-                        cfgs = [(1, th, X, 0, 0) for th in THS for X in FXS] if FAIR else [(1, pb, X, 0, 0) for pb in PBS for X in XS] if PULL else [(1, 0, 0, K, dl) for K in KS for dl in DLS] if THIN else [(1, 0, 0, 0, 0), (0, 0, 0, 0, 0)]
+                        cfgs = [(1, 0, 0, 0, dl) for dl in (50, 150)] if REPR else [(1, th, X, 0, 0) for th in THS for X in FXS] if FAIR else [(1, pb, X, 0, 0) for pb in PBS for X in XS] if PULL else [(1, 0, 0, K, dl) for K in KS for dl in DLS] if THIN else [(1, 0, 0, 0, 0), (0, 0, 0, 0, 0)]
                         for cap, pb, X, K, dl in cfgs:
                             if (D, ttl, side, cap, pb, X, K, dl) in busy:
                                 continue
@@ -140,7 +151,8 @@ class Win:
                                 if cx <= t + LIVE_MS:
                                     self.sent += 1
                                     continue  # cancelled before it rests
-                            self.pend.append(dict(D=D, ttl=ttl, side=side, px=px, cap=cap, pb=pb, X=X, K=K, dl=dl, cx=cx, pi=pi, tl=t + LIVE_MS, tx=t + LIVE_MS + ttl * 1000))
+                            lv_ = dl if REPR else LIVE_MS
+                            self.pend.append(dict(D=D, ttl=ttl, side=side, px=px, cap=cap, pb=pb, X=X, K=K, dl=dl, cx=cx, pi=pi, tl=t + lv_, tx=t + lv_ + ttl * 1000, t0=px + D if side == "b" else px - D))
                             self.sent += 1
 
     def trade(self, x, tok, side, p, sz):
@@ -334,7 +346,11 @@ if __name__ == "__main__":
     ap.add_argument("--fair", type=int, default=0)
     ap.add_argument("--asset", default="btc")
     ap.add_argument("--src", default="depth")
+    ap.add_argument("--repr", type=int, default=0)
     a = ap.parse_args()
+    REPR = a.repr
+    if REPR:
+        STEP_MS = 1000
     PULL, THIN, FAIR, ASSET, BIN = a.pull, a.thin, a.fair, a.asset, int(a.src == "bin")
     if ASSET != "btc":
         THS, FXS = (0.5, 1.0), (0, 100, 175)
