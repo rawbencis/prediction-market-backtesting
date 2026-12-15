@@ -1,12 +1,12 @@
 # Dublin overnight 2026-12-14 → 15: how NEX works, how participants react, where a niche could be
 
-Status: IN PROGRESS (written as the night goes; the first-lines summary is filled in last).
+Status: FINAL, 2026-12-15 07:30 UTC. Written as the night went; the first lines were rewritten last.
 Box `ip-172-31-25-97`, worktree `~/overnight-1214`, branch `research/overnight-1214`. Paper research, public data only.
 
 ## 0. First lines
 
 **Nothing tonight is deployable and no shadow was started.** One cell met the wording of the bar on the NEX day and failed a holdout frozen before it was read (C23). NEX data is 12-14 08:05 UTC
-to 12-15 about 07:00 (one trading day and one night, with a maintenance pause at 15:00). Every NEX number below is
+to 12-15 07:00 (one trading day and one night, with a maintenance pause at 15:00). Every NEX number below is
 from that sample.
 
 **Five numbers on how NEX differs for this box**
@@ -42,13 +42,13 @@ stream sequence numbers never arrive on either of two sockets; settlement is a 6
 
 | # | candidate | tonight | deciding number | needs |
 |---|---|---|---|---|
-| 1 | **Chase taker on BTC 5m (and ETH 5m) at 4 bp that matches before T+210 ms** (C8, C8L, C24) | From Dublin (T+255–276 ms): **zero**, +0.2¢ ± 0.4 by the book 1 s later; C8's +3.5¢ [−2.2, +8.9] at settlement was noise around that. Matched 50 ms sooner +3.2¢ [+2.2, +4.4]; 100 ms sooner +4.4¢ [+3.3, +5.7]; ETH 4 bp 100 ms sooner +2.2¢ [+1.3, +3.2]. A second Binance feed does not get us there (C24). The planned cut of the hold to 100 ms (12-18) does not hand this to us: the ask we miss by 50 ms is taken by other takers in 46–82% of BTC signals, and they stay ahead. Forecast after the cut: BTC +0.4¢ [+0.05, +0.76], ETH 4 bp +0.7¢ [+0.03, +1.57] at 1 s | value by the book 5 s later ≥ +1¢ with the 90% low above 0 on ≥ 500 fills at the match time actually achieved; then settlement | To be 50 ms ahead of the other takers, which this box is not and a shorter hold does not make it. **Two NEX days after 12-18 16:00 UTC** (recorder data, `nex/c8_markout.py … 100`) check the forecast; the ETH row is the one that could surprise. An **operator probe** of the send-to-match time confirms the hold. **Tokyo** adds nothing obvious: it hears Binance 100 ms sooner and loses about that on the order leg |
-| 2 | **Chase taker on ETH from this box: 8 bp on 5m and 15m now, 4 bp after the hold is cut** (C8, C13, C24) | 8 bp, both markets, 56 fills a day: +1.3¢ [+0.2, +2.6] by the book 1 s later, +3.1¢ [+1.3, +5.1] at 5 s, +0.2¢ at 30 s. Settlement −1.3¢ [−12.2, +9.4]: undecidable on one day. On 5m alone 29 fills: +1.4¢ at 1 s (through zero), +3.5¢ [+0.6, +7.2] at 5 s. A row selected from 56 re-read cells; its forward read on 12-15 03:00–07:00 is C25b. At 6 bp (C28, frozen before reading): 90 fills, +1.1¢ [+0.3, +2.1] at 1 s, +0.8¢ [−0.6, +2.2] at 5 s: consistent, not confirming. The old engine paid +8 to +9¢. At 4 bp: zero today; forecast after the hold cut +0.7¢ [+0.03, +1.57] at 1 s and +1.2¢ at 5 s on 144 fills a day (on ETH the 50 ms we miss is makers' cancels, not other takers) | later-book value ≥ +1¢ with the low above 0 on ≥ 300 fills | **10 NEX days** of recorder data, at least two after 12-18 16:00 UTC (`nex/decay_all.py`, `nex/c8_markout.py`); nothing else |
-| 3 | **Taker on the next BTC 5m window before it starts, after a 4 bp Binance move** (C23) | 14-day legacy holdout: +1.0 to +2.0¢ at settlement, intervals through zero, 583–661 fills; +0.5¢ after the fee by the mid at the start. NEX 12-14: the quote survives 39% of the time, 28–37 fills. The 2 bp version cleared the bar on the NEX day and failed the holdout | settlement ≥ +1¢ with the low above 0 and the mid at the start above the price paid by more than the fee, on ≥ 300 NEX fills | **10 NEX days** of recorder data (`nex/c23_prestart_bn.py`); the pre-start match time from the operator probe |
+| 1 | **Chase taker on BTC 5m (and ETH 5m) at 4 bp that matches before T+210 ms** (C8, C8L, C24) | From Dublin (T+255–276 ms): **zero**, +0.2¢ ± 0.4 by the book 1 s later; C8's +3.5¢ [−2.2, +8.9] at settlement was noise around that. Matched 50 ms sooner +3.2¢ [+2.2, +4.4]; 100 ms sooner +4.4¢ [+3.3, +5.7]; ETH 4 bp 100 ms sooner +2.2¢ [+1.3, +3.2]. A second Binance feed does not get us there (C24). Second day, unseen hours 12-15 03–07: +0.03¢ ± 0.5 from this box again; 50 ms sooner +1.2¢ [+0.6, +1.8] at 1 s and −0.3¢ at 5 s (C25: a third of the first day's figure). The takers ahead of us are over a hundred wallets sharing a few thousand shares a day (B2). The planned cut of the hold to 100 ms (12-18) does not hand this to us: the ask we miss by 50 ms is taken by other takers in 46–82% of BTC signals, and they stay ahead. Forecast after the cut: BTC +0.4¢ [+0.05, +0.76], ETH 4 bp +0.7¢ [+0.03, +1.57] at 1 s | value by the book 5 s later ≥ +1¢ with the 90% low above 0 on ≥ 500 fills at the match time actually achieved; then settlement | To be 50 ms ahead of the other takers, which this box is not and a shorter hold does not make it. **Two NEX days after 12-18 16:00 UTC** (recorder data, `nex/c8_markout.py … 100`) check the forecast; the ETH row is the one that could surprise. An **operator probe** of the send-to-match time confirms the hold. **Tokyo** adds nothing obvious: it hears Binance 100 ms sooner and loses about that on the order leg |
+| 2 | **Chase taker on ETH from this box: 8 bp on 5m and 15m now, 4 bp after the hold is cut** (C8, C13, C24) | 8 bp, both markets, 56 fills a day: +1.3¢ [+0.2, +2.6] by the book 1 s later, +3.1¢ [+1.3, +5.1] at 5 s, +0.2¢ at 30 s. Settlement −1.3¢ [−12.2, +9.4]: undecidable on one day. On 5m alone 29 fills: +1.4¢ at 1 s (through zero), +3.5¢ [+0.6, +7.2] at 5 s. A row selected from 56 re-read cells; its forward read on 12-15 03:00–07:00 is C25b. At 6 bp (C28, frozen before reading): 90 fills, +1.1¢ [+0.3, +2.1] at 1 s, +0.8¢ [−0.6, +2.2] at 5 s: consistent, not confirming. **Forward read on 12-15 03–07 (C25b): the later-book value repeated (19 fills, +1.8¢ at 1 s, +2.9¢ [+0.7, +5.5] at 5 s) and the same fills lost 22¢ at settlement. Both days: 84 fills, +3.1¢ [+1.6, +4.8] at 5 s, settlement −7.9¢ [−17.0, +1.3].** The two measures disagree; settlement is what a holder earns The old engine paid +8 to +9¢. At 4 bp: zero today; forecast after the hold cut +0.7¢ [+0.03, +1.57] at 1 s and +1.2¢ at 5 s on 144 fills a day (on ETH the 50 ms we miss is makers' cancels, not other takers) | settlement ≥ +1¢ with the low above 0 on ≥ 300 fills (the later-book value alone is not enough: it has now been positive twice beside a negative settlement) | **10 NEX days** of recorder data, at least two after 12-18 16:00 UTC (`nex/decay_all.py`, `nex/c8_markout.py`); nothing else |
+| 3 | **Taker on the next BTC 5m window before it starts, after a 4 bp Binance move** (C23) | 14-day legacy holdout: +1.0 to +2.0¢ at settlement, intervals through zero, 583–661 fills; +0.5¢ after the fee by the mid at the start. NEX 12-14: the quote survives 39% of the time, 28–37 fills. The 2 bp version cleared the bar on the NEX day and failed the holdout; on 12-15 it is +1.4 to +3.1¢ ± 10 on 56–65 fills, +2.1 to +2.4¢ ± 1.1 against the mid at the start before the 1.25¢ fee; 4 bp 13–20 fills | settlement ≥ +1¢ with the low above 0 and the mid at the start above the price paid by more than the fee, on ≥ 300 NEX fills | **10 NEX days** of recorder data (`nex/c23_prestart_bn.py`); the pre-start match time from the operator probe |
 
-Not in the three: the improve-maker on XRP 5m (C3c's +2.2¢ did not survive a second implementation: 1 s markout
-−0.3¢, 5 s −1.3¢, C16c; only a live post-only probe could reopen it); the fair-value-pull maker on BTC 15m (C17:
-−0.6¢ at 1 s, the same as on five legacy days); the 8 bp chase on SOL/XRP/DOGE (−0.8¢ [−2.1, +0.6] by the book one
+Not in the three: the improve-maker on XRP 5m (C3c's +2.2¢ did not survive a second implementation, C16c, nor
+unseen hours: 873 print fills on 12-15, −0.25¢ [−2.6, +2.0], 1 s markout −0.55¢, C11; closed); the fair-value-pull maker on BTC 15m (C17:
+−0.6¢ at 1 s on both NEX days, settlement +5.4¢ then −5.8¢; closed); the 8 bp chase on SOL/XRP/DOGE (−0.8¢ [−2.1, +0.6] by the book one
 second later; closed).
 
 **A shadow is not running.** One cell reached the bar on the NEX dev day: C23, a Binance-move taker on the next
@@ -1533,6 +1533,110 @@ The 4 and 8 bp rows are from the same script on the existing files (already know
   fills a day at this box's latency.** That is at the bar's edge, on one day, on a measure the brief did not set.
   Ten NEX days decide it; the forward read on 12-15 (C25b) is too small to.
 
+### Forward reads on 2026-12-15 (read once, 07:12 UTC; `nex/final_read.py`, output kept in `cache/final_read.txt`)
+
+Hours 12-15 00:00–07:00 UTC, seven night hours; 00–02 had heavy stream stalls (table at the end). The chain was run
+twice before anything was printed: the first run at 07:02 was missing the settlement of the last windows, so the
+outputs were deleted and rebuilt at 07:08 with the winners topped up. Nothing was read in between.
+
+**C11** (`frozen/C11_plan.json`; hours 03:00–07:00, H3 00:00–07:00)
+
+| cell | signals | fills | net at settlement ¢ [90% CI] | verdict |
+|---|---|---|---|---|
+| H1: chase, BTC 5m, 4 bp, 10¢ | 61 | 50 | +7.38 [−1.58, +15.73] | does not pass (50 fills, interval through zero) |
+| H2: chase, all groups, 8 bp, 10¢ | 135 | 94 | −7.08 [−17.05, +3.65] | does not pass |
+| H3: XRP 5m improve-maker, no pull, C 10 ms, print-driven fills | — | 873 | −0.25 [−2.56, +2.03]; 1 s markout −0.55 | **fails** |
+| H3, strict fills | — | 30,954 | −1.74 [−2.58, −0.93]; 1 s markout −0.81 | fails |
+
+- H3 is the clean one: C3c's +2.24¢ with markout −0.15¢ became −0.25¢ with markout −0.55¢ on unseen hours. With
+  C16c that is two independent failures. **The XRP improve-maker is closed.**
+- H1's +7.4¢ at settlement sits beside a later-book value of +0.03¢ at 1 s on the same fills (C25 below): the sign
+  at settlement is the night's outcomes.
+
+**R3TN, second part** (frozen R3T rule on NEX hours; same reading rules as the first part)
+
+| cell | hold ms | attempts | fills | net ¢/share [90% CI] |
+|---|---|---|---|---|
+| 12-15 only, 60–120 s × 20–30¢ | 150 | 20 | 4 | −0.42 [−23.54, +13.45] |
+| 12-15 only, 60–120 s × 10–20¢ | 150 | 23 | 3 | +17.01 [−15.63, +49.66] |
+| both NEX days, 60–120 s × 20–30¢ | 150 | 51 | 8 | −0.29 [−23.00, +17.72] |
+| both NEX days, 60–120 s × 10–20¢ | 150 | 64 | 9 | +6.59 [−14.94, +39.89] |
+| both NEX days, R-D3 domain (30–300 s, 10–90¢) | 150 | 3,189 | 718 | −1.43 [−4.11, +1.31] |
+
+- 23 hours of NEX give 8 and 9 fills in the two R3T cells (fill share 14–16%). Nothing can be said about R3T on
+  NEX except that it fills one attempt in seven; the wider R-D3 domain is −1.4¢ with its interval through zero.
+
+**C17h** (`frozen/C17h_plan.json`; BTC 15m, D 0, 0.25 bp, X 175 ms; 28 windows, 1,804 orders sent)
+
+157 fills, 1 s markout −0.62¢, 5 s −1.47¢, 30 s −2.63¢, settlement −5.81¢ [−10.91, −0.50]. **FAIL-SHAPE**, as
+predicted (1 s markout near −0.6¢). The +5.4¢ at settlement on 12-14 was that day's direction. C17 is closed.
+
+**C20 and C23 on the NEX hours of 12-15** (for the sign only, as their plans say)
+
+- C20 (favourite before the start): 35–45 fills a cell, −2.6 to +4.8¢, every interval ±13¢. 0 of 4.
+- C23 (pre-start taker after a Binance move): 2 bp 56–65 fills, +1.4¢ [−9.3, +11.9] and +3.1¢ [−6.6, +13.0];
+  against the mid at the start +2.4¢ ± 1.1 and +2.1¢ ± 1.1 before a 1.25¢ fee. 4 bp: 13–20 fills, unreadable.
+  0 of 4. The 12-14 cell (+9.9¢) did not repeat at that size; the sign did. Candidate 3 stays where it was: a
+  possible +1¢ that needs ten days.
+
+**C25 and C25b** (`frozen/C25_plan.json`, `frozen/C25b_plan.json`, `frozen/C25_amendment.json`; later-book value;
+forward = 03:00–07:00; 00:00–03:00 shown beside it because C8 had seen those hours at settlement)
+
+| hours | row | hold ms | signals | fills | settlement ¢ [90% CI] | value at T+1 s ¢ [90% CI] | T+5 s | T+30 s |
+|---|---|---|---|---|---|---|---|---|
+| 03–07 forward | BTC 5m 4 bp | 150 | 61 | 51 | +5.84 [−3.52, +14.79] | **+0.03 [−0.46, +0.55]** | −1.15 [−2.31, +0.08] | −2.37 [−5.60, +0.76] |
+| 03–07 forward | BTC 5m 4 bp | 100 | 61 | 56 | +8.79 [+0.33, +16.83] | **+1.16 [+0.55, +1.78]** | −0.25 [−1.63, +1.11] | −0.98 [−3.79, +1.89] |
+| 03–07 forward | ETH 5m 4 bp | 150 | 44 | 36 | +11.95 [+1.86, +21.75] | −0.31 [−1.12, +0.44] | −3.33 [−5.94, −0.97] | −2.45 [−6.41, +1.43] |
+| 03–07 forward | ETH 5m 4 bp | 100 | 44 | 37 | +13.19 [+3.41, +22.46] | +1.09 [−0.62, +3.35] | −1.67 [−5.05, +1.93] | −2.12 [−6.23, +2.10] |
+| 03–07 forward | **ETH 5m + 15m 8 bp** | 150 | 23 | 19 | −22.10 [−41.00, −2.83] | **+1.76 [−0.08, +4.24]** | **+2.93 [+0.66, +5.50]** | +2.71 [+0.22, +5.05] |
+| 03–07 forward | ETH 5m + 15m 8 bp | 100 | 23 | 19 | −14.84 [−33.72, +4.13] | +2.53 [+0.53, +5.20] | +3.70 [+1.50, +6.18] | +3.42 [+0.90, +6.12] |
+| 00–03 | BTC 5m 4 bp | 150 | 47 | 34 | −2.40 [−14.18, +8.79] | +0.42 [−0.89, +1.73] | +0.54 [−1.01, +2.16] | −3.48 [−7.98, +0.69] |
+| 00–03 | BTC 5m 4 bp | 100 | 47 | 41 | +3.80 [−6.17, +13.95] | +5.52 [+3.49, +7.67] | +5.30 [+3.27, +7.51] | +2.70 [−1.69, +7.13] |
+| 00–03 | ETH 5m 4 bp | 150 | 33 | 25 | −1.15 [−19.19, +16.74] | +2.47 [−0.12, +5.20] | +1.47 [−1.48, +4.68] | +0.59 [−4.87, +6.37] |
+| 00–03 | ETH 5m 4 bp | 100 | 33 | 25 | +0.09 [−18.81, +17.97] | +2.84 [+0.24, +5.53] | +2.32 [−0.56, +5.48] | +2.24 [−3.87, +8.55] |
+| 00–03 | ETH 5m + 15m 8 bp | 150 | 16 | 9 | −19.06 [−44.81, +7.95] | +5.58 [+0.75, +12.71] | +3.47 [−1.71, +11.23] | +7.69 [+1.26, +17.88] |
+| 00–03 | ETH 5m + 15m 8 bp | 100 | 16 | 12 | −11.03 [−36.14, +14.09] | +6.68 [+3.15, +11.91] | +5.43 [+1.34, +11.09] | +9.77 [+4.64, +16.87] |
+
+Against the frozen predictions:
+
+- **BTC, 150 ms hold: zero, as predicted** (+0.03¢ at 1 s; predicted between −0.6 and +0.7). From this box the BTC
+  4 bp chase is worth nothing on the second day either.
+- **BTC, 100 ms hold: prediction missed.** I predicted ≥ +1.5¢ at 1 s and > 0 at 5 s; the forward hours give +1.16¢
+  [+0.55, +1.78] and −0.25¢. It is above the +1.0¢ line I set for "flattered by selection", so by the letter
+  candidate 1 is not weakened; in substance it is: one third of the 12-14 figure at 1 s and nothing at 5 s. In the
+  stalled hours 00–03 the same row is +5.5¢: when this box's own book is late, an order 50 ms sooner is worth far
+  more, and no more attainable.
+- **ETH 4 bp, 100 ms hold: > 0 at 1 s as predicted (+1.09¢), interval through zero, and −1.7¢ at 5 s.** Not support.
+- **C25b, ETH 8 bp: PASS-SHAPE** (1 s and 5 s both > 0: +1.76¢ and +2.93¢ [+0.66, +5.50], 19 fills; predicted 15–25
+  fills and −1 to +5¢ at 5 s). The later-book value repeated on unseen hours.
+- **But the same 19 fills lost 22¢ a share at settlement** [−41.0, −2.8]. Both NEX days together, 84 fills in 61
+  windows: paid 68.5¢, won 61%, **settlement −7.9¢ [−17.0, +1.3]**, beside +1.9¢ [+0.7, +3.1] at 1 s, +3.1¢
+  [+1.6, +4.8] at 5 s and +1.6¢ [−0.7, +4.0] at 30 s. The two measures disagree. The later book says the fill
+  was cheap for the next few seconds; settlement says large ETH moves were followed by reversals more often than
+  the price paid allows. With a standard error of 5.5¢ the settlement figure is 1.4 errors below zero: not
+  evidence of a loss, and no longer compatible with comfort. A holder to settlement earns the settlement number,
+  not the markout. Candidate 2 needs days, and the number to watch is settlement.
+
+**Stream delay on 12-15** (`cache/scan15`; share of market-minutes; p10/p50/p90 are of one minute's book-update delays)
+
+| hours UTC | market | minutes | median p50 ms | median p90 ms | minutes with p90 > 250 ms | stalled minutes (p10 > 1 s) |
+|---|---|---|---|---|---|---|
+| 00–02 | BTC 5m | 180 | 234 | 1,460 | 81% | 33% |
+| 00–02 | ETH 5m | 180 | 30 | 287 | 56% | 28% |
+| 00–02 | SOL 5m | 180 | 14 | 94 | 32% | 8% |
+| 00–02 | XRP 5m | 180 | 17 | 253 | 50% | 24% |
+| 00–02 | DOGE 5m | 180 | 14 | 175 | 44% | 29% |
+| 03–06 | BTC 5m | 240 | 45 | 316 | 58% | 1% |
+| 03–06 | ETH 5m | 240 | 11 | 83 | 15% | 0% |
+| 03–06 | SOL 5m | 240 | 10 | 107 | 18% | 0% |
+| 03–06 | XRP 5m | 240 | 10 | 76 | 10% | 0% |
+| 03–06 | DOGE 5m | 240 | 10 | 75 | 11% | 0% |
+
+- BTC 5m stalled minutes by hour: 23%, 33%, 42% at 00, 01, 02 UTC, then 3%, 0%, 0%, 0%. The stalls of the first
+  night stopped at about 03:00 UTC on 12-15. They were not this box's extra test sockets: the A2 test ran
+  00:15–01:00 and the worst hour was 02:00. Why they stopped is not visible from here (exchange-side load, or a
+  fix; the documentation cache was not refetched). BTC 5m still has p90 above 250 ms in 58% of calm minutes.
+
 ### How to get the deciding numbers later
 
 `nex/decide.sh FIRST_DAY LAST_DAY` now runs all of the following and prints where to look. By hand, for the three
@@ -1580,7 +1684,7 @@ Reopened by tonight's data: **none outright**. Open pending a probe, expected to
 **2 with a wide limit**. Open pending days: **3 on ETH at 8 bp**. Closed by a direct read: **4 as built**.
 Everything else stays where it was.
 
-## 7. Housekeeping (kept current)
+## 7. Housekeeping
 
 - **Start:** 2026-12-15 00:07 UTC. Disk 71 GB free of 145 GB; RAM 3.8 GB, 1.0 GB in swap; load 0.33.
 - **Wrong-box check:** hostname `ip-172-31-25-97`, no `~/rd3-alt`. Correct box.
