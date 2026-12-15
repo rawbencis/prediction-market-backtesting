@@ -51,7 +51,8 @@ def join(a):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     s = pd.read_csv(a.sig)
-    s = s[(s.asset != "btc") & (s.stale == 0) & (s.left >= 30)].copy()
+    hx = a.hedge  # "btc" (the plan) or "eth" (added later: ETH as the control leg for BTC entries)
+    s = s[((s.asset != "btc") if hx == "btc" else (s.asset == "btc")) & (s.stale == 0) & (s.left >= 30)].copy()
     day = str(s.day.iloc[0])
     s["hh"] = (s.lrx // 3600000) % 24
     res = {}
@@ -60,7 +61,7 @@ def join(a):
         if not f.exists():
             continue
         pm = np.fromfile(f, d.PM_DT)
-        pm = pm[pm["a"] == 0]
+        pm = pm[pm["a"] == d.ASSETS.index(hx)]
         for (tf, e), q in g.groupby(["tf", "e"]):
             m = pm[(pm["tf"] == tf) & (pm["e"] == e)]
             if not len(m):
@@ -69,7 +70,7 @@ def join(a):
             l, lb, lk = m["l"][o] // 1000, m["b"][o], m["k"][o]
             o = np.argsort(m["x"], kind="stable")
             x, b, k, bs, ks = m["x"][o], m["b"][o], m["k"][o], m["bs"][o], m["ks"][o]
-            w = W.get(f"btc-updown-{int(tf)}m-{int(e)}")
+            w = W.get(f"{hx}-updown-{int(tf)}m-{int(e)}")
             for idx, r in q.iterrows():
                 up = int(r.tok) == 0
                 seen, ask, sz, mid = hedge_leg(l, lb, lk, x, b, k, bs, ks, int(r.lrx), up)
@@ -94,7 +95,7 @@ def fills(files, nex):
     a0, am, sz = (pd.to_numeric(x[c], errors="coerce") for c in ("ex_ask0", "am150", "as150"))
     x = x[(a0 >= 1000) & (a0 <= 9000) & (am > 0) & (am <= a0 + 1000) & (am <= 9500) & (sz >= 5)].copy()
     p = pd.to_numeric(x.am150) / 1e4
-    x["pe"] = (x.win - p - 0.01 * p * (1 - p)) * 100
+    x["pe"] = (x.win - p - np.where(x.asset == "btc", 0.05, 0.01) * p * (1 - p)) * 100
     x["hb"] = (x.h_win - x.h_mid / 1e4) * 100  # BTC leg at the mid, no fee
     x["hb5"] = (x.h_win - x.h_mid5 / 1e4) * 100 if "h_mid5" in x.columns else np.nan  # the same leg entered at its mid 5 s later
     q = x.h_ask / 1e4
@@ -102,7 +103,7 @@ def fills(files, nex):
     x["ht"] = np.where(x.hfill, (x.h_win - q - 0.05 * q * (1 - q)) * 100, 0.0)
     x["hcost"] = np.where(x.hfill, (q - x.h_mid / 1e4 + 0.05 * q * (1 - q)) * 100, np.nan)
     x["cl"] = x.tf.astype(str) + "_" + x.e.astype(str)
-    x["grp"] = np.where(x.asset == "eth", "eth", "alts")
+    x["grp"] = np.where(x.asset == "eth", "eth", np.where(x.asset == "btc", "btc", "alts"))
     return x[x.hb.notna()]
 
 
@@ -133,7 +134,10 @@ def report(a):
     print("|---|---|---|---|---|---|---|---|---|---|")
     cells = [("ETH 8 bp, 5m+15m", "eth", [8], [5, 15]), ("ETH 6 bp, 5m+15m", "eth", [6], [5, 15]), ("ETH 4 bp, 5m+15m", "eth", [4], [5, 15]),
              ("SOL/XRP/DOGE 8 bp, 5m+15m", "alts", [8], [5, 15]), ("SOL/XRP/DOGE 6 bp, 5m+15m", "alts", [6], [5, 15])]  # fmt: skip
+    cells += [("BTC 4 bp, 5m (control leg: ETH)", "btc", [4], [5]), ("BTC 4 bp, 5m+15m (control leg: ETH)", "btc", [4], [5, 15]), ("BTC 8 bp, 5m+15m (control leg: ETH)", "btc", [8], [5, 15])]
     for name, g, bps, tfs in cells:
+        if g not in H:
+            continue
         f = x[(x.grp == g) & x.bp.isin(bps) & x.tf.isin(tfs)]
         if len(f) < 10:
             print(f"| {name} | {len(f)} | | too few | | | | | | |")
@@ -156,16 +160,71 @@ def report(a):
             print(f"| {name} | {len(f)} | {nd:.0f} | tradable | {h} | {s} | {1 - f.hfill.mean():.0%} | {f.hcost.mean():.2f} |")
 
 
+def c23(a):
+    """Control-variate re-read of C23 (taker on the next BTC 5m window before it starts): the control leg is the opposite side of the
+    ETH window with the same start, at its mid at the BTC match time, no fee. files: h-fit file first (legacy holdout), then the files to read."""
+    from x1_catchup import Book
+
+    W = dict(load_winners(Path.home() / "dublin-retest" / "winners.csv"))
+    W.update(load_winners(ROOT / "cache" / "winners.csv"))
+
+    def leg(x):
+        x = x.copy()
+        x["hh"] = (x.t // 3600000) % 24
+        hb = {}
+        for (day, hh), g in x.groupby(["day", "hh"]):
+            f = d.REC / str(day) / f"pm-{int(hh):02d}.bin"
+            if not f.exists():
+                continue
+            pm = np.fromfile(f, d.PM_DT)
+            pm = pm[(pm["a"] == 1) & (pm["tf"] == 5)]
+            for e, q in g.groupby("e"):
+                m = pm[pm["e"] == e]
+                w = W.get(f"eth-updown-5m-{int(e)}")
+                if not len(m) or w is None:
+                    continue
+                bk = Book(m)
+                for idx, r in q.iterrows():
+                    mid = bk.at(int(r.t) + HOLD_MS, not bool(r.up))[2]
+                    if np.isfinite(mid) and 500 <= mid <= 9500:
+                        hb[idx] = (float((w == "UP") != bool(r.up)) - mid / 1e4) * 100
+        x["hb"] = pd.Series(hb)
+        p = x.am / 1e4
+        x["pe"] = (x.win - p - 0.05 * p * (1 - p)) * 100
+        return x[x.hb.notna() & x.win.notna() & (x.am > 0) & (x.am <= x.seen + 100) & (x.sz >= 5)]
+
+    fit_x = leg(pd.read_csv(a.files[0]))
+    hs = {}
+    for bp, g in fit_x.groupby("bp"):
+        c = np.cov(g.pe, g.hb)
+        hs[bp] = round(float(-c[0, 1] / c[1, 1]), 3)
+        print(f"fit {a.files[0]} {bp} bp: n {len(g)}, corr {np.corrcoef(g.pe, g.hb)[0, 1]:+.2f}, h {hs[bp]}, ETH leg mean {g.hb.mean():+.2f}")
+    print("| file | bp | fills | unhedged c [90%] | sd | with the ETH control leg, h fitted on the first file [90%] | sd | ETH leg mean c |")
+    print("|---|---|---|---|---|---|---|---|")
+    sets = [(a.files[0], fit_x)] + [(f + " (NEX rows)", leg(pd.read_csv(f)).query("t >= @NEX_MS")) for f in a.files[1:]]
+    if len(a.files) > 2:
+        sets.append(("pooled " + " + ".join(a.files[1:]), pd.concat([s for _, s in sets[1:]])))
+    for f, x in sets:
+        for bp, g in x.groupby("bp"):
+            if bp not in hs or len(g) < 20:
+                continue
+            v = (g.pe + hs[bp] * g.hb).values
+            lo, hi = boot(g.pe.values, g.e.values)
+            lo2, hi2 = boot(v, g.e.values)
+            print(f"| {f} | {bp} | {len(g)} | {g.pe.mean():+.2f} [{lo:+.2f}, {hi:+.2f}] | {g.pe.std():.1f} | {v.mean():+.2f} [{lo2:+.2f}, {hi2:+.2f}] | {v.std():.1f} | {g.hb.mean():+.2f} |")
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["join", "fit", "report"])
+    ap.add_argument("cmd", choices=["join", "fit", "report", "c23"])
     ap.add_argument("--sig")
     ap.add_argument("--tag", default="x")
     ap.add_argument("--out", default="cache/x2")
     ap.add_argument("--legacy", action="store_true")
+    ap.add_argument("--hedge", default="btc", choices=["btc", "eth"])
     ap.add_argument("files", nargs="*")
     a = ap.parse_args()
-    {"join": join, "fit": fit, "report": report}[a.cmd](a)
+    {"join": join, "fit": fit, "report": report, "c23": c23}[a.cmd](a)
 
 
 if __name__ == "__main__":

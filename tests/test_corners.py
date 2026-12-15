@@ -104,6 +104,32 @@ def test_x3_panel_book_and_fair_z():
         assert np.allclose(p["d"][0, 0, 5:], 0, atol=1e-6)
 
 
+def test_x3t_pair_sides_and_fills():
+    import x3_describe as xd
+    import x3_test as xt
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        e = _synthetic_day(root, jump_assets=(1,), jump_bp=10.0)
+        coef = {(a, b, i): np.array([0.0, 1.0, -1.0]) for a, b in xd.PAIRS for i in range(3)}
+        W = {f"{a}-updown-5m-{e}": "UP" for a in d.ASSETS}
+        rows = []
+
+        class Wr:
+            def writerow(self, r):
+                rows.append(dict(zip(xt.COLS, r)))
+
+        xt.run_day(DAY, root, W, coef, Wr())
+        assert {r["pair"] for r in rows} == {"btc-eth", "eth-sol"}  # only pairs with ETH, which moved while its book did not
+        for r in rows:
+            assert r["s"] in (20, 21) and r["a_fill"] == r["b_fill"] == 1 and r["x_s"] == ""
+            if r["pair"] == "btc-eth":  # ETH UP is cheap: buy BTC DOWN (1 - 0.49) and ETH UP (0.50)
+                assert r["dis"] > 0 and r["a_side"] == "DOWN" and (r["a_px"], r["b_px"]) == (5100, 5000) and (r["a_win"], r["b_win"]) == (0, 1)
+            else:
+                assert r["dis"] < 0 and r["a_side"] == "UP" and (r["a_px"], r["b_px"]) == (5000, 5100) and (r["a_win"], r["b_win"]) == (1, 0)
+        assert len(rows) == 6
+
+
 def test_x2_hedge_leg_sides_and_staleness():
     import x2_hedge as x2
 

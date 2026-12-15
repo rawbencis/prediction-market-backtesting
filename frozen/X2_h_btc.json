@@ -1,0 +1,4 @@
+{"note": "Extension of X2's control-variate re-read to BTC entries, where a BTC leg cannot be the control: the control leg is the opposite side of the ETH window with the same start, at its mid, no fee. Ratios fitted on old-engine days only and written here before any NEX number with this leg.",
+ "C8 BTC cells (4 and 8 bp fills, 5m+15m, legacy 2026-12-09..12-13)": {"h": 0.634, "n": 2631, "corr": -0.644},
+ "C23 2 bp (legacy holdout 2026-11-20..12-03)": {"h": 0.77, "n": 8661, "corr": -0.77},
+ "C23 4 bp (legacy holdout 2026-11-20..12-03)": {"h": 0.746, "n": 2106, "corr": -0.74}}
