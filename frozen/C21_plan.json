@@ -1,0 +1,12 @@
+{
+ "name": "C21: quote against a Polymarket-only move (the book jumped, Binance did not), BTC 5m and 15m, depth replay",
+ "registered": "2026-12-15 ~04:55 UTC. Known: the report to C20. C7 bid WITH a Binance move and lost; C15F/C17 quote all the time and lose 0.6-1.3c at 1 s; C19 showed that following a 5m book move loses the fee and the spread. No number conditioned on 'the book moved and Binance did not' has been computed.",
+ "why_not_priced": "it is the textbook case for a maker: a taker sweep with no news behind it should revert, and the mid-tier makers who earn (B6) must be doing something of this kind. Against it: the makers who do it are faster to the new touch than this box, so we would queue behind them.",
+ "rule": "trigger: the UP mid (exchange time) has moved >= TH cents against its value 300 ms earlier, and Binance USD-M BTC has moved < 0.5 bp over the last 1 s; window >= 10 s old, >= 60 s left, mid 20-80c; one trigger per 5 s per cell. Action: a post-only 5-share order AGAINST the move at the new touch (an ask after an up move, a bid after a down move), live 300 ms after the trigger, TTL in {5, 15} s, with C15F's pull (cancel 175 ms after the first Binance trade 0.25 bp against the order).",
+ "fill_model": "C15's bounded FIFO queue from ~/feeds-rec/pmbook",
+ "grid": "tf in {5, 15} x TH in {2, 3} c x TTL in {5, 15} s = 8 cells",
+ "bar": "net >= +0.5c with 1 s markout > 0, 90% low > 0 resampling windows, >= 100 fills. 8 cells: 0.4 by chance",
+ "dev_data": "NEX 2026-12-14 hours 09-23 UTC",
+ "limits": "as C15; the trigger uses the exchange-time book and the 300 ms go-live stands for feed age plus order latency, which is too kind in a stalled minute; one day",
+ "code": "nex/c15_deepmaker.py --fair 1 --fade 1 --tf <5|15> --out cache/c21-<tf>"
+}

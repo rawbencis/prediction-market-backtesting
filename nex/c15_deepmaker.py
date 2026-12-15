@@ -27,6 +27,7 @@ PULL = 0
 THIN = 0
 FAIR = 0
 TF = 5
+FADE = 0  # C21: quote against a book move that Binance did not make; TH (cents) is stored in K
 IMB = 0  # C18: quote only the side the 5-level depth leans to; the ratio R is stored in K
 REPR = 0  # C16c: improve order cancelled when the touch changes
 ASSET = "btc"
@@ -50,6 +51,7 @@ class Win:
         self.next = e * 1000 + STEP_MS
         self.pend, self.live = [], []  # orders: dict
         self.lastpull = 0
+        self.lastfade = {}
         self.fills, self.sent = [], 0
 
     def level(self, side, px):
@@ -82,6 +84,38 @@ class Win:
                 if o["cx"] > x + o["dl"] and (ta - tb < 2 or (tb if o["side"] == "b" else ta) != o["t0"]):
                     o["cx"] = x + o["dl"]
         self.clock(x)
+        if FADE:
+            self.fade(x)
+
+    def fade(self, x):
+        if len(self.mx) < 2 or not (x - self.e * 1000 >= 10_000 and self.end - x >= 60_000) or not 20 <= self.mm[-1] <= 80:
+            return
+        j = bisect.bisect_right(self.mx, x - 300) - 1
+        if j < 0 or self.mx[j] < x - 2300:
+            return
+        dm = self.mm[-1] - self.mm[j]
+        if abs(dm) < 2:
+            return
+        i0 = int(np.searchsorted(BN["T"], x, "right")) - 1
+        i1 = int(np.searchsorted(BN["T"], x - 1000, "right")) - 1
+        if i1 < 0 or abs(BN["p"][i0] / BN["p"][i1] - 1) * 1e4 >= 0.5:
+            return
+        side = "a" if dm > 0 else "b"
+        px = self.a[0][0] if side == "a" else self.b[0][0]
+        segT, segp, P0 = BN["T"][i0 + 1 : i0 + 200_000], BN["p"][i0 + 1 : i0 + 200_000], BN["p"][i0]
+        for th in (2, 3):
+            if abs(dm) < th or x - self.lastfade.get(th, 0) < 5000:
+                continue
+            self.lastfade[th] = x
+            for ttl in (5, 15):
+                tl, tx = x + LIVE_MS, x + LIVE_MS + ttl * 1000
+                w = segT <= tx
+                hit = np.flatnonzero(segp[w] <= P0 * (1 - 0.25 / 1e4)) if side == "b" else np.flatnonzero(segp[w] >= P0 * (1 + 0.25 / 1e4))
+                cx = int(segT[hit[0]]) + 175 if len(hit) else 10**18
+                self.sent += 1
+                if cx <= tl:
+                    continue
+                self.pend.append(dict(D=0, ttl=ttl, side=side, px=px, cap=1, pb=0.25, X=175, K=th, dl=0, cx=cx, pi=0, tl=tl, tx=tx, t0=px))
 
     def clock(self, x):
         # activate pending
@@ -112,7 +146,7 @@ class Win:
         if self.live:
             self.live = [o for o in self.live if x < o["tx"] and x < o["cx"] and x < self.end - 30_000]
         # new orders on the 10 s grid
-        while x >= self.next:
+        while x >= self.next and not FADE:
             t = self.next
             self.next += STEP_MS
             if REPR and (self.pend or self.live):
@@ -355,7 +389,9 @@ if __name__ == "__main__":
     ap.add_argument("--repr", type=int, default=0)
     ap.add_argument("--tf", type=int, default=5)
     ap.add_argument("--imb", type=int, default=0)
+    ap.add_argument("--fade", type=int, default=0)
     a = ap.parse_args()
+    FADE = a.fade
     IMB = a.imb
     TF = a.tf
     REPR = a.repr
