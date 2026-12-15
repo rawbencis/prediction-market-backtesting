@@ -7,6 +7,40 @@ Box `ip-172-31-25-97`, worktree `~/overnight-1214`, branch `research/overnight-1
 
 _(filled in at the end)_
 
+
+## Running findings (interim, 00:40 UTC; final tables replace this section)
+
+Data so far: `~/shadow-rec` 12-09..12-14 (legacy to 12-14 06:00, NEX from 12-14 08:05), recorder journal 12-09..12-15 00:35,
+live test 12-15 00:15–00:35. No settlement value of a Binance-triggered BTC 5m rule on 11-30..12-13 has been computed.
+
+**A2, live (three sockets + REST, BTC 5m, 20 min so far).**
+- The market stream has three kinds of delay: a floor of 8–10 ms; per-connection queueing that grows with message rate
+  (the same event reached two identical lean sockets up to ±250 ms apart; the 40-token socket was the worst in busy
+  minutes, p90 2.7–4.2 s against 0.5–1.0 s); and **publisher stalls**: from 00:24:30 UTC the whole BTC 5m stream ran a
+  constant ~4.2 s late on all three sockets for at least 10 minutes and stayed late across two reconnects.
+- **REST `GET /book` stays fresh throughout:** snapshot 15–25 ms old at receipt, round trip 26–35 ms. During the stall
+  the stream's top of book differed from the REST top in ~60% of polls (≥ 3¢ mid gap in 22% of all polls so far).
+- BTC 5m alone carries ~850 book events/s at the median and 2,400/s at p90 (max 7,700/s).
+- Recorder journal: minutes with pm lag p90 > 250 ms: legacy 0%, NEX 12-14 41%, 12-15 00:00–00:20 95%.
+
+**A5.** `fee_rate_bps` is 0 on every NEX print (documented: "always 0 or empty"); the hourly `clob-market` line is
+identical before and after (`mos` 5, `mts` 0.01, `itode` true, `fd.r` 0.05 on BTC 5m, rewards min 50 / max spread 4.5).
+NEX prints carry no transaction hash.
+
+**B1 (12-09..12-14, 383k signals; 12-14 NEX n per cell 31–11,077).** Share of favoured quotes still in the exchange's
+book at the earliest Dublin match (receipt + 3 + 150 ms, limit seen ask + 1¢, ≥ 5 shares), legacy → NEX:
+BTC 5m 8 bp 92% → 9% (n 47), 4 bp 89% → 16%; ETH 5m 4 bp 56% → 30%; SOL 5m 4 bp 64% → 54%; XRP 5m 4 bp 60% → 56%;
+DOGE 5m 4 bp 71% → 60%, DOGE 15m 2 bp 91% → 90%. Median pull time fell from 150–770 ms to 64–150 ms.
+The book does not lead Binance: on BTC 5m 8 bp, 9% of the one-second move is in the mid at the Binance trade time,
+52% at +200 ms, 78% at +300 ms (legacy: 19%, 23%, 27%).
+
+**C dev reads on 12-14 NEX (plans frozen first; all will be re-read once on NEX data to date at the end):**
+C1 (30 cells) none clears; filled signals lose (BTC 5m 2 bp −10.0¢ on 62 fills) while unfilled ones would have won
+(+5.9¢ at the seen ask). C2 (12 cells) gross +0.0 to +0.4 bp against 9 bp of cost. C4 fresh snapshot raises the fill
+share (BTC 5m 2 bp 17% → 36%) without a positive cell. C5: the leader's ask is ≤ 97¢ in 4–8% of windows, 5–14 fills.
+C6: quotes vanish faster during stalls, not slower (BTC 2 bp alive at +100 ms: 34% in a stall, 56% outside).
+C3 proxy flags ETH 5m; the strict-fill replay C3b is running.
+
 ## 7. Housekeeping (kept current)
 
 - **Start:** 2026-12-15 00:07 UTC. Disk 71 GB free of 145 GB; RAM 3.8 GB, 1.0 GB in swap; load 0.33.
