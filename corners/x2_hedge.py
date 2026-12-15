@@ -105,6 +105,7 @@ def fills(files, nex):
 
 def fit(a):
     x = fills(a.files, nex=False)
+    x = x[x.bp.isin([4, 8])]  # the plan: 4 and 8 bp fills pooled per group
     out = {}
     for g, h in x.groupby("grp"):
         c = np.cov(h.pe, h.hb)

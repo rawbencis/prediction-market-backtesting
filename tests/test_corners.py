@@ -90,6 +90,20 @@ def test_x1_band_and_one_entry_per_cell():
         assert all(r["win"] == "" for r in rows)  # no winners known
 
 
+def test_x3_panel_book_and_fair_z():
+    import x3_panel as x3
+
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        e = _synthetic_day(root, jump_assets=(1,), jump_bp=10.0)
+        p = x3.day_panel(DAY, root)
+        assert p["e"].tolist() == [e] and p["bid"].shape == (1, 5, 300)
+        assert p["bid"][0, 0, 0] == 4900 and p["ask"][0, 3, 299] == 5000 and p["ks"][0, 2, 7] == 100.0  # each row is stamped 30 ms before its second
+        d1 = p["d"][0, 1]
+        assert abs(d1[10]) < 1e-6 and d1[30] > 1.0 and d1[200] > d1[30]  # flat until the jump, then a z that grows as time runs out
+        assert np.allclose(p["d"][0, 0, 5:], 0, atol=1e-6)
+
+
 def test_x2_hedge_leg_sides_and_staleness():
     import x2_hedge as x2
 
