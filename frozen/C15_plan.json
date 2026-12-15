@@ -1,0 +1,13 @@
+{
+ "name": "C15 (from B6) queue-aware resting maker on BTC 5m, using the 5-level depth recording in ~/feeds-rec/pmbook",
+ "registered": "2026-12-15 ~03:15 UTC. Known: B3/B6 (resting fills on BTC 5m mark out about +0.1c on average, +0.4 to +0.7c for maker ranks 11-100, negative for small makers), C3b (a maker that joins the touch at the back of the queue marks out -1.2 to -1.7c on BTC). The pmbook files were found at ~03:10 and only their format has been looked at (first lines of one hour). No C15 number has been computed.",
+ "why_not_priced": "if the edge on BTC 5m is queue position, a slow maker can buy position with patience: rest one or two ticks behind the touch and be near the front when the price arrives. Against it: the price arrives there because it is moving against that order; deep orders are the ones a move runs over.",
+ "rule": "BTC 5m, UP-token book, both sides (a sell of UP is treated as a buy of DOWN at 1 - p). Every 10 s of exchange time, while 60 s <= time left, >= 10 s elapsed and mid in 20-80c: for each side with no working order, send a post-only 5-share order at best - D ticks (bid) / best + D ticks (ask), price taken from the book as it is at the decision. The order is live 300 ms later (250 ms of feed age + 50 ms send); if it would cross then, it is dropped. It is cancelled TTL seconds after going live, or when 30 s remain.",
+ "fill_model": "FIFO with a rigorous upper bound on the queue ahead: q = displayed size at our price when we go live; each print at our price on our side reduces q by its size; q is also capped by the displayed size at our price at every later book update (everything ahead of us is displayed). We fill when a print at our price exceeds q, or when a print trades through our price. Our order is not in the recorded book and nobody reacts to it. No fee, no rebate. Beside it: the same without the displayed-size cap.",
+ "grid": "D in {0 (join the touch), 1, 2} x TTL in {30, 120} s = 6 cells, sides pooled",
+ "bar": "net >= +0.5 c/share at settlement AND 1 s markout > 0, 90% low > 0 resampling windows, >= 100 fills",
+ "cells_by_chance": "6 cells: 0.3",
+ "dev_data": "NEX 2026-12-14 hours 09-23 UTC; legacy 2026-12-13 hours 09-23 as contrast",
+ "limits": "5 levels only; pmbook exchange stamps order the events; a real order changes the queue behind it and may change takers' behaviour; one day",
+ "code": "nex/c15_deepmaker.py"
+}
