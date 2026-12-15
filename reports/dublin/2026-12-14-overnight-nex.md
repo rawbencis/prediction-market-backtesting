@@ -571,6 +571,7 @@ holdout. All intervals are 90% window-cluster bootstraps.
 | C9b | Nested strikes: 15m market + its last 5m market, basket that pays ≥ 1 | 9 | 0 | 0.45 | The bound holds 99.9% of the time; 13 triggers on NEX |
 | C10 | Last 5–20 s with the contract's 60 s TWAP arithmetic | 36 | 0 | 1.8 | Winner known 99–100%, and priced: ask ≤ 97¢ in 0–5% |
 | C15, C15L, C15Q, C15F | Queue-aware maker on BTC 5m from the 5-level depth file: stationary; Binance pull; leave-when-thin; 0.25 bp fair-value pull | 6 + 4 + 8 + 4 (at this box's latency) | 0 | 1.1 | 1 s markout −2.1¢ stationary, −1.3¢ with the best pull at 175 ms, −0.8¢ at zero latency |
+| C16b | The 0.5–1 bp fair-value-pull maker on ETH/SOL/XRP/DOGE 5m, join and improve (best-level files; C16 void) | 16 (at this box's latency) | 0 | 0.8 | 1 s markout −1.1 to −2.4¢ in every cell |
 | C14b | Post-only bid ≤ 98¢ for the decided side, last 20 s | 16 | 0 | 0.8 | Its bid is already above 97¢ in 97–100% of cases |
 
 ### C1. Slow corners (frozen/C1_plan.json)
@@ -977,6 +978,39 @@ has a negative 1 s markout.** Full tables in `cache/c15*/report.txt`.
 - The settlement column is positive in most pull cells while every markout is negative: the day's direction again (B6).
 - Limits: one day; our 5 shares are not in the recorded book and nobody reacts to them; an order is re-sent only on
   the 10 s grid; 5 levels.
+
+### C16 (void) and C16b. The fair-value-pull maker on ETH, SOL, XRP, DOGE 5m
+
+C16 as frozen could not run: the depth recording holds BTC 5m and 15m only (the run read 0 lines; no number). C16b
+is the same rule on the best-level files: an order is counted only if its price is the touch or inside it when it
+goes live (queue = displayed touch size, or 0 inside), prints at its price consume the queue, a print through fills.
+Join = at the touch; improve = one tick inside when the spread is 2 ticks or more. Pull on the asset's own Binance
+USD-M trades at 0.5 or 1 bp. NEX 12-14 09:00–24:00, 180 windows an asset. Cells at this box's latency (175 ms):
+
+| asset | mode | TH bp | fills | fills per order | 1 s markout ¢ | 30 s | settlement ¢ [90% CI] |
+|---|---|---|---|---|---|---|---|
+| ETH | join | 0.5 | 389 | 20.7% | −1.11 | −2.09 | +0.05 [−3.75, +3.77] |
+| ETH | improve | 0.5 | 42 | 2.2% | −1.48 | −4.46 | −2.00 [−13.86, +8.83] |
+| SOL | join | 0.5 | 284 | 9.9% | −2.01 | −3.57 | +3.10 [−2.18, +8.42] |
+| SOL | improve | 0.5 | 185 | 6.4% | −1.57 | −3.77 | +0.66 [−5.06, +6.50] |
+| XRP | join | 0.5 | 266 | 9.0% | −2.43 | −2.85 | −3.59 [−8.93, +1.84] |
+| XRP | improve | 0.5 | 224 | 7.6% | −2.06 | −2.47 | −2.21 [−7.62, +2.91] |
+| DOGE | join | 0.5 | 258 | 8.3% | −2.16 | −0.37 | +1.46 [−3.14, +6.03] |
+| DOGE | improve | 0.5 | 351 | 11.4% | −2.00 | −1.30 | +1.75 [−2.53, +6.03] |
+
+48 cells, 16 at this box's latency, **0 clear** (0.8 by chance); every one of the 48 has a negative 1 s markout
+(−0.9 to −2.4¢). Full table in `cache/c16/report.txt`.
+
+- The pull does almost nothing here: zero latency against 175 ms moves the 1 s markout by 0.1–0.2¢. On SOL, XRP and
+  DOGE the 0.5 and 1 bp rows are identical, because one Binance price step on those contracts is about 1 bp, so
+  a sub-bp fair value does not exist in this feed for them.
+- A 5-share order left for up to 30 s on a thin book is filled by the print that moves the price: −2¢ a second
+  later, as on BTC. The wider spread does not pay for it.
+- This does not agree with C3c's print-driven XRP 5m improve fills (1 s markout −0.15¢, settlement +2.24). The two
+  differ in what the order does between decisions: C3c re-prices with the touch, C16b leaves it for up to 30 s. I
+  have not reconciled them cell by cell; candidate 2 in the first lines should be read with C16b beside it (it weakens it).
+- Limits: best level only, so an order that falls behind the touch keeps an unknown queue (treated as unchanged);
+  one day; 42–576 fills a cell.
 
 ### Re-reads with the first hours of 12-15 (same frozen plans; no new cells)
 
