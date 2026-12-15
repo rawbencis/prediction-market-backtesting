@@ -146,7 +146,71 @@ def survival(until_ms=None):
     return x
 
 
+def winners(x):
+    """Gamma outcomes for the windows with a fill (public, cached once resolved)."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import json
+
+    import net
+
+    out = {}
+    for (ser, e), _ in x.groupby(["ser", "e"]):
+        asset, tf = ser.split()
+        slug = f"{asset}-updown-{tf}-{int(e)}"
+        try:
+            j = net.getj(f"https://gamma-api.polymarket.com/markets?closed=true&slug={slug}")
+        except Exception:  # noqa: BLE001
+            j = None
+        for m in j or ():
+            try:
+                pr, names = json.loads(m["outcomePrices"]), [n.upper() for n in json.loads(m["outcomes"])]
+                if m.get("closed") and "1" in pr:
+                    out[(ser, int(e))] = names[pr.index("1")]
+            except (KeyError, ValueError, TypeError):
+                pass
+    return out
+
+
+def taker(rate=0.01):
+    """U1 (frozen/U1_plan.json)."""
+    import pandas as pd
+
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from nex.c1_report import boot
+
+    r, names = load()
+    x = survival()
+    x = x.sort_values("T")
+    x["fill"] = x.own & (x.ask_m > 0)
+    x["k"] = x[x.fill].groupby(["ser", "bp", "e"]).cumcount()
+    f = x[x.fill & (x.k < 2)].copy()
+    W = winners(f)
+    p = f.ask_m / 1e4
+    fee = rate * p * (1 - p)
+    f["v1"], f["v5"] = (f.mid_m1000 / 1e4 - p - fee) * 100, (f.mid_m5000 / 1e4 - p - fee) * 100
+    w = [W.get((s, int(e))) for s, e in zip(f.ser, f.e)]
+    f["vs"] = [np.nan if wi is None else ((wi == "UP") == up) * 100.0 - (pi + fi) * 100 for wi, up, pi, fi in zip(w, f.up, p, fee)]
+
+    def ci(v, c):
+        v, c = np.asarray(v, float), np.asarray(c)
+        k = np.isfinite(v)
+        if k.sum() < 5:
+            return "n/a"
+        lo, hi = boot(v[k], c[k])
+        return f"{v[k].mean():+.2f} [{lo:+.2f}, {hi:+.2f}] ({k.sum()})"
+
+    print("\nU1 taker: fills by price at receipt + 153 ms, at most two a window; value after the 0.01 fee")
+    print("| series | BP | signals | fills | price paid c | 1 s c [90%] (n) | 5 s c [90%] (n) | settlement c [90%] (n) |")
+    print("|---|---|---|---|---|---|---|---|")
+    for (s, bp), g in f.groupby(["ser", "bp"]):
+        n = ((x.ser == s) & (x.bp == bp)).sum()
+        print(f"| {s} | {bp} | {n} | {len(g)} | {g.ask_m.mean() / 100:.1f} | {ci(g.v1, g.e)} | {ci(g.v5, g.e)} | {ci(g.vs, g.e)} |")
+
+
 if __name__ == "__main__":
+    if "taker" in sys.argv:
+        taker()
+        sys.exit()
     um = None
     if "--until-ms" in sys.argv:
         um = int(sys.argv[sys.argv.index("--until-ms") + 1])

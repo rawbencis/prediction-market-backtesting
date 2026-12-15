@@ -1,0 +1,67 @@
+nex: 590,495 maker fills at 10-90c inside the window, 7.84 M shares, 25 hours (2026-12-14 00h .. 2026-12-15), exact ms time 70%
+
+A. Fills by tier (share-weighted; fills with an exact print time only; markouts against the UP mid, c per share)
+| tier | wallets | fills | shares M | median fill size | edge vs mid just before | at the touch | behind the touch | inside the spread | shown at the level just before (median shares) | level 500 ms before / just before | s left (mean) | 1 s | 5 s | 30 s | settlement |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| top10 | 10 | 94,695 | 2.24 | 9 | +0.71 | 86% | 13% | 0% | 441 | 1.12 | 182 | +0.08 | +0.19 | +0.47 | +0.18 |
+| mid | 67 | 144,154 | 2.66 | 9 | +0.83 | 81% | 18% | 1% | 370 | 0.95 | 186 | +0.28 | +0.41 | +0.88 | +0.32 |
+| rest | 1755 | 173,393 | 1.66 | 5 | +0.69 | 87% | 12% | 1% | 186 | 1.04 | 182 | -0.43 | -0.47 | -0.15 | -0.48 |
+
+B. The wallet's own window (maker and taker rows of the same wallet in the same 5m window)
+| tier | maker shares from wallets filled on both sides in the window | other side already filled before this fill | abs(net) / gross of the wallet-window (share-weighted) | taker shares / all shares of the wallet-window | 5 s markout when the other side had filled before | when not |
+|---|---|---|---|---|---|---|
+| top10 | 94% | 82% | 0.29 | 1% | +0.25 | -0.07 |
+| mid | 86% | 63% | 0.40 | 6% | +0.45 | +0.35 |
+| rest | 65% | 46% | 0.51 | 9% | -0.48 | -0.46 |
+
+C. Fill rate around Binance USD-M 4 bp moves against the maker (shares per second per move, as a multiple of the tier's own average one-sided rate)
+| tier | -5000..-2000 ms | -2000..-500 ms | -500..-100 ms | -100..0 ms | 0..100 ms | 100..250 ms | 250..500 ms | 500..1000 ms | 1000..2000 ms | 2000..5000 ms | shares within +-500 ms of an adverse 4 bp move |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| top10 | 0.93 | 1.37 | 1.61 | 2.90 | 1.50 | 12.79 | 6.12 | 2.51 | 1.84 | 0.97 | 2.2% |
+| mid | 1.02 | 1.39 | 1.64 | 1.97 | 2.19 | 11.33 | 8.81 | 3.17 | 2.03 | 1.04 | 2.4% |
+| rest | 1.10 | 1.50 | 1.93 | 4.90 | 5.85 | 21.12 | 7.06 | 3.08 | 1.89 | 0.99 | 3.2% |
+(4 bp moves in these hours: 857, 34 an hour)
+
+D. 5 s markout (c, share-weighted) and share of the tier's shares, by feature
+| feature | value | top10: share, 1 s, 5 s | mid: share, 1 s, 5 s | rest: share, 1 s, 5 s |
+|---|---|---|---|---|
+| position | at the touch | 86%, +0.12, +0.18 | 81%, +0.27, +0.29 | 87%, -0.43, -0.47 |
+| position | behind the touch | 13%, -0.14, +0.27 | 18%, +0.35, +0.90 | 12%, -0.43, -0.49 |
+| position | inside the spread | 0%, -1.60, +0.26 | 1%, -0.08, +2.68 | 1%, -0.74, -0.40 |
+| since the last 2 bp Binance move against the maker | < 250 ms | 3%, -2.92, -2.61 | 3%, -2.45, -1.99 | 5%, -4.34, -4.33 |
+| since the last 2 bp Binance move against the maker | 250 ms - 1 s | 5%, -0.44, -0.12 | 6%, -0.21, +0.42 | 6%, -2.05, -1.64 |
+| since the last 2 bp Binance move against the maker | 1 - 5 s | 11%, -0.08, +0.69 | 11%, +0.22, +0.72 | 10%, -0.17, -0.03 |
+| since the last 2 bp Binance move against the maker | > 5 s or last move in favour | 80%, +0.26, +0.26 | 80%, +0.44, +0.47 | 79%, -0.08, -0.18 |
+| next 4 bp move against the maker | within 500 ms | 0%, -7.86, -10.64 | 0%, -9.76, -9.33 | 1%, -8.56, -8.84 |
+| next 4 bp move against the maker | 500 ms - 5 s | 2%, -1.23, -9.00 | 2%, -0.84, -9.97 | 3%, -1.47, -10.28 |
+| next 4 bp move against the maker | none within 5 s | 97%, +0.14, +0.44 | 97%, +0.35, +0.71 | 97%, -0.35, -0.16 |
+| time left | > 240 s | 29%, +0.19, +0.38 | 31%, +0.36, +0.49 | 30%, -0.27, -0.27 |
+| time left | 120-240 s | 44%, +0.14, +0.11 | 44%, +0.33, +0.37 | 42%, -0.29, -0.30 |
+| time left | 30-120 s | 25%, -0.14, +0.11 | 23%, +0.07, +0.28 | 26%, -0.88, -0.99 |
+| time left | <= 30 s | 1%, -0.57, +0.31 | 2%, +0.37, +2.30 | 1%, +0.19, +0.01 |
+| fill size | < 20 | 18%, -0.05, -0.15 | 26%, +0.05, +0.12 | 53%, -0.63, -0.67 |
+| fill size | 20-100 | 50%, -0.01, +0.01 | 46%, +0.18, +0.25 | 35%, -0.24, -0.20 |
+| fill size | 100-500 | 29%, +0.28, +0.54 | 22%, +0.62, +0.79 | 12%, -0.07, -0.33 |
+| fill size | >= 500 | 3%, +0.44, +2.18 | 5%, +0.91, +1.83 | 0%, -1.36, -1.22 |
+| shown at the level just before | < 100 | 11%, -1.50, -1.77 | 16%, -1.12, -0.87 | 29%, -2.26, -2.30 |
+| shown at the level just before | 100-500 | 30%, -0.57, -0.65 | 26%, -0.16, -0.27 | 25%, -0.65, -0.77 |
+| shown at the level just before | 500-2000 | 39%, +0.38, +0.81 | 34%, +0.63, +0.75 | 28%, +0.60, +0.60 |
+| shown at the level just before | >= 2000 | 20%, +1.30, +1.28 | 24%, +1.25, +1.58 | 18%, +1.29, +1.31 |
+| level thinned in the 500 ms before (size now < half) | yes | 28%, -0.52, -0.63 | 26%, -0.56, -0.55 | 32%, -1.65, -1.71 |
+| level thinned in the 500 ms before (size now < half) | no | 72%, +0.31, +0.52 | 74%, +0.58, +0.76 | 68%, +0.16, +0.13 |
+| age of the price level when filled | < 100 ms | 4%, +0.06, +1.05 | 7%, +1.33, +1.95 | 9%, +1.37, +1.46 |
+| age of the price level when filled | 100 ms - 1 s | 21%, +0.33, +0.22 | 24%, +0.53, +0.46 | 30%, +0.20, +0.07 |
+| age of the price level when filled | 1 - 10 s | 43%, +0.16, +0.28 | 41%, +0.22, +0.39 | 32%, -0.58, -0.52 |
+| age of the price level when filled | 10 - 60 s | 14%, -0.27, +0.09 | 14%, -0.13, +0.20 | 13%, -1.56, -1.58 |
+| age of the price level when filled | >= 60 s | 4%, -0.90, -1.43 | 3%, -0.34, -1.76 | 3%, -2.63, -3.12 |
+| age of the price level when filled | birth not seen | 15%, +0.05, +0.13 | 12%, +0.06, +0.33 | 13%, -1.06, -1.13 |
+| maker shares filled at the level since its birth, before this fill | 0 (first fill of the level) | 21%, +0.08, +0.31 | 31%, +0.56, +0.77 | 35%, +0.15, +0.09 |
+| maker shares filled at the level since its birth, before this fill | 1-200 | 53%, +0.12, +0.16 | 48%, +0.18, +0.26 | 45%, -0.58, -0.55 |
+| maker shares filled at the level since its birth, before this fill | 200-1000 | 11%, -0.09, +0.06 | 8%, +0.22, +0.32 | 6%, -1.05, -1.22 |
+| maker shares filled at the level since its birth, before this fill | >= 1000 | 1%, +0.09, +2.08 | 1%, -0.48, -1.44 | 1%, -1.82, -3.01 |
+| queue behind the fill: size still shown / (traded since birth + shown) | > 80% still shown | 66%, +0.34, +0.52 | 70%, +0.53, +0.67 | 64%, +0.22, +0.19 |
+| queue behind the fill: size still shown / (traded since birth + shown) | 50-80% | 12%, -0.52, -0.59 | 10%, -0.53, -0.60 | 10%, -1.56, -1.32 |
+| queue behind the fill: size still shown / (traded since birth + shown) | 20-50% | 5%, -1.13, -1.32 | 4%, -1.11, -1.49 | 7%, -2.50, -2.79 |
+| queue behind the fill: size still shown / (traded since birth + shown) | <= 20% | 2%, -2.05, -1.51 | 2%, -0.99, +0.02 | 5%, -2.51, -2.55 |
+| price zone | 10-30c or 70-90c | 51%, +0.13, +0.22 | 49%, +0.27, +0.43 | 45%, -0.29, -0.28 |
+| price zone | 30-70c | 49%, +0.02, +0.16 | 51%, +0.30, +0.40 | 55%, -0.55, -0.62 |
