@@ -1,0 +1,9 @@
+{
+ "name": "C8X: candidate 1 on four legacy days it has not seen",
+ "registered": "2026-12-15 ~02:45 UTC. Known: C8/C8L/C12 in full. Days 11-30..12-03 have been read tonight only by the frozen R3T evaluator (BTC 5m late tail); no C1/C8 signal file exists for them.",
+ "cells": ["X1: sol/xrp/doge 5m, BP 8, L 10c (legacy 12-09..14: +6.25c, window-clustered [+2.90, +9.51], 721 fills)", "X2: eth 5m, BP 8, L 10c (legacy 12-09..14: +13.01c [+8.17, +17.59], 253 fills)"],
+ "rule": "exactly C8 (code unchanged), interval resampling whole windows across the three assets",
+ "data": "legacy 2026-11-30, 12-01, 12-02, 12-03 (same fee schedule since 11-20), read once. 12-04 left out: its Binance file does not fit the memory cap (Part 0).",
+ "bar": "net >= +1.0c, window-clustered 90% low > 0, >= 100 fills. A pass says the cell is stable on the OLD engine; it says nothing new about NEX.",
+ "code": "nex/winners.py (alts, 5m) + nex/decay_all.py --out cache/decayX + inline read"
+}
