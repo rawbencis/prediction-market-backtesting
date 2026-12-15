@@ -1,0 +1,14 @@
+{
+ "name": "C3b fast-pull join maker, dsim strict fills (follow-up to the C3 proxy, registered after the proxy's 12-14 read and before any C3b number)",
+ "registered": "2026-12-15 ~00:35 UTC. Known at registration: C3 proxy on 12-14 NEX data flags ETH 5m (resting side of all touch prints +1.0 to +1.3 c at settlement, 1 s markout +0.05 to +0.17 c). No C3b number computed.",
+ "rule": "per asset x tf, both tokens independently: whenever we have no resting order and no stand-down, post-only BUY 5 shares at the token's best bid as seen in the book received on this box (join the touch; price 10-90c, two-sided book, >= 30 s left). Cancel when the seen best bid on that side is no longer our price, when an adverse Binance USD-M move of >= BP bp / 500 ms is received (then stand down 2 s), or at 30 s left. After a cancel decision or a fill we decide again at the next seen book change.",
+ "timing": "every placement and cancel takes effect at decision + C ms, C in {10, 50, 150}; decisions use locally received data only",
+ "fill_model": "dsim.maker model 'pess': queue ahead = displayed size on arrival, advanced by prints only; filled by prints at our price after the queue ahead, or by prints through our price; print match times from dsim.match_times; no rebate, no fee",
+ "grid": "asset in {btc, eth, sol, xrp, doge} x tf in {5, 15} x BP in {none, 2, 4} x C in {10, 50, 150} = 90 cells",
+ "measures": "per filled share: mid markout at 1 s and 5 s, settlement value; fills, window-cluster 90% bootstrap",
+ "bar": ">= +0.5 c/share at settlement with positive 1 s markout, 90% window bootstrap low > 0, >= 100 fills",
+ "cells_by_chance": "90 cells: 4.5 would show a positive lower bound by chance; cells of one asset x tf share most fills",
+ "dev_data": "NEX only, 2026-12-14 08:05 UTC to the last complete hour at run time; legacy 12-10..12-11 as contrast",
+ "holdout": "none tonight",
+ "code": "nex/c3b_maker.py"
+}
