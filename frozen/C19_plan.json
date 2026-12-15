@@ -1,0 +1,12 @@
+{
+ "name": "C19: the BTC 5m book as the signal for the BTC 15m book (a taker with no Binance leg)",
+ "registered": "2026-12-15 ~04:45 UTC. Known: everything in the report to C18. C12 used a Binance BTC move as the trigger for other assets; C9b tested the 15m/5m payoff bound; C2 tested Polymarket as a signal for Binance. No number on one Polymarket book leading another has been computed.",
+ "why_not_priced": "BTC 5m updates 300 times a second and BTC 15m far less; both come on the same socket, so this box has no Binance feed lag in the signal (the 123 ms that kills C8). Against it: the same makers quote both books off the same Binance price and should move them together.",
+ "rule": "signal: the BTC 5m mid as this box sees it (local receipt) has moved >= TH cents against its value 300 ms earlier (same window, both mids 10-90c, window 10 s old and >= 30 s left, the earlier row not older than 2 s before that point); one signal per 5 s per TH. Action: buy 5 shares of the same direction on the BTC 15m market (>= 60 s left), limit = seen ask + L cents, where seen = the latest 15m row received, not older than 2 s, seen ask 20-80c. Match at decision + 153 ms; filled at the exchange-time ask at match if it is <= the limit.",
+ "fee": "0.05 p (1 - p), no rebate",
+ "grid": "TH in {2, 3} c x L in {1, 3} c = 4 cells",
+ "bar": "net >= +1.0 c/share, 90% low > 0 resampling 15m windows, >= 100 fills. 4 cells: 0.2 by chance",
+ "dev_data": "NEX 2026-12-14 08:05-24:00 UTC; legacy 12-12 and 12-13 beside it as contrast",
+ "limits": "best level only; 64 fifteen-minute windows on NEX; exchange-time fill check assumes the recorder's exchange stamps are right (A3)",
+ "code": "nex/c19_xtf.py"
+}
