@@ -573,15 +573,18 @@ Share-weighted markout of the resting side on BTC 5m prints (print price 10–90
 6. At settlement, maker profit moved from the top ten wallets to ranks 11–100; by markouts that is real only on BTC 5m (+0.4 to +0.7¢) and inventory luck elsewhere (B6).
 7. The maker population is the same; the taker population turned over by a tenth to a quarter.
 8. Taker order size, price and timing did not change.
-9. Fast takers after a Binance move now fill 150–500 ms later and 5–8¢ through the book this box sees; whether they still win is not established (census +4 to +7¢ without an interval; replay 0 to +2¢ ± 6).
+9. Fast takers after a Binance move now fill 150–500 ms later and 5–8¢ through the book this box sees. The ones matched inside about 200 ms still win (+3 to +4¢ by the book a second later, C8L re-read); at 260 ms, where this box is, nothing is left.
 10. All of this is 18 hours on the first day of a new engine, with a maintenance pause in the middle. Expect it to move.
 
 
 ## 5. Part C — niches tested
 
 Rules of the night: each plan was written to `frozen/<ID>_plan.json` and committed before its first number. Dev data is
-NEX 2026-12-14 08:05–24:00 UTC (16 hours, 192 five-minute windows per asset) unless stated. Nothing here has a
-holdout. All intervals are 90% window-cluster bootstraps.
+NEX 2026-12-14 08:05–24:00 UTC (16 hours, 192 five-minute windows per asset) unless stated. Only C20 and C23 have a
+holdout (14 legacy days each), and both failed it after passing in-sample; read every other positive number here
+with that in mind. All intervals are 90% window-cluster bootstraps. From 05:40 UTC the taker tests are also read
+by a second, much less noisy measure, the book a few seconds after the fill (under C8 and C8L): it settles on one
+day what settlement cannot.
 
 | ID | Idea | Cells | Clear the bar | By chance | Verdict |
 |---|---|---|---|---|---|
