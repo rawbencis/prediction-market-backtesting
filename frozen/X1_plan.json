@@ -1,0 +1,18 @@
+{
+ "name": "X1: early-window cross-asset catch-up at today's costs (brief-1215-cross-asset.md)",
+ "registered": "2026-12-15 ~09:00 UTC, before any X1 number. Known: the old study's result (+1.7 to +3.1c at t < 180 s on Apr-Jul data, BTC pulled toward the others).",
+ "universe": "5m up/down windows of btc, eth, sol, xrp, doge recorded in ~/shadow-rec (pm, bn rows). Windows starting before 00:31 UTC are skipped (no volatility history that day); a window needs all five assets' Binance prices.",
+ "prices": "Binance USD-M aggTrade (bn rows, src 1) as received on this box: the price known at a local second boundary is the last trade received before it.",
+ "strike_proxy": "DEVIATION from the brief, chosen before any number: the strike is taken as the asset's own Binance 60 s average (mean of the 1 s grid) ending at the window start, not the Chainlink TWAP. Reason: z must measure the asset's move since the start; mixing a Chainlink strike with a Binance price adds each asset's Binance-Chainlink basis (a few bp, different per asset) to the cross signal. twap60 is missing 11-30..12-09 in any case. Settlement uses the real winners (Gamma).",
+ "z": "z_a(t) = ln(P_a(t) / K_a) / (sd10_a * sqrt(t / 10)), sd10_a = standard deviation of the asset's 10 s log returns over the 30 minutes before the window start. Evaluated every second t = 10..180 after the start.",
+ "signal": "s_a = mean of z over the other four assets - z_a",
+ "rule_single": "first second in the t window where |s_a| >= theta and the local UP book (not older than 2 s) has the ask of the side to buy within 35-65c: buy UP if s_a >= theta (UP ask), DOWN if s_a <= -theta (1 - UP bid). One entry per asset, window and cell. Taker fill model of the brief: match at local decision + 3 ms + 150 ms in exchange time, limit = seen ask + 1c, shown size >= 5, else no fill.",
+ "rule_pair": "the same entry plus, at the same match time and with the same fill model, the opposite side on the asset with the most extreme z among the other four in the direction of s (largest z if s_a > 0, smallest if s_a < 0), without a price band. Reported for every cell: both-filled pair P&L per entry share (h = 1), and how often the second leg fails.",
+ "grid": "theta in {0.5, 1.0, 1.5} x t window in {10-60, 60-180} x target in {btc, eth, sol/xrp/doge pooled}: 18 cells",
+ "fees": "today's schedule on every day: 0.05 p(1-p) on BTC 5m, 0.01 p(1-p) on the others, per share, taker only",
+ "measures": "net c/share at settlement (the bar) and value by the held token's mid 30 s after the match minus price and fee (beside it)",
+ "data": "dev 2026-11-14..11-29 (16 days, 11-14 and 11-24 partial); validation 2026-12-01..12-13 (recorded: 12-01..12-04, part of 12-05, 12-09..12-13); NEX 12-14 08:05 onward once, after the validation, for the sign",
+ "bar": "validation net >= +1.0 c/share, 90% low above 0 by window bootstrap (windows resampled, all assets of a window together), >= 300 fills; then the NEX read must have the same sign. Cells are chosen on dev: only cells with dev net > 0 are read on validation.",
+ "cells_by_chance": "18 cells at 5%: 0.9 on dev; on validation 5% of the cells carried over",
+ "code": "corners/x1_catchup.py (replay), corners/x1_report.py"
+}
