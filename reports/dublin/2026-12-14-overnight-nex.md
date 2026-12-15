@@ -925,11 +925,9 @@ of at settlement. BTC 5m, 4 bp, 10¢ limit, at most two signals a window, window
   hold (the 150 ms in the fill model is the brief's figure; A6 could not measure it) and where the engine is. This
   box hears Binance 102–123 ms late, which is about the fibre time from Tokyo; a box in Tokyo would hear the trade
   at once and then need that long to reach an engine near here. Operator probe question (1) decides.
-- **The day was not stationary** (seen while testing the final-read script on 12-14, not a planned cut). At this
-  box's match with the 150 ms hold, BTC 5m 4 bp: 08:05–16:00 UTC 106 fills, +1.49¢ [+0.77, +2.27] at 1 s and
-  +3.30¢ [+1.81, +4.95] at 5 s; 16:00–24:00 UTC 79 fills, +0.35¢ [−0.15, +0.85] and −0.55¢ [−1.63, +0.51]. The
-  edge was there for this box in the first eight hours of the new engine and gone in the next eight (the pause
-  at 15:00 sits between them). Whoever is ahead of us got faster during day one; day two will differ again.
+- By four-hour block of the NEX day (unplanned cut; BTC 5m 4 bp, this box's match, 150 ms hold; 19–47 fills a
+  block): value at 1 s +0.14, −0.06, −0.25, +0.76¢ for 08–12, 12–16, 16–20, 20–24 UTC; at 5 s −0.92, +0.78, −1.50,
+  +0.11¢. No trend: zero all day.
 - A warning about "sooner": on NEX the favoured ask is gone within 4 ms of the Binance trade stamp for a quarter
   of the 4 bp signals and within 87 ms for half (legacy: 277 and 565 ms). Nobody reacts to a Tokyo print in 4 ms
   from anywhere. Whoever moves the book first is not waiting for this trade feed: they act on something that
