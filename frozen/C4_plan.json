@@ -1,0 +1,14 @@
+{
+ "name": "C4 fresher feed: the same C1 rule with the decision book taken from a fresh snapshot instead of the lagging stream",
+ "rule": "as C1, but the seen ask is the exchange-time book 20 ms before the decision (REST /book snapshots were 16-25 ms old at receipt in the A2 test); limit = that ask + 1c; signals where that ask is outside 10-90c are dropped",
+ "fill_model": "as C1",
+ "grid": "the same 30 cells; read only as the difference to C1 (fill share and net), not as 30 new chances",
+ "note": "upper bound: assumes a snapshot is always in hand at the decision; polling costs requests",
+ "code": "nex/decay_all.py (askF, ownF150 columns) + nex/c1_report.py",
+ "registered": "2026-12-15 ~00:30 UTC, before any settlement result was joined to a NEX signal or print (the survival-only pass cache/decay_nowin ran with an empty winners file)",
+ "dev_data": "NEX only: ~/shadow-rec 2026-12-14 08:05 UTC to the last complete hour of 2026-12-15 at run time; the 15:00-15:15 UTC outage has no rows. Legacy 2026-12-09..12-14 06:00 is shown beside each cell as a contrast, never pooled.",
+ "holdout": "none possible tonight (under one day of NEX data). A cell that clears the bar earns one forward shadow, not a deployment.",
+ "bar": "dev net >= +1.0 c/share (maker rule with positive 1 s markout: >= +0.5 c), 90% window-cluster bootstrap low > 0 (4000 draws, seed 20261215, cluster = asset x tf x window), >= 100 fills",
+ "fees": "0.05*p*(1-p) BTC 5m/15m, 0.01*p*(1-p) other crypto, no rebate (fee_rate_bps in NEX prints is always 0; documented rates used)",
+ "stale_guard": "signals dropped when this box received no pm row of that asset in the 2 s before the decision"
+}

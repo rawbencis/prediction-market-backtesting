@@ -1,0 +1,16 @@
+{
+ "name": "C2 Polymarket as the signal: does a fast move of the BTC 5m up-mid predict the Binance USD-M return (proxy for a Hyperliquid perp)",
+ "rule": "BTC 5m, 30-270 s left, up-mid (as received on this box) between 20c and 80c before the move; trigger when the mid moved by >= X c within 500 ms of local time, 2 s debounce; direction = sign of the move; enter Binance USD-M BTCUSDT at the first trade received >= 1000 ms after the trigger; exit at the last trade received by entry + H",
+ "grid": "X in {2, 4, 8} c x H in {5, 30, 60, 300} s = 12 cells; also the gross return from the trigger itself (0 ms delay) as a ceiling",
+ "costs": "Hyperliquid taker 0.045% per side = 9 bp round trip (base tier; the operator's tier may differ); no spread or slippage added, so this is optimistic",
+ "bar_override": "net mean return > 0 with 90% bootstrap low > 0 (cluster = 5m window), >= 100 trades; c/share does not apply",
+ "cells_by_chance": "12 cells: 0.6 would show a positive lower bound by chance",
+ "limits": "Binance prices only (no Hyperliquid book recorded on this box); Binance reaches Dublin ~105 ms late",
+ "code": "nex/c2_pm_signal.py",
+ "registered": "2026-12-15 ~00:30 UTC, before any settlement result was joined to a NEX signal or print (the survival-only pass cache/decay_nowin ran with an empty winners file)",
+ "dev_data": "NEX only: ~/shadow-rec 2026-12-14 08:05 UTC to the last complete hour of 2026-12-15 at run time; the 15:00-15:15 UTC outage has no rows. Legacy 2026-12-09..12-14 06:00 is shown beside each cell as a contrast, never pooled.",
+ "holdout": "none possible tonight (under one day of NEX data). A cell that clears the bar earns one forward shadow, not a deployment.",
+ "bar": "dev net >= +1.0 c/share (maker rule with positive 1 s markout: >= +0.5 c), 90% window-cluster bootstrap low > 0 (4000 draws, seed 20261215, cluster = asset x tf x window), >= 100 fills",
+ "fees": "0.05*p*(1-p) BTC 5m/15m, 0.01*p*(1-p) other crypto, no rebate (fee_rate_bps in NEX prints is always 0; documented rates used)",
+ "stale_guard": "signals dropped when this box received no pm row of that asset in the 2 s before the decision"
+}
