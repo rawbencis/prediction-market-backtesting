@@ -1,0 +1,39 @@
+{
+ "name": "R2: re-read of the two taker candidates left by the 12-15 corners run, on NEX days nobody has read, split at the 12-18 taker-delay cut",
+ "registered": "2026-12-16 ~10:50 UTC, written by the project thread (not by the box agent) and committed before the box has opened any shadow-rec row of 2026-12-16 or later for these rules. Period B did not exist yet.",
+ "known_when_written": "R1 (BTC 8 bp chase, 5m+15m, ETH control h 0.634): first read +4.7c [+0.4, +9.4] on 99 fills, fresh hours 12-15 09:00-17:59 +5.8c [-4.4, +16.0] on 60, pooled NEX +5.2c [+0.6, +10.1] on 161. C23 at 4 bp (taker on the next BTC 5m window before it starts, ETH control h 0.746): NEX 12-14..12-15 +8.26c [+2.59, +14.15] on 77 fills; legacy holdout -0.89c [-2.17, +0.41] on 2,106. Both are cells picked after looking; neither is confirmed.",
+ "cells": {
+  "R1": "exactly frozen/R1_plan.json: corners/x2_hedge.py report line 'BTC 8 bp, 5m+15m (control leg: ETH)', version 'control variate' at h 0.634 (frozen/X2_h_btc.json), value at settlement after the 0.05 p (1-p) fee",
+  "C23_4bp": "exactly the 4 bp line of corners/x2_hedge.py c23 as printed in the 12-15 corners report (nex/c23_prestart_bn.py fills, ask at the match within 1c of the seen ask and >= 5 shares, first fill per window), control leg = opposite side of the same-start ETH 5m window at its mid, h 0.746 from the legacy holdout 11-20..12-03"
+ },
+ "periods_utc": {
+  "A_nex150": "2026-12-16 00:00 to 2026-12-18 15:00. Match at local receipt + 153 ms, as frozen.",
+  "excluded": "every window alive at any time in 2026-12-18 15:00-16:00 (announced maintenance for the cut).",
+  "B_nex100": "2026-12-18 16:00 to 2026-12-23 24:00. Match at local receipt + 103 ms (3 ms send + the 100 ms taker delay), for the entry and for the control leg. The 153 ms version is printed beside it as a sensitivity and is not a bar.",
+  "if_the_cut_moved": "B starts at the hour after the cut Polymarket actually made (public announcement, changelog or status page, quoted with URL and date). If no cut happened by 12-23, there is no period B: the final bars are read on all of 12-16..12-23 at 153 ms and the report says so in its first line."
+ },
+ "exclusions_counted": "hours where the Binance or the Polymarket recorder file has a gap above 60 s; windows without a Gamma winner; entries whose control leg has no two-sided book at the match. Each counted per period.",
+ "statistic": "mean c per entry share with a 90% interval, bootstrap resampling windows (start epoch), 2000 draws, as corners/x2_hedge.py does. Controlled version is the bar; the unhedged version is printed beside it.",
+ "run_1_interim": {
+  "when": "on or after 2026-12-21 00:30, days up to 2026-12-20 24:00",
+  "may_only_close": "R1: if the period-B controlled mean is <= 0 the cell is CLOSED and run 2 does not read it. Otherwise it continues and nothing is claimed. C23_4bp: reported, no decision (about 90 fills cannot close it without costing the final read its power).",
+  "no_pass_at_run_1": true
+ },
+ "run_2_final": {
+  "when": "on or after 2026-12-24 00:30. Days up to 2026-12-23 24:00 whatever the launch date: later days are not added.",
+  "R1_bar_on_period_B": "PASS: controlled mean >= +1.0c AND 90% low > 0 AND >= 300 fills AND unhedged mean > 0. CLOSED: controlled mean <= 0, or 90% high < +1.0c. Anything else: OPEN, with the number of further days for the interval to decide.",
+  "C23_4bp_bar_on_period_B": "PASS: controlled mean >= +1.0c AND 90% low > 0 AND >= 100 fills AND unhedged mean > 0. CLOSED: controlled mean <= 0, or 90% high < +1.0c. Anything else: OPEN, with the number of further days.",
+  "secondary_not_bars": "period A alone at 153 ms; all NEX pooled (12-14 08:05 to 12-23, each row at its own regime's match time); R1's own earlier rule (pooled 90% low clears +1c)."
+ },
+ "diagnostics_fixed_in_advance_not_bars": [
+  "per period: fills a day, mean ask paid, mean cents paid through the seen ask, share of signals filled",
+  "markout of the fills by the entry book's mid 1 s and 5 s after the match",
+  "by UTC day, and 5m against 15m for R1",
+  "quote alive at this box's match time after a BTC 4 bp and 8 bp move, period A against B (the 12-14 figure was 16% at 4 bp)",
+  "the BTC 4 bp chase on 5m in period B with the same control (it read -0.2c [-2.7, +2.1] on 596 pooled fills): printed to show what the cut changed, not a candidate"
+ ],
+ "chance": "two bars read once each at a one-sided 5% level: 0.1 passes expected if neither cell has an edge. The diagnostics are not selected on.",
+ "expected_precision": "R1 at about 115 fills a day and sd 34c: about 600 fills in B, 90% half-width near 2.6c. C23 at about 38 a day and sd 41c: about 200 fills, half-width near 4.7c. So R1 can be decided; C23 passes only if its edge is large and otherwise most likely stays OPEN.",
+ "what_a_pass_means": "a pass on a paper replay of recorded books with a modelled match time. The next step is a forward paper shadow at this box's real latency, then the operator decides on a 5-share live probe. Nothing here is a verdict to trade on.",
+ "code": "nex/decay_all.py -> corners/x2_hedge.py join --hedge eth -> report; nex/c23_prestart_bn.py -> corners/x2_hedge.py c23. The only change allowed is making the match delay depend on the period (153 / 103 ms), with a test, after reproducing cache/r1.txt's fresh-hours line (60 fills, +5.76) and the report's C23 4 bp NEX line (77 fills, +8.26) unchanged on the old rows."
+}
