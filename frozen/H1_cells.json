@@ -1,0 +1,19 @@
+{
+ "half_life_min": 60,
+ "k": 1.15,
+ "cells": [
+  {
+   "asset": "eth",
+   "tf": 60,
+   "theta": 8,
+   "tau": [
+    600,
+    1800
+   ],
+   "edge": 5.182,
+   "se": 2.389,
+   "fills": 183
+  }
+ ],
+ "note": "candidate cells from the dev read; the operator commits this as frozen/H1_cells.json before 2026-12-16 holdout data is read"
+}
