@@ -57,6 +57,18 @@ bought token's bid/ask (`vs_mid_c` = its mid minus the price paid) and the Light
 gives what the Polymarket leg alone was worth. Any directional variant (not hedging, hedging later, resting the hedge
 on Lighter) is decided from these records, not before.
 
+**Later-stage options (operator, 2026-12-18; not in this test).** Three ways to take some direction for an extra cent
+or so, to be judged from the `mark` records and outcomes of real fills:
+
+1. *Hold what Lighter does not fill instead of unwinding it.* Already in this build. The November run paid $5.57 to
+   unwind 25 missed hedges; holding the leftover to settlement costs nothing in expectation.
+2. *Rest the Lighter hedge as a maker order for a second or two, then cross.* Lighter makers pay no fee, so a fill
+   saves the half-spread and the fee. The risk is the price running away during the wait, and the fills missed are
+   the ones that would have helped most.
+3. *Do not hedge at all.* Gains the half-spread and the fee in expectation only if the Lighter price is the right one.
+   It is also R-D3's trade: there the orders that filled made -4.3 c/share while the ones that did not were worth
+   +8.3c on paper.
+
 **Other changes that came with it:** a keep-alive GET every 2 s keeps the CLOB connection hot (a cold HTTP/2 connection
 costs several round trips; two failures in a row rebuild it; while it fails, `skip` reason `pm_http_down`). The kill
 switch is `STOP` in the `--out` folder. The unit is `deploy/lp-arb-live.service`, logging to `/home/ubuntu/lp-arb/live`,
