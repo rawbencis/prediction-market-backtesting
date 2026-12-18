@@ -993,23 +993,24 @@ def test_reconcile_scope_btc15m_blocks_other_markets_warn():
 
 def test_reconcile_btc15m_before_cutoff_warns_later_blocks():
     led = R.Ledger("live")
-    cut = R.BTC15M_EXEMPT_BEFORE  # 2026-12-18 00:00 UTC
-    assert cut == 1797552000 and cut % 900 == 0
+    cut = R.BTC15M_EXEMPT_BEFORE  # 2026-11-21 00:00 UTC
+    assert cut == 1795219200 and cut % 900 == 0
     pm = [dict(token="OLD", size=5.0, slug="btc-updown-15m-1784142900", outcome="Up"),  # July: settled leftover -> warn
           dict(token="LAST", size=5.0, slug=f"btc-updown-15m-{cut - 900}"),  # last window ending at the cutoff -> warn
           dict(token="UPPER", size=5.0, slug="BTC-UPDOWN-15M-1784142000"),  # case ignored, before cutoff -> warn
           dict(token="FIRST", size=5.0, slug=f"btc-updown-15m-{cut}"),  # first window after the cutoff -> block
           dict(token="ACROSS", size=5.0, slug=f"btc-updown-15m-{cut - 450}"),  # not on a 15m boundary -> block
           dict(token="NOW", size=5.0, slug="btc-updown-15m-1797602400"),  # 2026-12-18 14:00 -> block
+          dict(token="YDAY", size=5.0, slug="btc-updown-15m-1797465600"),  # 2026-12-17 00:00, yesterday -> block
           dict(token="UPNOW", size=5.0, slug="BTC-UPDOWN-15M-1797602400"),  # case ignored -> block (was: not blocking)
           dict(token="ZERO", size=5.0, slug="btc-updown-15m-0100000800"),  # implausible ts -> block
           dict(token="ODD", size=5.0, slug="btc-updown-15m-1784142900-x"),  # unparseable BTC 15m -> block
           dict(token="NOSLUG", size=5.0, slug="")]  # unknown -> block
     probs, warns = R.reconcile(led, {}, [], pm, [])
-    assert len(probs) == 7 and len(warns) == 3, (probs, warns)
-    assert all("ended before 2026-12-18: not blocking" in w for w in warns)
+    assert len(probs) == 8 and len(warns) == 3, (probs, warns)
+    assert all("ended before 2026-11-21: not blocking" in w for w in warns)
     joined = " | ".join(probs)
-    for x in (str(cut), str(cut - 450), "btc-updown-15m-1797602400", "BTC-UPDOWN-15M-1797602400", "0100000800", "1784142900-x", "NOSLUG"):
+    for x in (str(cut), str(cut - 450), "btc-updown-15m-1797602400", "1797465600", "BTC-UPDOWN-15M-1797602400", "0100000800", "1784142900-x", "NOSLUG"):
         assert x in joined, x
     assert R.reconcile(led, {}, [], pm[:1], [dict(id="o")])[0]  # open orders still block
     assert R.btc15m_legacy("btc-updown-15m-1784142900") and not R.btc15m_legacy("eth-updown-15m-1784142900")

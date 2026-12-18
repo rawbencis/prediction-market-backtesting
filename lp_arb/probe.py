@@ -162,7 +162,8 @@ DATA_API_V2 = "https://data-api.polymarket.com/v2/positions"  # v1 /positions re
 DATA_API_PAGE = 500  # v2 max 1000
 DATA_API_MAX_PAGES = 20
 BTC15M_SLUG = "btc-updown-15m-"  # reconcile scope: only these markets can block a start
-BTC15M_EXEMPT_BEFORE = 1797552000  # 2026-12-18 00:00 UTC: foreign BTC 15m positions in windows ended by then don't block
+BTC15M_EXEMPT_BEFORE = 1795219200  # 2026-11-21 00:00 UTC: foreign BTC 15m positions in windows ended by then don't block
+# (the Octopus wallet's newest BTC 15m leftover window ended 2026-11-20 15:30 UTC; anything later still blocks)
 BTC15M_FIRST = 1700000000  # 2023-11-14: no real BTC 15m window starts earlier (sanity floor for the slug's timestamp)
 L_FEE_LOOKUP_S = (5, 10, 20)  # Lighter charged-fee lookups after a fill (seconds after the fill)
 L_FEE_PLAUSIBLE_X = 5.0  # a charged fee > 5x the model (+1c) is not applied (unit check), only logged
@@ -614,7 +615,7 @@ def reconcile(ledger, l_positions, l_orders, pm_positions, pm_orders, tol=1e-3, 
         slug = str(p.get("slug") or "")
         msg = f"polymarket position {slug or str(p.get('token'))[:12] + '..'} {p.get('outcome') or ''} size {p.get('size')} not created by the probe"
         if btc15m_legacy(slug) and btc15m_window(slug) not in ledger.windows:
-            warns.append(msg + " (window ended before 2026-12-18: not blocking)")
+            warns.append(msg + " (window ended before 2026-11-21: not blocking)")
         elif not slug or slug.lower().startswith(BTC15M_SLUG):
             problems.append(msg)
         else:
