@@ -69,6 +69,30 @@ or so, to be judged from the `mark` records and outcomes of real fills:
    It is also R-D3's trade: there the orders that filled made -4.3 c/share while the ones that did not were worth
    +8.3c on paper.
 
+**After the independent review of 7bc00b3 (PR #17):**
+- A window holding only a Polymarket leg now settles after a restart: `pm_fill` carries the Lighter market id and the
+  ledger keeps it.
+- Nothing is opened once the probe is stopping (`skip` reason `stopping`).
+- **Lighter socket alive:** no message of any kind from the Lighter socket for 5 s -> `skip` reason `lighter_silent`
+  (`l_rx_ms` is on every first-leg `pm_order`). Not verified: how often that socket speaks when the book is quiet; if
+  `lighter_silent` is common in the dry run, the limit is wrong, not the market. `STALE_GUARD` decides nothing under
+  pm_first; its ages are still logged in `persist`.
+- **A `halt` creates the `STOP` file.** The start-up reconcile now also refuses when the wallet holds more shares of a
+  token than the log bought (an order that ended ambiguous and filled); fewer is a warning (the positions API can be behind).
+- A Polymarket fill whose hedge was cut off by a stop or a crash is recorded as `unhedged` at the next start.
+- The Lighter IOC is sent once; Stat_Arb's retry helper is no longer around the send (a retry after a timeout could
+  have sent a second order).
+- `--mode check` reads the ledger of `--out`. The Polymarket price is the book's own (not rounded to cents). An inline
+  comment in an env file is not part of the value.
+- **Open, for the operator: `pairs_negative` cannot trip under pm_first.** Every pair locks >= 0 by construction (the
+  Lighter limit is break-even), so losses can only come from held legs and fee corrections, which that rule does not
+  count. The daily loss cap ($10) and `unhedged_share` do see them. Whether to replace the rule with one on the test's
+  total realised P&L is the operator's decision.
+- Known and left as they are: a Gamma market without `version` is treated as v1 (a wrong guess is refused by the venue
+  with nothing open); the held cap is checked before opening, so a day can end about one clip over $10; a partial
+  Polymarket fill below Lighter's 5-share minimum is held in full; `pmtest` does not cancel if its POST fails without
+  an answer (`placed_orders` then says unknown and `open_orders_after` shows any order).
+
 **Other changes that came with it:** a keep-alive GET every 2 s keeps the CLOB connection hot (a cold HTTP/2 connection
 costs several round trips; two failures in a row rebuild it; while it fails, `skip` reason `pm_http_down`). The kill
 switch is `STOP` in the `--out` folder. The unit is `deploy/lp-arb-live.service`, logging to `/home/ubuntu/lp-arb/live`,
@@ -233,7 +257,7 @@ the live ledger.
 | open cost, Lighter | $40 (locked collateral + fee of unsettled shares) |
 | either leg of one pair | $10 |
 | executions at a time | 1 (no new pair while a leg is unhedged) |
-| kill switch | `/home/ubuntu/lp-arb/probe/STOP` exists → open nothing; a hedge in progress is finished |
+| kill switch | `STOP` in the `--out` folder (`/home/ubuntu/lp-arb/live/STOP` for the 2026-12-18 test) exists → open nothing; a pair in progress is finished. A `halt` creates it |
 | hedge chase | ask + 3¢, cap 0.99, 1 + 3 attempts within 2 s |
 | persistence | edge after fees ≥ 4¢ at +250 ms, else `not_persistent` |
 | Polymarket book confirmed | a `/book` snapshot requested ≤ 500 ms ago at the trigger, at +250 ms and at the send, else `pm_unconfirmed` (always enforced) |
@@ -420,17 +444,25 @@ The unit runs this venv's Python, not `/usr/bin/python3`, because the system Pyt
 
 ## Operator runbook
 
+**These steps are for the 2026-12-18 test:** unit `lp-arb-live`, code in `/home/ubuntu/lp-arb/live-code`, log and kill switch in
+`/home/ubuntu/lp-arb/live`. (November's probe used `lp-arb-probe`, `probe-code` and `~/lp-arb/probe`; its unit file is still in
+`deploy/` and is not the one to start.) `probe_vs_paper.py` and step 3's per-trigger sequence describe November's Lighter-first
+flow; under pm_first a trade reads `trigger` -> `pm_order` (`leg: first`) -> `pm_fill` -> `l_order` (`purpose: hedge`) -> `l_fill` -> `pair`
+or `unhedged`.
+
 Before the first start, check these:
 
-- `lp-arb-paper` is running; the probe does not need it, but the comparison does.
-- `/home/ubuntu/lp-arb/probe/` holds no stray `.jsonl` (dry logs live in `probe-dry`).
-- Both accounts are funded and hold **no** positions or open orders. The probe refuses to trade otherwise
-  (`reconcile_fail`).
+- `/home/ubuntu/lp-arb/live/` is empty or absent before the first live start: no `.jsonl` (the stop rules count every
+  live record in it) and no `STOP`. Dry logs live in `probe-dry`.
+- The Lighter sub-account holds no positions or open orders. The Polymarket wallet (the Octopus wallet) holds no open
+  order and no BTC 15m position; positions in other markets are warnings. Octopus and poly-maker are not trading on it.
+  The probe refuses to trade otherwise (`reconcile_fail`).
+- `lp-arb-paper` is not needed (it is stopped; `probe_vs_paper.py` compared with it in November).
 
 0. Account check (read-only; loads SSM exactly as live does, places and cancels nothing, writes no log):
 
    ```
-   cd /home/ubuntu/lp-arb/probe-code && /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode check; echo exit=$?
+   cd /home/ubuntu/lp-arb/live-code && /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode check --out /home/ubuntu/lp-arb/live; echo exit=$?
    ```
 
    It prints one JSON document; `exit=0` means `ok: true`, `exit=1` lists `problems`. It refuses before reading any
@@ -448,7 +480,7 @@ Before the first start, check these:
    - `pm`: cash `balance`; `allowance` to the exchange contract a BUY is signed for (v2 non-neg-risk → `exchange_v2`,
      v3 → `exchange_v3`), `ok` if ≥ $30 or unlimited; `allowances_raw` for every spender; `closed_only` (must be
      false); `open_orders`, `positions` (must be empty or redeemed).
-   - `reconcile`: what the live start-up reconcile would say against `~/lp-arb/probe` (must be `ok: true`); positions
+   - `reconcile`: what the live start-up reconcile would say against the folder given by `--out` (`/home/ubuntu/lp-arb/live` for this test) (must be `ok: true`); positions
      in other markets appear under `warnings` and do not block (see "Reconcile scope").
    - `pm_client.api_creds` should read `derived` (an existing key was reused).
 
@@ -461,13 +493,13 @@ Before the first start, check these:
 0b. Dry run on live data, no credentials (at least an hour; see "2026-12-18" for what to read):
 
    ```
-   cd /home/ubuntu/lp-arb/probe-code && /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode dry --minutes 60
+   cd /home/ubuntu/lp-arb/live-code && /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode dry --minutes 60
    ```
 
 0c. Polymarket order self-test (one post-only 1c bid of 5 shares, then cancelled; `exit=0` and `"ok": true`):
 
    ```
-   cd /home/ubuntu/lp-arb/probe-code && LPARB_PM_ENV_FILES=/home/ubuntu/up_down_research/copypants/.env:/home/ubuntu/.env /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode pmtest; echo exit=$?
+   cd /home/ubuntu/lp-arb/live-code && LPARB_PM_ENV_FILES=/home/ubuntu/up_down_research/copypants/.env:/home/ubuntu/.env /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode pmtest; echo exit=$?
    ```
 
    Run step 0 with the same `LPARB_PM_ENV_FILES` prefix, or it checks the SSM wallet, not the Octopus one.
@@ -475,13 +507,13 @@ Before the first start, check these:
 1. Install the unit:
 
    ```
-   sudo cp /home/ubuntu/lp-arb/probe-code/deploy/lp-arb-probe.service /etc/systemd/system/ && sudo systemctl daemon-reload
+   sudo cp /home/ubuntu/lp-arb/live-code/deploy/lp-arb-live.service /etc/systemd/system/ && sudo systemctl daemon-reload
    ```
 
 2. Start it:
 
    ```
-   sudo systemctl start lp-arb-probe
+   sudo systemctl start lp-arb-live
    ```
 
    Do **not** `enable` it until the first day has been reviewed.
@@ -489,8 +521,8 @@ Before the first start, check these:
 3. Watch the first hour:
 
    ```
-   journalctl -u lp-arb-probe -f                      # should be quiet; any traceback = stop
-   tail -f ~/lp-arb/probe/$(date -u +%F).jsonl | grep -vE '"kind":"(health|check)"'
+   journalctl -u lp-arb-live -f                      # should be quiet; any traceback = stop
+   tail -f /home/ubuntu/lp-arb/live/$(date -u +%F).jsonl | grep -vE '"kind":"(health|check)"'
    ```
 
    - `probe_start` should show `pm_clob_version` 2, and `reconcile` should show `"ok":true`. `reconcile_fail` means
@@ -514,11 +546,13 @@ Before the first start, check these:
 4. Stop it:
 
    ```
-   touch ~/lp-arb/probe/STOP                         # open nothing new; a hedge in progress finishes
-   sudo systemctl stop lp-arb-probe                  # SIGTERM: waits <= 15 s for a hedge in progress
+   touch /home/ubuntu/lp-arb/live/STOP                         # open nothing new; a hedge in progress finishes
+   sudo systemctl stop lp-arb-live                  # SIGTERM: waits <= 15 s for a hedge in progress
    ```
 
-   Remove `~/lp-arb/probe/STOP` before the next start, or the probe will run but skip every trigger.
+   Remove `/home/ubuntu/lp-arb/live/STOP` before the next start, or the probe will run but skip every trigger. **A `halt`
+   creates this file too** (so an automatic restart cannot trade on): remove it only after comparing both accounts with
+   the log.
 
 After a `halt` or `reconcile_fail`, compare both accounts with the log by hand. Close or claim anything left over,
 then restart. The ledger is rebuilt from the log, so a position the probe opened and logged is not "foreign".
@@ -526,7 +560,7 @@ then restart. The ledger is rebuilt from the log, so a position the probe opened
 Summary of a run against the paper trader:
 
 ```
-python3 lp_arb/probe_summary.py --probe ~/lp-arb/probe --paper ~/lp-arb/paper
+python3 lp_arb/probe_summary.py --probe /home/ubuntu/lp-arb/live --paper ~/lp-arb/paper
 python3 lp_arb/probe_vs_paper.py --day $(date -u +%F)        # per day, live records only (--mode dry for probe-dry)
 ```
 

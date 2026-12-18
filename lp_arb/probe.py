@@ -28,6 +28,10 @@ Since 2026-12-18 (post-NEX venue and the reading of the 11-26/27 live run; docs/
     in 2 s. What Lighter does not fill is held to settlement (`unhedged`, venue pm; $10 of cost per UTC day).
     Stop rules fixed before the first order: `fill_rate`, `pairs_negative`, `unhedged_share` (STOP_* constants).
     `mark` records 1/5/30 s after every Polymarket attempt carry both books (the unhedged what-if).
+    Under pm_first STALE_GUARD decides nothing (its ages are still in every `persist` record); what is enforced at the
+    trigger is the /book confirmation and a live Lighter socket (`lighter_silent` after 5 s without any message).
+    A `halt` also creates the STOP file, so it outlives the process; a held leg whose hedge was cut off by a stop is
+    recorded as `unhedged` at the next start.
   - The Polymarket book is a GET /book snapshot about every 100 ms with the socket's newer events replayed on top. A
     trigger trades only if a snapshot requested <= 500 ms ago stands behind the book at the trigger, at +250 ms and at
     the send; otherwise `skip` reason `pm_unconfirmed`. Always enforced, independent of STALE_GUARD.
@@ -110,6 +114,7 @@ L_HEDGE_PAUSE_S = 0.2
 PM_NOFILL_COOL_S = 2.0  # per window and side after a Polymarket no-fill
 MAX_HELD_USD_PER_DAY = 10.0  # cost of Polymarket fills left unhedged (held to settlement) per UTC day; reached -> open nothing
 MARK_S = (1, 5, 30)  # after every Polymarket attempt: both books this many seconds later (`mark`), for the unhedged what-if
+L_SILENT_MAX_MS = 5000  # pm_first: no message of any kind on the Lighter socket for this long -> skip `lighter_silent`
 PM_KEEPALIVE_S = 2.0  # live: one tiny GET keeps the HTTP/2 connection to the CLOB hot (a cold one costs several round trips)
 # Stop rules of the pm_first test, fixed before the first order (2026-12-18); counted over the whole live log of --out
 STOP_MIN_ATTEMPTS, STOP_MIN_FILL_RATE = 50, 0.10  # after 50 Polymarket attempts: fewer than 10% filled -> stop
@@ -409,6 +414,9 @@ class Ledger:
         if kind == "unhedged" and r.get("venue") == "pm":
             self.test["unhedged"] += 1
             self.held[day] += r.get("held_cost_usd", 0.0)
+            if r.get("window") is not None and int(r["window"]) in self.win:
+                w = self.win[int(r["window"])]
+                w["held"] = w.get("held", 0.0) + r.get("residual_held", 0.0)
             return
         if kind == "pair" and r.get("leg_order") == "pm_first":
             self.test["pairs"] += 1
@@ -428,6 +436,8 @@ class Ledger:
             leg[0] += r["shares"]
             leg[1] += r["cost"] + r.get("fee_usd", 0.0)
             self.tokens.add(r["token"])
+            if r.get("market_id") and "mid" not in w:  # pm_first: a window with only a Polymarket leg must still settle
+                w["mid"] = int(r["market_id"])
         elif kind == "unwind" and r.get("qty", 0) > 0:
             w = self._w(r["window"])
             leg = w["l"].get(r["side"])
@@ -471,6 +481,18 @@ class Ledger:
 
     def held_today(self):
         return self.held[today()]
+
+    def unrecorded_held(self, tol=1e-3):
+        """Unsettled windows whose Polymarket shares exceed the Lighter shares by more than the `unhedged` records say:
+        the process stopped between the Polymarket fill and the end of the hedge. -> [(window, shares, cost_usd)]."""
+        out = []
+        for e, w in self.win.items():
+            pm_sh = sum(leg[0] for leg in w["pm"].values())
+            pm_cost = sum(leg[1] for leg in w["pm"].values())
+            gap = pm_sh - sum(leg[0] for leg in w["l"].values()) - w.get("held", 0.0)
+            if gap > tol and pm_sh > 0:
+                out.append((e, round(gap, 4), round(gap * pm_cost / pm_sh, 6)))
+        return out
 
     def stop_rule(self):
         """The pm_first test's stop rules -> reason or None."""
@@ -519,7 +541,12 @@ def reconcile(ledger, l_positions, l_orders, pm_positions, pm_orders, tol=1e-3, 
     if l_orders:
         problems.append(f"{len(l_orders)} open Lighter order(s); the probe only sends IOC")
     for p in pm_positions:
-        if float(p.get("size") or 0) <= tol or str(p.get("token")) in ledger.tokens:
+        tok, size = str(p.get("token")), float(p.get("size") or 0)
+        if tok in exp_pm and size > exp_pm[tok] + tol:  # more than the log bought: e.g. an order that ended ambiguous and filled
+            problems.append(f"polymarket position {p.get('slug') or tok[:12] + '..'} size {size} > probe ledger {exp_pm[tok]}")
+        elif tok in exp_pm and size < exp_pm[tok] - tol:
+            warns.append(f"polymarket position {p.get('slug') or tok[:12] + '..'} size {size} < probe ledger {exp_pm[tok]} (positions API behind?)")
+        if size <= tol or tok in ledger.tokens:
             continue
         slug = str(p.get("slug") or "")
         msg = f"polymarket position {slug or str(p.get('token'))[:12] + '..'} {p.get('outcome') or ''} size {p.get('size')} not created by the probe"
@@ -655,7 +682,7 @@ def read_env_keys(paths, keys=PM_ENV_KEYS):
                 k = k.strip()
                 if k.startswith("export "):
                     k = k[7:].strip()
-                v = v.strip()
+                v = v.split(" #", 1)[0].strip()  # an inline comment is not part of a key (and must not hide it from the redactor)
                 if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
                     v = v[1:-1]
                 if k in keys:
@@ -865,7 +892,9 @@ def binary_client_class():
                                      requested_size=size, reason=reject)
             args = ioc_order_args(signer, market.market_id, coid, self._to_base_int(market, size), self._to_price_int(market, px_),
                                   request.side is B.OrderSide.SELL)
-            _, tx_hash, err = self._with_retries(f"create_order({request.symbol})", lambda: signer.create_order(**args))
+            # sent ONCE: Stat_Arb's _with_retries would call create_order again after a timeout, i.e. possibly a second IOC
+            # (review of 7bc00b3, finding 13). An exception here reaches LighterLive.ioc as an ambiguous leg -> halt.
+            _, tx_hash, err = self._run(signer.create_order(**args))
             if err is not None:
                 return B.OrderResult(client_order_id=coid, symbol=request.symbol, side=request.side, status=B.OrderStatus.REJECTED,
                                      requested_size=size, reason=str(err))
@@ -1329,6 +1358,7 @@ class Probe(Paper):
         self.pm_local_reject = None
         self.pm_rejected = None  # a definitive venue rejection of a hedge order (signature, allowance, protocol) -> halt
         self.leg_order = LEG_ORDER
+        self.l_rx = 0.0  # when the Lighter socket last delivered anything
         self.pm_cool = {}  # (window, side) -> no new Polymarket attempt before this time (after a no-fill)
         self.stop_rule_logged = None
         self.rest_client = PMRest()
@@ -1456,6 +1486,13 @@ class Probe(Paper):
             buf.popleft()
         if keep:
             super().on_pm(w, raw if len(keep) == n_in else json.dumps(keep))
+
+    def on_lighter(self, raw):
+        self.l_rx = self.clock()  # any message: the socket is alive (the book itself only speaks when it changes)
+        super().on_lighter(raw)
+
+    def l_rx_ms(self):
+        return round((self.clock() - self.l_rx) * 1000, 1) if self.l_rx else None
 
     def pm_asof_ms(self, w):
         """ms since the request time of the newest /book snapshot in the PM book; None if there has been none."""
@@ -1590,6 +1627,8 @@ class Probe(Paper):
     def gate(self):
         if self.halted:
             return "halted"
+        if self.stop.is_set():  # shutting down: a pair started now could be cut off between its legs
+            return "stopping"
         if self.reconcile_failed:
             return "reconcile_fail"
         if self.stop_file.exists():
@@ -1673,10 +1712,13 @@ class Probe(Paper):
             return self.skip(tid, w, side, "pm_unconfirmed", at="trigger", limit_ms=PM_ASOF_MAX_MS, asof_ms=self.pm_asof_ms(w))
         if not getattr(self.pv, "healthy", True):
             return self.skip(tid, w, side, "pm_http_down")
+        lrx = self.l_rx_ms()
+        if lrx is None or lrx > L_SILENT_MAX_MS:  # a stalled Lighter socket: the quote we would hedge on may be long gone
+            return self.skip(tid, w, side, "lighter_silent", l_rx_ms=lrx, limit_ms=L_SILENT_MAX_MS)
         if self.clock() < self.pm_cool.get((w.e, side), 0.0):
             return self.skip(tid, w, side, "pm_cooldown")
         tok = w.down_token if side == "a" else w.up_token
-        px = round(float(t["pm_px"]), 2)
+        px = round(float(t["pm_px"]), 4)  # the book's own price (already on the market's tick, which is finer than 1c near 0 and 1)
         pm_min = m["pm_min_down" if side == "a" else "pm_min_up"]
         q, info, why = size_pm_first(side, lpx, t["lighter_size"], px, t["pm_size"], self.fpm_rate(w), m.get("l_min", 5.0), pm_min,
                                      self.ledger.open_cost("lighter"), self.ledger.open_cost("pm"), self.free["lighter"], self.free["pm"])
@@ -1701,7 +1743,7 @@ class Probe(Paper):
         rate = self.fpm_rate(w)
         asof = self.pm_asof_ms(w)
         r = await self.pv.fak_buy(tok, px, float(q))
-        self.log("pm_order", **base, leg="first", attempt=0, ask=px, pm_asof_ms=asof, sizing=info,
+        self.log("pm_order", **base, leg="first", attempt=0, ask=px, pm_asof_ms=asof, l_rx_ms=self.l_rx_ms(), sizing=info,
                  since_trigger_ms=round((r["t_send"] - t_trig) * 1000, 1) if r.get("t_send") else None,
                  **{k: v for k, v in r.items() if k != "venue"})
         filled = r["status"] == "filled" and r.get("shares", 0) > 0
@@ -1723,8 +1765,8 @@ class Probe(Paper):
         hp = c / sh
         fee = sh * rate * hp * (1 - hp)
         self.spend("pm", c + fee)
-        self.log("pm_fill", **base, leg="first", attempt=0, token=tok, shares=sh, cost=round(c, 6), px=round(hp, 6), fee_usd=round(fee, 6),
-                 fee_rate=rate, order_id=r.get("order_id"), t_send=r.get("t_send"), t_ack=r.get("t_ack"))
+        self.log("pm_fill", **base, leg="first", attempt=0, token=tok, market_id=w.mid, shares=sh, cost=round(c, 6), px=round(hp, 6),
+                 fee_usd=round(fee, 6), fee_rate=rate, order_id=r.get("order_id"), t_send=r.get("t_send"), t_ack=r.get("t_ack"))
         if self.mode == "live" and r.get("order_id"):
             self.spawn(self.log_fees(base, r["order_id"]))
         # ---- Lighter: lock the pair at any price that still locks >= MIN_LOCK
@@ -1790,6 +1832,12 @@ class Probe(Paper):
     def halt(self, reason, **kw):
         self.halted = reason
         kw.setdefault("mode", self.mode)
+        try:  # a halt must outlive the process (an automatic restart would otherwise trade on): it sets the kill switch
+            self.stop_file.parent.mkdir(parents=True, exist_ok=True)
+            self.stop_file.touch()
+            kw["kill_switch_set"] = str(self.stop_file)
+        except OSError as ex:
+            kw["kill_switch_set"] = f"FAILED: {ex!r}"[:200]
         self.log("halt", reason=reason, **kw)
 
     async def execute(self, w, tid, side, lpx, q, tok, info):
@@ -2070,6 +2118,12 @@ class Probe(Paper):
         return out
 
     # ---------- start / stop ----------
+    def record_unrecorded_held(self):
+        for e, sh, cost in self.ledger.unrecorded_held():
+            self.log("unhedged", window=e, mode=self.mode, venue="pm", qty=sh, unwound=0.0, residual_held=sh, loss_usd=0.0, held_cost_usd=cost,
+                     why_residual="found at start: the process stopped between the Polymarket fill and the end of the hedge",
+                     note="held to settlement; counted against MAX_HELD_USD_PER_DAY and the unhedged-share rule")
+
     async def startup_reconcile(self):
         lb = await self.lv.balance()
         lo = await self.lv.open_orders()
@@ -2096,6 +2150,7 @@ class Probe(Paper):
                  leg_order=self.leg_order, test=dict(self.ledger.test), stop_rule=self.ledger.stop_rule(),
                  held_today=round(self.ledger.held_today(), 4), held_cap=MAX_HELD_USD_PER_DAY,
                  pm_wallet_from="env_files" if PM_ENV_FILES else "ssm", pm_api_creds=getattr(self.pv, "creds_source", None))
+        self.record_unrecorded_held()
         if self.mode == "live":
             try:
                 await self.startup_reconcile()
@@ -2337,7 +2392,8 @@ async def pm_selftest(pv, http=None, now=None):
         return dict(out, error=f"{len(before)} open order(s) on the wallet already: not adding one", slug=slug)
     rt = await pv.post_only_roundtrip(toks[names.index("UP")])
     after = await pv.open_orders()
-    out.update(slug=slug, protocol="v2 (Exchange V3)" if v2 else "v1 (CTF)", roundtrip=rt, placed_orders=1 if rt.get("post") else 0,
+    placed = 1 if rt.get("post") else 0 if rt.get("code") else "unknown (the request failed without an answer: look at open_orders_after)"
+    out.update(slug=slug, protocol="v2 (Exchange V3)" if v2 else "v1 (CTF)", roundtrip=rt, placed_orders=placed,
                open_orders_after=len(after), ok=bool(rt.get("ok")) and not after)
     if rt.get("size_matched"):
         out["note"] = f"the 1c bid was hit for {rt['size_matched']} share(s) before the cancel: a position the probe did not log"
@@ -2392,7 +2448,7 @@ def main(argv=None):
         if a.mode == "check":
             lv, pv = build_live(red)
             ledger = Ledger("live")
-            ledger.replay(OUT_LIVE)
+            ledger.replay(a.out or OUT_LIVE)  # the folder the live unit logs to, or the reconcile would not know its legs
             res = asyncio.run(account_check(lv, pv, ledger))
             print(json.dumps(red.obj(res), indent=1, default=str))
             return 0 if res["ok"] else 1
