@@ -91,6 +91,7 @@ def make_probe(tmp_path, lighter=None, pm=None, mode="live", red=None, stop_file
     pr = R.Probe(R.ProbeLog(tmp_path, red), mode, lighter=lighter or FakeL(), pm=pm or FakePM(),
                  stop_file=stop_file or (tmp_path / "STOP"))
     pr.free = {"lighter": 50.0, "pm": 40.0}
+    pr.leg_order = "lighter_first"  # the 11-26 flow these tests were written for; the pm_first tests set it themselves
     pr.l_symbols_fn = lambda mids: {m: None for m in mids}  # no network in tests: unknown symbol (fail closed)
     return pr
 
@@ -2172,3 +2173,393 @@ def test_snapshot_older_than_the_one_applied_is_ignored(tmp_path):
     assert pr.rest["old"] == 1 and pr.rest["ok"] == 1
     pr.on_pm_rest(w, snap(1_100, [(0.20, 310)], [(0.21, 200)]), 80.30, 80.33)  # same venue timestamp: applied, confirms
     assert w.pbook.best()[2] == 310.0 and w.pm_asof == 80.30 and pr.rest_stats()["old"] == 1
+
+
+# ================================================================ pm_first: Polymarket at the trigger, then Lighter
+def pm_first_probe(tmp_path, L=None, PM=None, **kw):
+    pr = make_probe(tmp_path, L, PM, **kw)
+    pr.leg_order = "pm_first"
+    return pr
+
+
+def trig(w, side="a", tid=None, **kw):
+    """The paper's trigger record for make_window's books: a = buy Up on Lighter 0.19 / Down on PM 0.75; b = sell Up
+    on Lighter 0.15 / buy Up on PM 0.26 (b has no edge on those books; tests of b pass their own prices)."""
+    d = dict(id=tid or f"{w.e}-{side}-1", side=side, window=w.e, lighter_px=0.19 if side == "a" else 0.15, lighter_size=500.0,
+             pm_px=0.75 if side == "a" else 0.26, pm_size=500.0)
+    d.update(kw)
+    return d
+
+
+def fire(pr, w, *trigs):
+    async def go():
+        for t in trigs:
+            pr.on_trigger(w, t)
+            await asyncio.gather(*list(pr.tasks))
+    run(go())
+
+
+def test_lighter_limit_is_the_last_price_that_still_locks():
+    pm_unit = 0.75 + 0.05 * 0.75 * 0.25
+    assert R.lighter_limit("a", 0.19, pm_unit) == 0.23  # 1 - 0.23 - 0.759375 - fee 0.0018 = +0.9c; at 0.24 it is -0.1c
+    up_unit = 0.09 + 0.05 * 0.09 * 0.91
+    assert R.lighter_limit("b", 0.15, up_unit) == 0.10  # sell Up down to 0.10: 0.10 - 0.0941 - fee 0.0009 = +0.5c
+    assert R.lighter_limit("a", 0.30, pm_unit) is None  # nothing locks: 1 - 0.30 - 0.759 < 0
+    for side, lpx, unit in (("a", 0.19, pm_unit), ("b", 0.15, up_unit)):
+        lim = R.lighter_limit(side, lpx, unit)
+        lock = lambda L: ((1 - L) if side == "a" else L) - unit - R.fl(L)  # noqa: E731
+        worse = round(lim + 0.01, 2) if side == "a" else round(lim - 0.01, 2)
+        assert lock(lim) >= 0 > lock(worse)
+
+
+def test_pm_first_sizing_and_skip_reasons():
+    ok = dict(side="a", lpx=0.19, lsz=500.0, px=0.75, hsz=500.0, pm_rate=0.05, l_min=5.0, pm_min=5.0, open_l=0.0, open_pm=0.0,
+              free_l=50.0, free_pm=40.0)
+    q, info, why = R.size_pm_first(**ok)
+    assert (q, why) == (5.0, None) and info["lighter_limit"] == 0.23 and info["pm_cost"] == pytest.approx(5 * 0.759375, abs=1e-4)
+    assert info["lighter_cost"] == pytest.approx(5 * (0.23 + R.fl(0.23)), abs=1e-4)  # reserved at the limit, not the quote
+    for change, reason in ((dict(hsz=4.0), "pm_size"), (dict(lsz=4.0), "lighter_size"), (dict(open_pm=27.0), "pm_open_cap"),
+                           (dict(open_l=39.5), "lighter_open_cap"), (dict(free_pm=3.0), "pm_balance"), (dict(free_l=1.0), "lighter_balance"),
+                           (dict(free_pm=None), "pm_balance"), (dict(lpx=0.30), "no_lock")):
+        assert R.size_pm_first(**dict(ok, **change))[2] == reason, change
+    # a 4c Polymarket leg needs 25 shares ($1 minimum); the other leg then costs about $24: over the $10 leg cap
+    q, info, why = R.size_pm_first(**dict(ok, px=0.04, lpx=0.90))
+    assert (q, why, info["q"], info["lighter_limit"]) == (None, "lighter_leg_cost", 25.0, 0.95)
+
+
+def test_pm_first_buys_polymarket_at_the_trigger_price_then_locks_on_lighter(tmp_path):
+    L, PM = FakeL([("filled", 5.0, 0.19)]), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    assert PM.calls == [dict(token="DOWNTOK", price=0.75, size=5.0)]  # the trigger's price: no +3c, no wait
+    assert L.calls == [dict(is_buy_up=True, price=0.23, size=5.0)]  # limit = break-even; it fills at the quote, 0.19
+    (po,) = records(tmp_path, "pm_order")
+    assert po["leg"] == "first" and po["status"] == "filled" and po["since_trigger_ms"] < 200 and po["ask"] == 0.75
+    (pair,) = records(tmp_path, "pair")
+    exp = (1 - 0.19 - 0.75 - R.fl(0.19) - 0.05 * 0.75 * 0.25) * 5
+    assert pair["leg_order"] == "pm_first" and pair["pnl_usd"] == pytest.approx(exp, abs=1e-5) and pair["qty"] == 5.0
+    assert not records(tmp_path, "unhedged") and not records(tmp_path, "skip") and pr.busy is None and pr.halted is None
+    assert pr.ledger.expected() == ({w.mid: 5.0}, {"DOWNTOK": 5.0}) and pr.ledger.test["pairs"] == 1
+    assert pr.free["pm"] == pytest.approx(40 - 5 * 0.759375) and pr.free["lighter"] == pytest.approx(50 - 5 * (0.19 + R.fl(0.19)))
+
+
+def test_pm_first_side_b_sells_up_on_lighter(tmp_path):
+    L, PM = FakeL([("filled", 5.0, 0.61)]), FakePM([("filled", 5.0, 0.55)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr, lbid=0.61, lask=0.63, pbid=0.54, pask=0.55)
+    fire(pr, w, trig(w, "b", lighter_px=0.61, pm_px=0.55))
+    assert PM.calls == [dict(token="UPTOK", price=0.55, size=5.0)]  # buys Up on Polymarket at its ask
+    assert L.calls == [dict(is_buy_up=False, price=0.57, size=5.0)]  # sells Up on Lighter, down to break-even
+    pair = records(tmp_path, "pair")[0]
+    assert pair["pnl_per_share"] == pytest.approx(0.61 - 0.55 - R.fl(0.61) - 0.05 * 0.55 * 0.45, abs=1e-6) and pair["pnl_per_share"] > 0.04
+    assert pr.ledger.expected() == ({w.mid: -5.0}, {"UPTOK": 5.0})
+
+
+def test_pm_first_no_fill_costs_nothing_and_cools_down(tmp_path):
+    L, PM = FakeL(), FakePM([("nofill", 0.0, 0.0), ("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    t = [1000.0]
+    pr.clock = lambda: t[0]
+    w.pm_asof = 1000.0
+    fire(pr, w, trig(w, tid="t1"))
+    assert len(PM.calls) == 1 and not L.calls and pr.busy is None and pr.halted is None
+    assert pr.free == {"lighter": 50.0, "pm": 40.0} and pr.ledger.open_cost("pm") == 0 and pr.ledger.test == dict(
+        attempts=1, fills=0, pairs=0, pair_usd=0.0, pair_sh=0.0, unhedged=0)
+    t[0], w.pm_asof = 1001.0, 1001.0
+    fire(pr, w, trig(w, tid="t2"))  # 1 s later: still cooling down on this side
+    assert len(PM.calls) == 1 and records(tmp_path, "skip")[-1]["reason"] == "pm_cooldown"
+    fire(pr, w, trig(w, "b", tid="t3", pm_px=0.26, lighter_px=0.35))  # the other side is not affected (it just needs a lock)
+    assert len(PM.calls) == 2
+    t[0], w.pm_asof = 1002.1, 1002.1
+    L.results.append(("filled", 5.0, 0.19))
+    PM.results.append(("filled", 5.0, 0.75))
+    fire(pr, w, trig(w, tid="t4"))
+    assert len(PM.calls) == 3
+
+
+def test_pm_first_lighter_quote_gone_holds_the_polymarket_shares(tmp_path, monkeypatch):
+    async def no_pause(s):
+        return None
+    monkeypatch.setattr(R.asyncio, "sleep", no_pause)
+    L, PM = FakeL([("nofill", 0.0, None)] * 3), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    assert len(L.calls) == 3 and all(c["price"] == 0.23 for c in L.calls)  # 1 + 2 retries, never beyond break-even
+    (u,) = records(tmp_path, "unhedged")
+    assert u["venue"] == "pm" and u["residual_held"] == 5.0 and u["held_cost_usd"] == pytest.approx(5 * 0.759375, abs=1e-5)
+    assert not records(tmp_path, "pair") and not records(tmp_path, "unwind") and pr.halted is None and pr.busy is None
+    assert pr.ledger.held_today() == pytest.approx(3.796875) and pr.ledger.test["unhedged"] == 1
+    assert pr.ledger.expected() == ({}, {"DOWNTOK": 5.0})
+
+
+def test_pm_first_partial_lighter_fill_pairs_the_fill_and_holds_the_rest(tmp_path):
+    L, PM = FakeL([("filled", 3.0, 0.19)]), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    fire(pr, make_window(pr), trig(make_window(pr)))
+    assert len(L.calls) == 1  # 2 shares left: below Lighter's 5-share minimum, nothing more can be sent
+    assert records(tmp_path, "pair")[0]["qty"] == 3.0
+    u = records(tmp_path, "unhedged")[0]
+    assert u["residual_held"] == 2.0 and u["why_residual"] == "below Lighter minimum"
+
+
+def test_pm_first_held_cap_stops_new_trades_for_the_day(tmp_path, monkeypatch):
+    async def no_pause(s):
+        return None
+    monkeypatch.setattr(R.asyncio, "sleep", no_pause)
+    L = FakeL([("nofill", 0.0, None)] * 9)
+    PM = FakePM([("filled", 5.0, 0.75)] * 4)
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    for i in range(4):
+        fire(pr, w, trig(w, tid=f"t{i}"))
+    assert len(PM.calls) == 3 and pr.ledger.held_today() == pytest.approx(3 * 3.796875)  # $11.39 >= $10
+    assert records(tmp_path, "skip")[-1]["reason"] == "held_cap"
+    pr2 = pm_first_probe(tmp_path)  # a restart rebuilds it from the log
+    pr2.ledger.replay(tmp_path)
+    assert pr2.gate() == "held_cap"
+
+
+@pytest.mark.parametrize("status,local,reason", [("rejected", False, "pm_rejected"), ("rejected", True, "pm_local_reject"),
+                                                 ("ambiguous", False, "pm_ambiguous")])
+def test_pm_first_refused_or_ambiguous_first_leg_halts_with_nothing_sent_to_lighter(tmp_path, status, local, reason):
+    class BadPM(FakePM):
+        async def fak_buy(self, token, price, size):
+            self.calls.append(1)
+            return dict(venue="pm", status=status, local=local, shares=0.0, cost=0.0, reason="invalid POLY_1271 signature", t_send=time.time())
+    L = FakeL()
+    pr = pm_first_probe(tmp_path, L, BadPM())
+    w = make_window(pr)
+    fire(pr, w, trig(w, tid="t1"), trig(w, tid="t2"))
+    assert pr.halted == reason and not L.calls and len(pr.pv.calls) == 1
+    assert records(tmp_path, "skip")[-1]["reason"] == "halted" and pr.ledger.test["attempts"] == 0
+
+
+def test_pm_first_lighter_ambiguous_after_a_polymarket_fill_halts(tmp_path):
+    L, PM = FakeL([("ambiguous", 0.0, None)]), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    fire(pr, make_window(pr), trig(make_window(pr)))
+    h = records(tmp_path, "halt")[0]
+    assert pr.halted == "lighter_ambiguous" and h["pm_shares"] == 5.0 and pr.busy is not None
+    assert pr.ledger.expected()[1] == {"DOWNTOK": 5.0}  # the open Polymarket leg is in the ledger for the next reconcile
+
+
+def test_pm_first_lighter_refusal_holds_then_halts(tmp_path):
+    class Rej(FakeL):
+        async def ioc(self, w, is_buy_up, price, size):
+            self.calls.append(1)
+            return dict(venue="lighter", status="rejected", local=False, filled=0.0, reason="21120: not enough margin", coid=1)
+    pr = pm_first_probe(tmp_path, Rej(), FakePM([("filled", 5.0, 0.75)]))
+    fire(pr, make_window(pr), trig(make_window(pr)))
+    assert len(pr.lv.calls) == 1 and records(tmp_path, "unhedged")[0]["why_residual"] == "lighter_rejected"
+    assert pr.halted == "lighter_rejected" and "margin" in records(tmp_path, "halt")[0]["error"]
+
+
+@pytest.mark.parametrize("setup,reason", [
+    (lambda pr, w: setattr(w, "pm_asof", pr.clock() - 0.6), "pm_unconfirmed"),
+    (lambda pr, w: setattr(w, "pm_asof", 0.0), "pm_unconfirmed"),
+    (lambda pr, w: pr.meta[w.e].pop("pm_v2"), "meta_not_ready"),
+    (lambda pr, w: pr.stop_file.touch(), "kill_switch"),
+    (lambda pr, w: setattr(pr.pv, "healthy", False), "pm_http_down"),
+    (lambda pr, w: setattr(pr, "busy", "other"), "busy"),
+    (lambda pr, w: setattr(pr, "reconcile_failed", ["x"]), "reconcile_fail"),
+])
+def test_pm_first_refusals_at_the_trigger_send_nothing(tmp_path, setup, reason):
+    L, PM = FakeL(), FakePM()
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    setup(pr, w)
+    fire(pr, w, trig(w))
+    assert not PM.calls and not L.calls and records(tmp_path, "skip")[0]["reason"] == reason
+
+
+def test_pm_first_needs_the_size_displayed_on_polymarket_at_the_trigger_price(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    w = make_window(pr)
+    fire(pr, w, trig(w, pm_size=4.0))
+    assert not pr.pv.calls and records(tmp_path, "skip")[0]["reason"] == "pm_size"
+
+
+def test_pm_first_trigger_record_starts_the_trade_without_the_500ms_wait(tmp_path, monkeypatch):
+    L, PM = FakeL([("filled", 5.0, 0.19)]), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    loop = StepLoop()
+    monkeypatch.setattr(P.asyncio, "get_running_loop", lambda: loop)
+    pr.clock = lambda: loop.now
+    t0 = w.e + 100.0
+    loop.now = t0
+    fresh(w, t0)
+    pr.evaluate(w, t0, "lighter")
+    (tr,) = records(tmp_path, "trigger")
+    loop.run_until(t0 + 0.001)
+    assert len(loop.spawned) == 1 and pr.busy == tr["id"]  # decided in the same instant as the trigger
+    loop.run_until(t0 + 2, before=lambda t, fn: fresh(w, t))
+    (p,) = records(tmp_path, "persist")
+    assert p["decides"] is False and p["ok"] is True and not records(tmp_path, "skip")  # +250 ms: measurement only
+    assert [c["displayed"] for c in records(tmp_path, "check") if c["at_ms"] == 500] == [True]
+    assert len(loop.spawned) == 1  # the paper's +500 ms "fill" starts nothing under pm_first
+    kinds = [r["kind"] for r in records(tmp_path)]
+    assert kinds.index("trigger") < kinds.index("persist")
+    for c in loop.spawned:
+        c.close()
+
+
+def test_pm_first_skip_is_written_after_its_trigger(tmp_path, monkeypatch):
+    pr = pm_first_probe(tmp_path)
+    w = make_window(pr)
+    loop = StepLoop()
+    monkeypatch.setattr(P.asyncio, "get_running_loop", lambda: loop)
+    pr.clock = lambda: loop.now
+    loop.now = w.e + 100.0
+    fresh(w, loop.now)
+    w.pm_asof = 0.0
+    pr.evaluate(w, loop.now, "lighter")
+    loop.run_until(loop.now + 0.001)
+    kinds = [r["kind"] for r in records(tmp_path)]
+    assert kinds == ["trigger", "skip"] and records(tmp_path, "skip")[0]["reason"] == "pm_unconfirmed" and not loop.spawned
+
+
+# ---------------------------------------------------------------- the test's stop rules
+def led(*recs):
+    g = R.Ledger("live")
+    for kind, r in recs:
+        g.apply(kind, dict(r, mode="live", t_local=time.time()))
+    return g
+
+
+def attempts(n, filled):
+    return [("pm_order", dict(leg="first", status="filled" if i < filled else "nofill")) for i in range(n)]
+
+
+def pairs(n, usd):
+    return [("pair", dict(leg_order="pm_first", window=1, realised_usd=usd, qty=5.0)) for _ in range(n)]
+
+
+def test_stop_rule_fill_rate_after_50_attempts():
+    assert led(*attempts(49, 0)).stop_rule() is None  # not judged before 50
+    assert led(*attempts(50, 4)).stop_rule() == "fill_rate"  # 8%
+    assert led(*attempts(50, 5)).stop_rule() is None  # 10%
+    assert led(*attempts(200, 19)).stop_rule() == "fill_rate"
+
+
+def test_stop_rule_pairs_negative_after_20_pairs():
+    assert led(*pairs(19, -0.1)).stop_rule() is None
+    assert led(*pairs(20, -0.01)).stop_rule() == "pairs_negative"
+    assert led(*pairs(19, -0.1), *pairs(1, 2.0)).stop_rule() is None
+
+
+def test_stop_rule_unhedged_share_after_20_fills():
+    un = lambda n: [("unhedged", dict(venue="pm", held_cost_usd=3.8))] * n  # noqa: E731
+    assert led(*attempts(19, 19), *un(5)).stop_rule() is None
+    assert led(*attempts(20, 20), *un(2)).stop_rule() is None  # exactly 10%
+    assert led(*attempts(20, 20), *un(3)).stop_rule() == "unhedged_share"
+
+
+def test_stop_rules_ignore_the_november_flow_and_other_modes():
+    g = led(("pair", dict(window=1, realised_usd=-5.0, qty=5.0)), ("unhedged", dict(qty=5.0, loss_usd=0.3)),
+            ("pm_order", dict(attempt=0, status="nofill")))  # no leg / leg_order / venue markers: the 11-26 records
+    assert g.test == dict(attempts=0, fills=0, pairs=0, pair_usd=0.0, pair_sh=0.0, unhedged=0)
+    d = R.Ledger("live")
+    for kind, r in attempts(60, 0):
+        d.apply(kind, dict(r, mode="dry", t_local=time.time()))
+    assert d.stop_rule() is None
+
+
+def test_stop_rule_blocks_new_trades_logs_once_and_survives_a_restart(tmp_path):
+    PM = FakePM([("nofill", 0.0, 0.0)] * 60)
+    pr = pm_first_probe(tmp_path, FakeL(), PM)
+    w = make_window(pr)
+    t = [1000.0]
+    pr.clock = lambda: t[0]
+    for i in range(55):
+        t[0] += 3.0
+        w.pm_asof = t[0]
+        fire(pr, w, trig(w, tid=f"t{i}"))
+    assert len(PM.calls) == 50 and [s["reason"] for s in records(tmp_path, "skip")] == ["stop_rule"] * 5
+    (sr,) = records(tmp_path, "stop_rule")
+    assert sr["reason"] == "fill_rate" and sr["attempts"] == 50 and sr["fills"] == 0
+    pr2 = pm_first_probe(tmp_path)
+    pr2.ledger.replay(tmp_path)
+    assert pr2.gate() == "stop_rule"
+
+
+def test_held_polymarket_shares_are_realised_at_settlement(tmp_path, monkeypatch):
+    async def no_pause(s):
+        return None
+    monkeypatch.setattr(R.asyncio, "sleep", no_pause)
+    pr = pm_first_probe(tmp_path, FakeL([("nofill", 0.0, None)] * 3), FakePM([("filled", 5.0, 0.75)]))
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    run(pr.probe_settle(w, dict(window=w.e, pm_winner="DOWN", lighter_outcome=["1", "settled"])))
+    s = records(tmp_path, "probe_settle")[0]
+    assert s["payout_usd"] == 5.0 and s["realised_usd"] == pytest.approx(5 - 5 * 0.759375, abs=1e-5)  # the Down shares won
+    assert pr.ledger.realised_today() == pytest.approx(1.203125, abs=1e-5) and pr.ledger.open_cost("pm") == 0
+
+
+def test_mark_records_the_bought_token_against_the_later_book(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    w = make_window(pr, pbid=0.30, pask=0.31)  # Up 0.30 / 0.31 -> Down 0.69 / 0.70
+    pr.clock = lambda: w.e + 100.0
+    pr.mark(w, "t1", "a", "DOWNTOK", 0.75, True, 5)
+    pr.mark(w, "t1", "b", "UPTOK", 0.26, False, 5)
+    m1, m2 = records(tmp_path, "mark")
+    assert (m1["token_bid"], m1["token_ask"], m1["vs_mid_c"], m1["filled"]) == (0.69, 0.70, -5.5, True)
+    assert (m2["token_bid"], m2["token_ask"], m2["vs_mid_c"], m2["filled"]) == (0.30, 0.31, 4.5, False)
+    w.pbook.clear()
+    pr.mark(w, "t1", "a", "DOWNTOK", 0.75, True, 30)
+    assert len(records(tmp_path, "mark")) == 2
+
+
+def test_pm_keepalive_marks_unhealthy_and_rebuilds_the_connection(monkeypatch):
+    import types
+
+    monkeypatch.setattr(R, "PM_KEEPALIVE_S", 0.01)
+    seq, resets = iter([None, RuntimeError("timeout"), RuntimeError("timeout"), None]), []
+    seen = []
+
+    def get_ok():
+        try:
+            v = next(seq)
+        except StopIteration:
+            stop.set()
+            return
+        if v:
+            raise v
+
+    pv = bare_pm_live(types.SimpleNamespace(get_ok=get_ok))
+    pv.rd3 = types.SimpleNamespace(reset_http=lambda: resets.append(1))
+    stop = None
+
+    async def go():
+        nonlocal stop
+        stop = asyncio.Event()
+        t = asyncio.get_running_loop().create_task(pv.keepalive(stop))
+        while not stop.is_set():
+            seen.append(pv.healthy)
+            await asyncio.sleep(0.002)
+        await t
+    run(go())
+    assert False in seen and pv.healthy is True and resets == [1]  # two failures in a row -> one new connection pool
+
+
+def test_main_puts_the_kill_switch_in_the_output_folder(tmp_path, monkeypatch):
+    made = {}
+
+    class StubProbe:
+        def __init__(self, log, mode, stop_at, lighter=None, pm=None, stop_file=None):
+            made.update(mode=mode, stop_file=stop_file)
+
+        async def run(self):
+            return None
+    monkeypatch.setattr(R, "Probe", StubProbe)
+    R.main(["--mode", "dry", "--out", str(tmp_path / "live")])
+    assert made == dict(mode="dry", stop_file=tmp_path / "live" / "STOP")
+
+
+def test_default_leg_order_is_pm_first_and_limits_are_the_agreed_ones(tmp_path):
+    assert R.LEG_ORDER == "pm_first" and R.Probe(R.ProbeLog(tmp_path, R.Redactor()), "dry").leg_order == "pm_first"
+    assert (R.STOP_MIN_ATTEMPTS, R.STOP_MIN_FILL_RATE, R.STOP_MIN_PAIRS, R.STOP_MIN_FILLS, R.STOP_MAX_UNHEDGED) == (50, 0.10, 20, 20, 0.10)
+    assert (R.MIN_LOCK, R.MAX_HELD_USD_PER_DAY, R.DAILY_LOSS_CAP_USD, R.MAX_LEG_COST_USD) == (0.0, 10.0, 10.0, 10.0)

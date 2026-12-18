@@ -1,0 +1,29 @@
+[Unit]
+Description=lp-arb LIVE test, BTC 15m Polymarket-first x Lighter (5-share clips; limits and stop rules in lp_arb/probe.py)
+Documentation=file:///home/ubuntu/lp-arb/live-code/docs/probe.md
+After=network-online.target
+Wants=network-online.target
+# give up after 3 failed starts in 10 min (e.g. pinned reused code changed, secrets unreadable)
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/lp-arb/live-code
+Environment=PYTHONUNBUFFERED=1
+# Polymarket wallet = the Octopus wallet, read from Octopus's own env files in the order its units apply them (a later
+# file overrides). Only POLY_PK/PK, POLY_FUNDER_ADDRESS, POLY_SIG_TYPE and CLOB_API_* are read (lp_arb/probe.py).
+# Octopus and poly-maker must not trade on this wallet while this runs.
+Environment=LPARB_PM_ENV_FILES=/home/ubuntu/up_down_research/copypants/.env:/home/ubuntu/.env
+# Its own log folder: the test's stop rules count this folder only. Kill switch: /home/ubuntu/lp-arb/live/STOP
+ExecStart=/home/ubuntu/lp-arb/probe-venv/bin/python /home/ubuntu/lp-arb/live-code/lp_arb/probe.py --mode live --out /home/ubuntu/lp-arb/live
+Restart=on-failure
+RestartSec=30
+# SIGTERM: stop opening, let a pair in progress finish (<= 15 s), then exit
+TimeoutStopSec=30
+MemoryMax=400M
+CPUQuota=25%
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

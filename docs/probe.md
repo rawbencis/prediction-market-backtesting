@@ -7,7 +7,61 @@ itself well before either could matter.
 ## 2026-12-18: changes for the venue as it is now (read this first)
 
 The probe was built on 2026-11-26. Since then Polymarket moved BTC 15m to Protocol V2 (12-01) and to the NEX engine
-(12-14). Four things changed in `lp_arb/probe.py`; the trigger (`paper.py`) is untouched.
+(12-14), and the 11-26/27 live run was read. Five things changed in `lp_arb/probe.py`; the trigger (`paper.py`) is
+untouched.
+
+**0. Leg order: Polymarket first (`LEG_ORDER = "pm_first"`).**
+
+What the live run of 11-26 to 11-27 09:10 UTC showed (Lighter first, hedge on Polymarket; `~/lp-arb/probe/*.jsonl`):
+
+| | value |
+|---|---|
+| Lighter fills / hedged pairs / unhedged | 109 / 84 / 25 (23% of fills) |
+| pairs | -1.95 c/share on 431 shares; 21 of 84 positive |
+| $: pairs / unwinds / settlement of held leftovers / total | -8.40 / -5.57 / +7.53 / -6.44 |
+| trigger -> hedge sent | 833 ms (501 ms designed wait + 330 ms Lighter confirmation); answer after a median 429 ms more |
+| Polymarket ask when the hedge left, minus the trigger's price | median +4.0c, mean +4.7c (edge at the trigger: median 5.2c) |
+| first hedge attempt filled | 50 of 109 |
+| the same pairs if the hedge had filled at the trigger price | +8.6 c/share |
+| Lighter quote still there 500 ms after the trigger | 109 fills of 131 entries (83%) |
+
+Polymarket was the side that moved; Lighter stayed. So the order is reversed and the waits are gone:
+
+1. At the trigger (next loop turn after the paper's `trigger` record), the gates: halted, reconcile, kill switch, daily
+   loss cap, the test's stop rule, held cap, busy, meta, **Polymarket book confirmed by a snapshot requested <= 500 ms
+   ago**, Polymarket connection healthy, no-fill cool-down, sizing. A refusal is a `skip`.
+2. **Polymarket FAK BUY at the trigger's price**, q shares, no chase, no retry (`pm_order` with `leg: "first"`,
+   `since_trigger_ms`). No fill: nothing happened, nothing is owed; that side of that window waits 2 s.
+3. On a fill of f shares: **Lighter IOC for f** with the limit at the worst price that still locks >= 0 after both
+   fees (`lighter_limit`; the IOC fills at book prices, so the limit costs nothing while the quote is there). Up to 3
+   attempts in 2 s at that same limit (`l_order` with `purpose: "hedge"`).
+4. What Lighter did not fill is **held to settlement** (`unhedged` with `venue: "pm"`, `held_cost_usd`). There is no
+   Polymarket sell path. Held cost is capped at $10 per UTC day (`held_cap`).
+5. A Polymarket order that is refused (not a lost race) or ambiguous: `halt`, with nothing sent to Lighter. A Lighter
+   order that is ambiguous or refused after the Polymarket fill: `halt`, the Polymarket leg stays in the ledger.
+
+The paper's +100/+300/+500 ms checks and the +250 ms `persist` record are still logged (`decides: false`) but decide
+nothing. The 11-26 flow is still in the file (`LEG_ORDER = "lighter_first"`) and tested; it is not used.
+
+**Stop rules, fixed before the first order** (counted over the live records of `--out`, so they survive a restart; when
+one trips the probe logs `stop_rule` once and opens nothing more, `skip` reason `stop_rule`):
+
+| rule | trips when |
+|---|---|
+| `fill_rate` | after 50 Polymarket attempts, fewer than 10% filled |
+| `pairs_negative` | after 20 pairs, the pairs' locked P&L is below 0 |
+| `unhedged_share` | after 20 Polymarket fills, more than 10% of them were left unhedged |
+
+**The unhedged what-if.** After every Polymarket attempt, filled or not, a `mark` record 1, 5 and 30 s later holds the
+bought token's bid/ask (`vs_mid_c` = its mid minus the price paid) and the Lighter book. With the window's outcome this
+gives what the Polymarket leg alone was worth. Any directional variant (not hedging, hedging later, resting the hedge
+on Lighter) is decided from these records, not before.
+
+**Other changes that came with it:** a keep-alive GET every 2 s keeps the CLOB connection hot (a cold HTTP/2 connection
+costs several round trips; two failures in a row rebuild it; while it fails, `skip` reason `pm_http_down`). The kill
+switch is `STOP` in the `--out` folder. The unit is `deploy/lp-arb-live.service`, logging to `/home/ubuntu/lp-arb/live`,
+so the stop rules do not count November's records. The dry mode's Polymarket fill is still "the quote was in our book
+100 ms later", which the November run showed is not a fill model: a dry run tests plumbing and timing, not edge.
 
 **1. Hedge orders are signed for the market's protocol.** Markets created from 2026-12-01 19:00 UTC have Gamma
 `version: "v2"` and their orders must be signed for Exchange V3. `py_clob_client_v2` does that when the id is passed as
@@ -67,8 +121,7 @@ type and V3 signing on this market before a hedge depends on it. It refuses if t
 It writes no log. If the 1c bid is hit before the cancel (possible only when Up trades at 1c), it says so: that
 position is not in the probe's log and would block a live start until the window settles.
 
-**What did not change:** the trigger, the +250 ms persistence filter, sizes and dollar limits, the Lighter leg, the
-hedge chase (ask + 3c, 1 + 3 attempts in 2 s), the unwind, the ledger, redaction, the pins (Stat_Arb @b7ef8d3,
+**What did not change:** the trigger, clip size and dollar limits, the ledger, redaction, the pins (Stat_Arb @b7ef8d3,
 rd3_live.py @5c81bb8: the functions used are identical at the head of `research/rd3-live`), SDK versions.
 
 **Venue facts since 11-26 that the older sections below get wrong:**
@@ -79,6 +132,10 @@ rd3_live.py @5c81bb8: the functions used are identical at the head of `research/
 - `associate_trades` is deprecated on order responses (12-14): the `fees` record may be empty, and a fill resolved by
   polling is costed at the limit price (`cost_est`), which overstates the cost.
 - The `hash` field of market messages becomes an empty string on 2026-12-29. The probe does not use it.
+
+**Unit and folders for this test:** `deploy/lp-arb-live.service`; code in `/home/ubuntu/lp-arb/live-code` (a worktree at
+the reviewed commit); log and `STOP` in `/home/ubuntu/lp-arb/live`; dry logs in `/home/ubuntu/lp-arb/probe-dry` unless
+`--out` says otherwise.
 
 **Order of work before live:** `--mode dry` for at least an hour (read `pm_rest`, the share of `pm_unconfirmed`, and
 `late_ms` on `check` records) -> `--mode check` -> `--mode pmtest` -> live. Commands are in the runbook below.
@@ -168,7 +225,9 @@ the live ledger.
 | hedge chase | ask + 3¢, cap 0.99, 1 + 3 attempts within 2 s |
 | persistence | edge after fees ≥ 4¢ at +250 ms, else `not_persistent` |
 | Polymarket book confirmed | a `/book` snapshot requested ≤ 500 ms ago at the trigger, at +250 ms and at the send, else `pm_unconfirmed` (always enforced) |
-| refused hedge order | no retry, unwind, `halt` `pm_rejected` |
+| refused Polymarket order | `halt` `pm_rejected` (pm_first: nothing else was sent) |
+| Polymarket shares left unhedged (pm_first) | held to settlement; $10 of cost per UTC day, then `held_cap` |
+| the test's stop rules (pm_first) | `fill_rate`, `pairs_negative`, `unhedged_share`: see "2026-12-18" |
 | stale book | PM age or lag ≤ 300 ms, Lighter ≤ 100 ms, at the trigger and at +250 ms; **logged only** (`STALE_GUARD = "log"`); `"skip"` makes it a `stale_pm` / `stale_lighter` skip |
 
 "Realised" counts these when they happen:

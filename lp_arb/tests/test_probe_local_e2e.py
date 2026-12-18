@@ -2,11 +2,12 @@
 polls on real connections and threads, the paper trigger, the simulated pair, and the confirmation gate.
 
 Three phases, timed from the start of the run:
-  A  0.0 - 3.5 s  /book and the socket agree: Up 0.25 / 0.26 against a Lighter ask of 0.19 -> one trigger, one pair
+  A  0.0 - 3.5 s  /book and the socket agree: Up 0.25 / 0.26 against a Lighter ask of 0.19 -> one trigger; at once a
+                  Polymarket BUY of Down at 0.75 (simulated fill), then the Lighter IOC -> one pair
   B  3.5 - 8.0 s  the venue moved (/book: 0.20 / 0.21, no edge) but the socket keeps delivering OLD events that say 0.25
                   (the post-NEX lagging feed) -> those are dropped, so no trigger at all
-  C  8.0 - 12 s   /book stops answering; the socket delivers NEW events that say 0.25 -> the trigger fires on a book no
-                  snapshot stands behind -> `pm_unconfirmed`, no order
+  C  8.0 - 12 s   /book stops answering; from 8.8 s the socket delivers NEW events that say 0.25 -> the trigger fires on
+                  a book no snapshot stands behind -> `pm_unconfirmed`, no order
 """
 
 import asyncio
@@ -22,7 +23,7 @@ from lp_arb import paper as P
 from lp_arb import probe as R
 
 MID, UP, DOWN = 13555, "UPTOK", "DOWNTOK"
-A_END, B_END, RUN_S = 3.5, 8.0, 12.0
+A_END, B_END, C_WS, RUN_S = 3.5, 8.0, 8.8, 12.0
 
 
 def records(root, kind):
@@ -99,7 +100,7 @@ def test_dry_probe_end_to_end_on_local_venues(tmp_path, monkeypatch):
         while True:
             await asyncio.sleep(0.1)
             ph = phase()
-            if ph == "A":
+            if ph == "A" or ph == "C" and time.time() - t0 < C_WS:
                 continue
             ts = old if ph == "B" else int(time.time() * 1000)  # B: the feed is seconds behind; C: it is current
             ch = [("BUY", "0.25", "500"), ("SELL", "0.21", "0"), ("SELL", "0.26", "500")]  # "the book is 0.25 / 0.26"
@@ -142,22 +143,29 @@ def test_dry_probe_end_to_end_on_local_venues(tmp_path, monkeypatch):
     in_c = [r for r in trig if rel(r) >= B_END]
     assert in_a and in_a[0]["side"] == "a" and in_a[0]["edge"] > 0.04
 
-    # A: confirmed at the trigger and at +250 ms, executed in simulation, hedged at the Down ask
+    # A: confirmed at the trigger; Polymarket first, at the trigger price, without the paper's 500 ms wait; then Lighter
     pa = next(p for p in records(tmp_path, "persist") if p["id"] == in_a[0]["id"])
-    assert pa["pm_confirmed"] is True and pa["ok"] is True
-    assert 0 <= pa["ages"]["trigger"]["pm"]["asof_ms"] <= 500 and 0 <= pa["ages"]["at_250"]["pm"]["asof_ms"] <= 500
+    assert pa["pm_confirmed"] is True and pa["decides"] is False
+    assert 0 <= pa["ages"]["trigger"]["pm"]["asof_ms"] <= 500
+    (po,) = records(tmp_path, "pm_order")
+    assert po["id"] == in_a[0]["id"] and po["leg"] == "first" and po["limit"] == 0.75 and po["status"] == "filled"
+    assert po["since_trigger_ms"] < 100 and 0 <= po["pm_asof_ms"] <= 500
+    (lo,) = records(tmp_path, "l_order")
+    assert lo["purpose"] == "hedge" and lo["limit"] == 0.23 and lo["t_send"] > po["t_send"]  # break-even limit, sent second
     (pair,) = records(tmp_path, "pair")
-    assert pair["id"] == in_a[0]["id"] and pair["mode"] == "dry" and pair["qty"] == 5.0
+    assert pair["id"] == in_a[0]["id"] and pair["mode"] == "dry" and pair["qty"] == 5.0 and pair["leg_order"] == "pm_first"
     assert pair["lighter_px"] == 0.19 and pair["pm_px"] == 0.75 and pair["pnl_per_share"] > 0.04
+    marks = [m for m in records(tmp_path, "mark") if m["id"] == in_a[0]["id"]]
+    assert [m["at_s"] for m in marks] == [1, 5] and marks[0]["filled"] is True and marks[0]["vs_mid_c"] == -0.5  # bought at the ask: Down 0.74 / 0.75
+    assert marks[1]["vs_mid_c"] == 4.5  # by then the venue's book is Up 0.20 / 0.21 -> Down 0.79 / 0.80
 
     # B: the venue's book (0.20) is what the probe holds; the socket's old 0.25 never comes back -> no trigger
     assert not in_b, in_b
     # C: the socket alone rebuilds the edge; no snapshot stands behind it -> refused, nothing sent
     assert in_c, [round(rel(r), 2) for r in trig]
     skips = {s["id"]: s for s in records(tmp_path, "skip")}
-    for r in in_c:  # at the trigger, at +250 ms or at the send, whichever comes first after the last snapshot ages out
-        assert skips[r["id"]]["reason"] == "pm_unconfirmed" and skips[r["id"]]["at"] in ("trigger", "at_250", "send"), skips[r["id"]]
-    assert len(records(tmp_path, "l_order")) == 1 and len(records(tmp_path, "pm_order")) == 1
+    for r in in_c:
+        assert skips[r["id"]]["reason"] == "pm_unconfirmed" and skips[r["id"]]["at"] == "trigger" and skips[r["id"]]["asof_ms"] > 500
 
     # the polls: two keep-alive connections, about ten snapshots a second while the venue answers; dropped late events
     live = [t for t, _ in book_hits if 0.5 < t < B_END]
