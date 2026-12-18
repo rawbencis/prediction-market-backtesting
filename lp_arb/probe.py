@@ -21,14 +21,25 @@ Staleness (same moments): at the trigger or at +250 ms, a PM book older than 300
 with > 300 ms lag -> `stale_pm`; Lighter, 100 ms -> `stale_lighter`. The ages and the reason are in every `persist`
 record. STALE_GUARD = "log" (default) only logs them; "skip" also skips the trigger (checked before the edge).
 
+Since 2026-12-18 (post-NEX venue; docs/probe.md "2026-12-18"):
+  - The Polymarket book is a GET /book snapshot about every 100 ms with the socket's newer events replayed on top. A
+    trigger trades only if a snapshot requested <= 500 ms ago stands behind the book at the trigger, at +250 ms and at
+    the send; otherwise `skip` reason `pm_unconfirmed`. Always enforced, independent of STALE_GUARD.
+  - Hedge orders are signed per market protocol (Gamma `version`): Protocol V2 -> position_id -> Exchange V3. Unknown
+    protocol -> the window is not traded. Each window's hedge order is built and signed (never sent) at its start.
+  - A hedge order the venue refuses (not a lost race) is not retried: unwind, then `halt` reason `pm_rejected`.
+  - The Polymarket wallet can come from env files (LPARB_PM_ENV_FILES) instead of SSM.
+
 Modes:
   dry  (default) real market data, simulated fills against the live books, NO credentials loaded, never calls SSM
   live loads 6 parameters from SSM (ap-northeast-1, instance role) at start, keeps them in memory only, redacts them
        from every log line, exception and stderr write; reconciles both accounts before trading
   check loads SSM and builds both clients exactly as live (pins, redaction, authentication), then prints balances,
        positions, open orders, Lighter account type/tier, whether the BTC 15m market is tradable, the Polymarket client
-       version and USDC allowance, and what the live start-up reconcile would say. Places and cancels nothing; writes
-       no log; exit 0 = ok, 1 = problems listed.
+       version, the market's protocol and the allowance of the exchange it is signed for, and what the live start-up
+       reconcile would say. Places and cancels nothing; writes no log; exit 0 = ok, 1 = problems listed.
+  pmtest places ONE post-only 1c bid (5 shares, $0.05) on the current BTC 15m Up token and cancels it: the only way to
+       prove the wallet's order signature on this market before a hedge depends on it. Writes no log.
 
 Records (OUT/YYYY-MM-DD.jsonl, UTC): the paper trader's kinds and ids unchanged (start, window, trigger, check,
 hedge = the paper model's hedge, settle = the paper settle, health, error), plus: meta, skip, l_order, l_fill,
@@ -46,7 +57,9 @@ Facts behind the numbers (sources in docs/probe.md):
 import argparse
 import asyncio
 import collections
+import concurrent.futures
 import hashlib
+import http.client
 import importlib.util
 import json
 import math
@@ -79,6 +92,16 @@ PERSIST_MS = 250  # persistence check: +250 ms after the trigger, re-price the p
 PERSIST_MIN_EDGE = 0.04  # edge after fees still < this at +250 ms -> skip `not_persistent` (brief 2026-11-26)
 STALE_PM_MS = 300  # at the trigger or at +250 ms: PM book age (local now - exchange ts of its last update) or lag > this -> stale_pm
 STALE_L_MS = 100  # same for the Lighter book -> stale_lighter
+# Polymarket book confirmation (2026-12-18). Since NEX (12-14) the public market socket runs hundreds of ms to seconds
+# behind the engine when the market moves (R-D3 FINDINGS, Tokyo/Dublin lag probes), while GET /book stays fresh. So the
+# probe also polls GET /book and only trades on a Polymarket book that a snapshot REQUESTED no more than PM_ASOF_MAX_MS
+# ago has confirmed. The bound uses our own send time, not the venue's timestamp: no clock or field semantics involved.
+PM_ASOF_MAX_MS = 500  # checked at the trigger, at +250 ms and when the Lighter order would be sent -> skip `pm_unconfirmed`
+PM_REST_PERIOD_S = 0.2  # per connection
+PM_REST_CONNS = 2  # staggered: a snapshot about every 100 ms (10 requests/s; the /book limit is 1,500 per 10 s)
+PM_REST_TIMEOUT_S = 2.0
+PM_REST_HOST = "clob.polymarket.com"
+WS_BUF_S = 3.0  # socket events kept per window, replayed on top of each snapshot when newer than it
 STALE_GUARD = "log"  # "log": compute and log the ages and the stale reason on every trigger, never skip for it (default)
 #                      "skip": a stale trigger is skipped (`skip` reason stale_pm / stale_lighter)
 assert STALE_GUARD in ("log", "skip"), STALE_GUARD
@@ -91,7 +114,13 @@ STOP_FILE = Path.home() / "lp-arb" / "probe" / "STOP"  # kill switch: open nothi
 # ======================= venue / environment =======================
 OUT_LIVE = Path.home() / "lp-arb" / "probe"
 OUT_DRY = Path.home() / "lp-arb" / "probe-dry"  # dry fills never share a ledger with live ones
-SSM_REGION = "ap-northeast-1"
+SSM_REGION = os.environ.get("LPARB_SSM_REGION", "ap-northeast-1")
+# Polymarket wallet from env files instead of SSM (2026-12-18: the Octopus wallet, whose key lives in Octopus's own env
+# files on the box). Colon-separated paths, a later file overrides an earlier one (the order systemd applies them).
+# Only the keys below are read; nothing else in those files enters this process. Unset -> SSM as before.
+PM_ENV_FILES = [x for x in os.environ.get("LPARB_PM_ENV_FILES", "").split(":") if x]
+PM_ENV_KEYS = ("POLY_PK", "PK", "POLY_FUNDER_ADDRESS", "POLY_SIG_TYPE", "CLOB_API_KEY", "CLOB_API_SECRET", "CLOB_API_PASSPHRASE")
+PUSD_MAX_ONLY_FROM = 1798556400  # 2026-12-29 15:00 UTC: Polymarket rejects orders from wallets with a partial pUSD allowance
 SSM = {
     "L_ACCOUNT_INDEX": "/lparb/probe/lighter/ACCOUNT_INDEX",
     "L_API_KEY_INDEX": "/lparb/probe/lighter/API_KEY_INDEX",
@@ -516,17 +545,110 @@ def lighter_symbols(mids, http=None):
 
 
 # ======================= secrets / reused code (live only) =======================
-def load_secrets(client=None):
-    """SSM -> {logical name: value}. Values never leave memory; names only in errors."""
+def read_env_keys(paths, keys=PM_ENV_KEYS):
+    """KEY=value lines of the given files, only the named keys, a later file overriding an earlier one. Values stay in
+    memory; a missing file is an error (a wrong path must not silently fall back to another wallet)."""
+    out = {}
+    for path in paths:
+        with open(path) as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                k = k.strip()
+                if k.startswith("export "):
+                    k = k[7:].strip()
+                v = v.strip()
+                if len(v) >= 2 and v[0] == v[-1] and v[0] in "'\"":
+                    v = v[1:-1]
+                if k in keys:
+                    out[k] = v
+    return out
+
+
+def load_secrets(client=None, pm_env_files=None):
+    """SSM -> {logical name: value}. Values never leave memory; names only in errors. With PM env files (LPARB_PM_ENV_FILES)
+    the three Polymarket values come from those files and only the Lighter parameters are read from SSM."""
+    files = PM_ENV_FILES if pm_env_files is None else list(pm_env_files)
+    names = {k: n for k, n in SSM.items() if not (files and k.startswith("PM_"))}
     if client is None:
         import boto3
 
         client = boto3.client("ssm", region_name=SSM_REGION)
-    r = client.get_parameters(Names=list(SSM.values()), WithDecryption=True)
+    r = client.get_parameters(Names=list(names.values()), WithDecryption=True)
     if r.get("InvalidParameters"):
         raise RuntimeError(f"missing SSM parameters: {sorted(r['InvalidParameters'])}")
     by = {p["Name"]: p["Value"] for p in r["Parameters"]}
-    return {k: by[n] for k, n in SSM.items()}
+    sec = {k: by[n] for k, n in names.items()}
+    if files:
+        env = read_env_keys(files)
+        pk, st = env.get("POLY_PK") or env.get("PK"), env.get("POLY_SIG_TYPE")
+        if not pk or not st:
+            raise RuntimeError("LPARB_PM_ENV_FILES: POLY_PK (or PK) and POLY_SIG_TYPE must both be set in those files")
+        sec.update(PM_PRIVATE_KEY=pk, PM_SIGNATURE_TYPE=st, PM_FUNDER=env.get("POLY_FUNDER_ADDRESS", ""))
+        if env.get("CLOB_API_KEY") and env.get("CLOB_API_SECRET") and env.get("CLOB_API_PASSPHRASE"):
+            # the wallet's existing API key: use it as it is, derive or create nothing on that account
+            sec.update(PM_API_KEY=env["CLOB_API_KEY"], PM_API_SECRET=env["CLOB_API_SECRET"], PM_API_PASSPHRASE=env["CLOB_API_PASSPHRASE"])
+    return sec
+
+
+def pm_protocol(m, toks):
+    """Gamma market -> True on a Polymarket Protocol V2 market (crypto markets created from 2026-12-01 19:00 UTC), whose
+    orders must be signed for Exchange V3; False on a CTF market. Unknown version, or V2 position ids that are not the
+    CLOB token ids, raise: we would not know how to sign or which id to trade (rd3_live.window_info, same rule)."""
+    ver = m.get("version") or "v1"
+    if ver not in ("v1", "v2"):
+        raise ValueError(f"unknown Polymarket market version {ver!r} for {m.get('slug')}")
+    pids = m.get("positionIds")
+    if ver == "v2" and pids:
+        ids = [str(x) for x in (json.loads(pids) if isinstance(pids, str) else pids)]
+        if sorted(ids) != sorted(str(t) for t in toks):
+            raise ValueError(f"positionIds differ from clobTokenIds for {m.get('slug')}")
+    return ver == "v2"
+
+
+def pm_order_args(token, price, size, v2):
+    """BUY order arguments. On a Protocol V2 market the id goes in position_id, which makes py_clob_client_v2 sign for
+    Exchange V3; sent as token_id it is signed for the CTF exchange and the venue answers 'invalid POLY_1271 signature:
+    signature does not match order hash' (R-D3 self-test, 2026-12-03)."""
+    from py_clob_client_v2.clob_types import OrderArgs
+
+    return OrderArgs(price=price, size=size, side="BUY", **({"position_id": token} if v2 else {"token_id": token}))
+
+
+class PMRest:
+    """GET /book over keep-alive HTTPS, one connection per key (a key is used by one request at a time). Standard library
+    only, so dry mode needs no SDK. -> (book, t_send, t_recv), local clock."""
+
+    def __init__(self, host=PM_REST_HOST, timeout=PM_REST_TIMEOUT_S, conn_cls=http.client.HTTPSConnection):
+        self.host, self.timeout, self.conn_cls, self.conns = host, timeout, conn_cls, {}
+
+    def fetch(self, key, token):
+        c = self.conns.get(key)
+        try:
+            if c is None:
+                c = self.conns[key] = self.conn_cls(self.host, timeout=self.timeout)
+            t_send = time.time()
+            c.request("GET", f"/book?token_id={token}", headers={"User-Agent": "lp-arb-probe", "Accept": "application/json"})
+            r = c.getresponse()
+            body = r.read()
+            t_recv = time.time()
+            if r.status != 200:
+                raise RuntimeError(f"GET /book HTTP {r.status}")
+            return json.loads(body), t_send, t_recv
+        except Exception:
+            self.close(key)
+            raise
+
+    def close(self, key=None):
+        for k in [key] if key is not None else list(self.conns):
+            c = self.conns.pop(k, None)
+            if c is not None:
+                try:
+                    c.close()
+                except Exception:  # noqa: BLE001
+                    pass
 
 
 def sha(p):
@@ -786,10 +908,13 @@ class PMLive:
         self.rd3 = import_rd3()
         from py_clob_client_v2 import ClobClient
 
+        cfg = {"POLY_PRIVATE_KEY": sec["PM_PRIVATE_KEY"], "POLY_SIGNATURE_TYPE": sec["PM_SIGNATURE_TYPE"], "POLY_FUNDER_ADDRESS": sec["PM_FUNDER"]}
+        if sec.get("PM_API_KEY"):  # rd3.make_client then sets these and derives/creates nothing
+            cfg.update(CLOB_API_KEY=sec["PM_API_KEY"], CLOB_API_SECRET=sec["PM_API_SECRET"], CLOB_API_PASSPHRASE=sec["PM_API_PASSPHRASE"])
         with derive_first(ClobClient):  # rd3.make_client calls create_or_derive_api_key: create first -> 400 logged each start
-            self.c = self.rd3.make_client({"POLY_PRIVATE_KEY": sec["PM_PRIVATE_KEY"], "POLY_SIGNATURE_TYPE": sec["PM_SIGNATURE_TYPE"],
-                                           "POLY_FUNDER_ADDRESS": sec["PM_FUNDER"]})
-        self.creds_source = getattr(self.c, "_probe_creds_source", None)
+            self.c = self.rd3.make_client(cfg)
+        self.creds_source = "provided" if sec.get("PM_API_KEY") else getattr(self.c, "_probe_creds_source", None)
+        self.v2 = {}  # token -> True on a Protocol V2 market (set per window from Gamma); unknown token -> no order
         cr = self.c.creds
         for v in (cr.api_key, cr.api_secret, cr.api_passphrase):
             red.add(v)
@@ -805,8 +930,68 @@ class PMLive:
 
         await asyncio.to_thread(warm)
 
+    def set_protocol(self, toks, v2):
+        for t in toks:
+            self.v2[t] = bool(v2)
+        while len(self.v2) > 64:
+            self.v2.pop(next(iter(self.v2)))
+
+    def order_args(self, token, price, size):
+        if token not in self.v2:
+            raise ValueError("Polymarket market protocol unknown for this token (no meta): refusing to sign")
+        return pm_order_args(token, price, size, self.v2[token])
+
+    async def sign_check(self, token, size=MIN_CLIP, price=0.5):
+        """Build and sign (never send) the BUY this window would use. -> (ok, error)."""
+        def go():
+            self.c.create_order(self.order_args(token, price, float(size)))
+
+        try:
+            await asyncio.to_thread(go)
+            return True, None
+        except Exception as ex:  # noqa: BLE001
+            return False, repr(ex)[:300]
+
+    async def post_only_roundtrip(self, token, price=0.01, size=float(MIN_CLIP)):
+        """--mode pmtest: one post-only BUY far below the market (5 sh @ 1c = $0.05 at most), seen among the open orders,
+        then cancelled. Proves this wallet's signature, signature type and allowance on this market's exchange before any
+        Lighter leg depends on a hedge. -> dict (never raises)."""
+        from py_clob_client_v2.clob_types import OrderPayload, OrderType
+
+        def go():
+            out = dict(order=f"post-only GTC BUY {size:g} sh @ {price}", listed=None, cancelled=None)
+            try:
+                r = self.c.post_order(self.c.create_order(self.order_args(token, price, size)), OrderType.GTC, post_only=True)
+            except Exception as ex:  # noqa: BLE001
+                return dict(out, ok=False, error=str(getattr(ex, "error_msg", None) or repr(ex))[:300], code=getattr(ex, "status_code", None))
+            r = r if isinstance(r, dict) else {}
+            oid = r.get("orderID") or r.get("orderId")
+            out["post"] = {k: r.get(k) for k in ("success", "status", "errorMsg")}
+            if not oid:
+                return dict(out, ok=False, error="no order id in the response")
+            try:
+                t0 = time.time()
+                while time.time() - t0 < 3 and not out["listed"]:  # the listing lags the post by tens of ms
+                    out["listed"] = any((o.get("id") or o.get("orderID")) == oid for o in self.c.get_open_orders())
+                    if not out["listed"]:
+                        time.sleep(0.1)
+            except Exception as ex:  # noqa: BLE001
+                out["list_error"] = repr(ex)[:200]
+            try:
+                self.c.cancel_order(OrderPayload(orderID=oid))
+                time.sleep(1)
+                st = str((self.c.get_order(oid) or {}).get("status", "")).upper()
+                out["after_cancel"], out["cancelled"] = st, st in ("CANCELED", "CANCELLED")
+                out["size_matched"] = float((self.c.get_order(oid) or {}).get("size_matched") or 0)
+            except Exception as ex:  # noqa: BLE001
+                out["cancel_error"] = repr(ex)[:200]
+            out["ok"] = bool(out["cancelled"])
+            return out
+
+        return await asyncio.to_thread(go)
+
     async def fak_buy(self, token, price, size):
-        from py_clob_client_v2.clob_types import OrderArgs, OrderType
+        from py_clob_client_v2.clob_types import OrderType
         from py_clob_client_v2.exceptions import PolyApiException
 
         rd3 = self.rd3
@@ -814,7 +999,7 @@ class PMLive:
 
         def go():
             try:
-                signed = self.c.create_order(OrderArgs(token_id=token, price=price, size=size, side="BUY"))
+                signed = self.c.create_order(self.order_args(token, price, size))
             except Exception as ex:  # noqa: BLE001  built/signed locally, nothing sent: deterministic
                 raise LocalReject(repr(ex)[:300]) from None
             out["t_send"] = time.time()
@@ -1025,6 +1210,11 @@ class Probe(Paper):
         self.tasks = set()
         self.counts = collections.Counter()
         self.pm_local_reject = None
+        self.pm_rejected = None  # a definitive venue rejection of a hedge order (signature, allowance, protocol) -> halt
+        self.rest_client = PMRest()
+        self.rest_fetch = self.rest_client.fetch  # tests replace it
+        self.rest_pool = None  # threads for the /book polls only, so they never queue behind (or ahead of) an order
+        self.rest = dict(ok=0, err=0, bad=0, old=0, ws_ahead=0, ws_dropped=0, rtt=[], lag=[])
         self.persist = {}  # trigger id -> True / False from the +250 ms check (popped at +500 ms)
         self.ages = {}  # trigger id -> book ages at the trigger (consumed at +250 ms)
         self.clock = time.time  # tests replace it with the fake loop's clock
@@ -1065,7 +1255,94 @@ class Probe(Paper):
     # ---------- per window: venue metadata ----------
     async def pm_meta_and_socket(self, w):
         self.spawn(self.prepare_window(w))
+        self.spawn(self.pm_rest_run(w))
         await super().pm_meta_and_socket(w)
+
+    # ---------- Polymarket book: REST snapshots + the socket ----------
+    async def pm_rest_run(self, w):
+        for _ in range(120):
+            if w.up_token or self.stop.is_set():
+                break
+            await self.sleep(0.5)
+        if not w.up_token:
+            return
+        if self.rest_pool is None:
+            self.rest_pool = concurrent.futures.ThreadPoolExecutor(max_workers=2 * PM_REST_CONNS, thread_name_prefix="pmrest")
+        await asyncio.gather(*(self.pm_rest_poll(w, i) for i in range(PM_REST_CONNS)))
+
+    async def pm_rest_poll(self, w, slot):
+        loop, key = asyncio.get_running_loop(), (w.e, slot)
+        await self.sleep(slot * PM_REST_PERIOD_S / PM_REST_CONNS)
+        try:
+            while not self.stop.is_set() and time.time() < w.end:
+                t0 = time.time()
+                if t0 >= w.e - 2:
+                    try:
+                        book, t_send, t_recv = await loop.run_in_executor(self.rest_pool, self.rest_fetch, key, w.up_token)
+                        self.on_pm_rest(w, book, t_send, t_recv)
+                    except Exception as ex:  # noqa: BLE001  no snapshot -> the book ages -> `pm_unconfirmed` (fail closed)
+                        self.rest["err"] += 1
+                        if self.rest["err"] % 50 == 1:
+                            self.err("pm_rest", ex)
+                await self.sleep(max(0.01, PM_REST_PERIOD_S - (time.time() - t0)))
+        finally:
+            self.rest_client.close(key)
+
+    def on_pm_rest(self, w, book, t_send, t_recv):
+        """A /book snapshot of the Up token replaces the book; socket events newer than it are replayed on top (they are
+        not in it), through the paper's own parser, which then evaluates the trigger as for any PM update."""
+        x = int(book.get("timestamp") or 0) if isinstance(book, dict) else 0
+        if not x or book.get("asset_id") not in (None, w.up_token) or not isinstance(book.get("bids"), list) or not isinstance(book.get("asks"), list):
+            self.rest["bad"] += 1  # another token's book, no timestamp (cannot be ordered against the socket) or no levels
+            return
+        self.rest["rtt"].append((t_recv - t_send) * 1000)
+        self.rest["lag"].append(t_recv * 1000 - x)
+        if x < getattr(w, "rest_x", 0):  # the two connections answered out of order: the book already holds a newer snapshot
+            self.rest["old"] += 1
+            return
+        self.rest["ok"] += 1
+        if w.pbook.x > x:
+            self.rest["ws_ahead"] += 1
+        buf = getattr(w, "ws_buf", None) or ()
+        evs = [dict(book, event_type="book", asset_id=w.up_token)] + [e for ts, e in buf if ts > x]
+        w.rest_x, w.rest_lag = x, round(t_recv * 1000 - x, 1)
+        n = len(self.stats["p_lag"])
+        Paper.on_pm(self, w, json.dumps(evs))
+        del self.stats["p_lag"][n:]  # health.p_lag_ms stays the socket's own lag; the snapshots' is in balance.pm_rest
+        if t_send > getattr(w, "pm_asof", 0.0):
+            w.pm_asof = t_send  # the book now holds everything the venue had when we asked
+
+    def on_pm(self, w, raw):
+        """Socket events. One older than the last snapshot is already in it and is dropped (a late delta must not undo a
+        newer snapshot); the rest are kept WS_BUF_S for replay on top of the next snapshot."""
+        ev = json.loads(raw)
+        n_in = len(ev) if isinstance(ev, list) else 1
+        evs = [e for e in (ev if isinstance(ev, list) else (ev,)) if isinstance(e, dict)]
+        rx, keep = getattr(w, "rest_x", 0), []
+        buf = getattr(w, "ws_buf", None)
+        if buf is None:
+            buf = w.ws_buf = collections.deque()
+        for e in evs:
+            ts = int(e.get("timestamp") or 0) if e.get("event_type") in ("book", "price_change") else 0
+            if ts and ts < rx:
+                self.rest["ws_dropped"] += 1
+                continue
+            keep.append(e)
+            if ts:
+                buf.append((ts, e))
+        while buf and buf[0][0] < buf[-1][0] - WS_BUF_S * 1000:
+            buf.popleft()
+        if keep:
+            super().on_pm(w, raw if len(keep) == n_in else json.dumps(keep))
+
+    def pm_asof_ms(self, w):
+        """ms since the request time of the newest /book snapshot in the PM book; None if there has been none."""
+        a = getattr(w, "pm_asof", 0.0)
+        return round((self.clock() - a) * 1000, 1) if a else None
+
+    def pm_confirmed(self, w):
+        a = self.pm_asof_ms(w)
+        return a is not None and a <= PM_ASOF_MAX_MS
 
     async def prepare_window(self, w):
         for _ in range(120):
@@ -1083,7 +1360,17 @@ class Probe(Paper):
                     m[f"pm_min_{name}"] = float(b.get("min_order_size") or 5)
                     m[f"pm_tick_{name}"] = float(b.get("tick_size") or 0.01)
                     m["cond"], m["neg_risk"] = b.get("market"), b.get("neg_risk")
+                g = await asyncio.to_thread(P.http_json, P.GAMMA + f"slug={w.slug}")
+                m["pm_v2"] = pm_protocol(next(x for x in g if x.get("slug") == w.slug), (w.up_token, w.down_token))
+                if hasattr(self.pv, "set_protocol"):
+                    self.pv.set_protocol((w.up_token, w.down_token), m["pm_v2"])
                 await self.pv.prepare(w, m["cond"], (w.up_token, w.down_token))
+                if hasattr(self.pv, "sign_check"):  # live: build and sign (never send) this window's hedge order
+                    ok, err = await self.pv.sign_check(w.up_token)
+                    m["pm_sign_check"] = "ok" if ok else str(err)[:200]
+                    if not ok and not self.halted:
+                        self.halt("pm_sign_reject", window=w.e, error=str(err)[:300],
+                                  note="the Polymarket hedge order cannot be built or signed: nothing can trade; nothing was sent")
                 if hasattr(self.lv, "sign_check"):  # live: sign (never send) this market's IOC with the real key
                     ok, err = await self.lv.sign_check(w.mid)
                     m["sign_check"] = "ok" if ok else str(err)[:200]
@@ -1131,7 +1418,7 @@ class Probe(Paper):
                 return dict(age_ms=None, lag_ms=None, since_recv_ms=None)
             return dict(age_ms=round(now * 1000 - b.x, 1), lag_ms=round(b.t * 1000 - b.x, 1), since_recv_ms=round((now - b.t) * 1000, 1))
 
-        return dict(pm=one(w.pbook), lighter=one(w.lbook))
+        return dict(pm=dict(one(w.pbook), asof_ms=self.pm_asof_ms(w), snap_lag_ms=getattr(w, "rest_lag", None)), lighter=one(w.lbook))
 
     @staticmethod
     def stale_reason(ages):
@@ -1149,16 +1436,21 @@ class Probe(Paper):
             a0, a250 = self.ages.pop(tid, None), self.book_ages(w)
             stale = (self.stale_reason(a0) if a0 else "stale_pm") or self.stale_reason(a250)
             enforce = STALE_GUARD == "skip"
-            self.persist[tid] = ok and not (stale and enforce)
+            unconf = next((at for at, a in (("trigger", a0), ("at_250", a250))
+                           if a is None or a["pm"].get("asof_ms") is None or a["pm"]["asof_ms"] > PM_ASOF_MAX_MS), None)
+            self.persist[tid] = ok and not (stale and enforce) and not unconf
             while len(self.persist) > 2000:  # triggers whose +500 check never ran (window end, stop)
                 self.persist.pop(next(iter(self.persist)))
             e = None if edge is None else round(edge, 5)
             self.log("persist", id=tid, window=w.e, side=side, at_ms=PERSIST_MS, edge=e, ok=ok, stale=stale,
-                     stale_guard=STALE_GUARD, ages=dict(trigger=a0, at_250=a250), **books)
+                     stale_guard=STALE_GUARD, pm_confirmed=not unconf, ages=dict(trigger=a0, at_250=a250), **books)
             if stale and enforce:
                 at = "trigger" if a0 is None or self.stale_reason(a0) else "at_250"
                 self.skip(tid, w, side, stale, at=at, ages=dict(trigger=a0, at_250=a250),
                           limits_ms=dict(pm=STALE_PM_MS, lighter=STALE_L_MS))
+            elif unconf:  # the edge was computed on a PM book no recent snapshot stands behind: not a trade
+                self.skip(tid, w, side, "pm_unconfirmed", at=unconf, limit_ms=PM_ASOF_MAX_MS,
+                          asof_ms=dict(trigger=a0 and a0["pm"].get("asof_ms"), at_250=a250["pm"].get("asof_ms")))
             elif not ok:
                 self.skip(tid, w, side, "not_persistent", at_ms=PERSIST_MS, edge=e, min_edge=PERSIST_MIN_EDGE)
         except Exception as ex:  # noqa: BLE001
@@ -1201,8 +1493,10 @@ class Probe(Paper):
         if persistent is None:  # fail closed: no +250 ms verdict for this trigger
             return self.skip(tid, w, side, "persist_unchecked")
         m = self.meta.get(w.e)
-        if not m:
+        if not m or "pm_v2" not in m:
             return self.skip(tid, w, side, "meta_not_ready")
+        if not self.pm_confirmed(w):
+            return self.skip(tid, w, side, "pm_unconfirmed", at="send", limit_ms=PM_ASOF_MAX_MS, asof_ms=self.pm_asof_ms(w))
         ok, lp, ls = self.lquote_there(w, side, lpx)
         tok, ask = self.hedge_quote(w, side)
         if not ok or ask is None:
@@ -1268,6 +1562,9 @@ class Probe(Paper):
             await self.unwind(w, tid, side, lfill, rem, base)
         if self.pm_local_reject and not self.halted:
             self.halt("pm_local_reject", **base, error=self.pm_local_reject, note="Polymarket order failed before sending; fix, then restart")
+        if self.pm_rejected and not self.halted:
+            self.halt("pm_rejected", **base, error=self.pm_rejected,
+                      note="Polymarket refused the hedge order (not a lost race): the next hedge would be refused too; fix, then restart")
 
     def spend(self, venue, usd):
         if self.mode == "dry":
@@ -1295,11 +1592,14 @@ class Probe(Paper):
                 self.log("pm_order", **base, attempt=attempt, status="skipped", reason="remainder below PM minimum", need=need, limit=px)
                 break
             r = await self.pv.fak_buy(tok, px, float(need))
-            self.log("pm_order", **base, attempt=attempt, ask=ask, **{k: v for k, v in r.items() if k != "venue"})
+            self.log("pm_order", **base, attempt=attempt, ask=ask, pm_asof_ms=self.pm_asof_ms(w), **{k: v for k, v in r.items() if k != "venue"})
             if r["status"] == "ambiguous":
                 return hedged, cost, fee, attempt + 1, True
-            if r["status"] == "rejected" and r.get("local"):  # no retry: the same order fails the same way; unwind, then halt
-                self.pm_local_reject = r.get("reason")
+            if r["status"] == "rejected":  # no retry: the same order fails the same way; unwind what is unhedged, then halt
+                if r.get("local"):
+                    self.pm_local_reject = r.get("reason")
+                else:  # a definitive 4xx that is not "nothing to match": signature, allowance, protocol, closed-only
+                    self.pm_rejected = str(r.get("reason"))[:300]
                 break
             if r["status"] == "filled" and r["shares"] > 0:
                 sh, c = float(r["shares"]), float(r["cost"])
@@ -1477,10 +1777,24 @@ class Probe(Paper):
                          lighter_positions=lb.get("positions"),
                          open_cost_lighter=round(self.ledger.open_cost("lighter"), 4), open_cost_pm=round(self.ledger.open_cost("pm"), 4),
                          realised_today=round(self.ledger.realised_today(), 4), busy=self.busy, halted=self.halted,
-                         reconcile_failed=bool(self.reconcile_failed), kill_switch=self.stop_file.exists(), skips=dict(self.counts))
+                         reconcile_failed=bool(self.reconcile_failed), kill_switch=self.stop_file.exists(), skips=dict(self.counts),
+                         pm_rest=self.rest_stats())
             except Exception as ex:  # noqa: BLE001
                 self.err("balances", ex)
             await self.sleep(BALANCE_EVERY_S)
+
+    def rest_stats(self):
+        """/book snapshots since the last call: counts, round trip and (receive time - venue timestamp), p10/p50/p90 ms."""
+        r = self.rest
+
+        def pct(v):
+            v = sorted(v)
+            return [round(v[int(len(v) * q)], 1) for q in (0.1, 0.5, 0.9)] if v else None
+
+        out = dict(ok=r["ok"], err=r["err"], bad=r["bad"], old=r["old"], ws_ahead=r["ws_ahead"], ws_dropped=r["ws_dropped"],
+                   rtt_ms=pct(r["rtt"]), lag_ms=pct(r["lag"]))
+        self.rest = dict(ok=0, err=0, bad=0, old=0, ws_ahead=0, ws_dropped=0, rtt=[], lag=[])
+        return out
 
     # ---------- start / stop ----------
     async def startup_reconcile(self):
@@ -1504,7 +1818,9 @@ class Probe(Paper):
                  open_cost_lighter=round(self.ledger.open_cost("lighter"), 4), open_cost_pm=round(self.ledger.open_cost("pm"), 4),
                  limits=dict(daily_loss_cap=DAILY_LOSS_CAP_USD, open_pm=MAX_OPEN_COST_PM_USD, open_lighter=MAX_OPEN_COST_LIGHTER_USD,
                              leg=MAX_LEG_COST_USD), stop_file=str(self.stop_file),
-                 pm_clob_version=getattr(self.pv, "server_version", None))
+                 pm_clob_version=getattr(self.pv, "server_version", None),
+                 pm_book=dict(asof_max_ms=PM_ASOF_MAX_MS, rest_period_s=PM_REST_PERIOD_S, rest_conns=PM_REST_CONNS),
+                 pm_wallet_from="env_files" if PM_ENV_FILES else "ssm", pm_api_creds=getattr(self.pv, "creds_source", None))
         if self.mode == "live":
             try:
                 await self.startup_reconcile()
@@ -1523,6 +1839,9 @@ class Probe(Paper):
             await asyncio.sleep(0.1)
         bt.cancel()
         st.cancel()
+        if self.rest_pool is not None:
+            self.rest_pool.shutdown(wait=False, cancel_futures=True)
+        self.rest_client.close()
         self.log("probe_stop", busy=self.busy, halted=self.halted, counts=dict(self.counts))
 
 
@@ -1659,9 +1978,31 @@ async def account_check(lv, pv, ledger, http=None, now=None):
     alw = dict((al or {}).get("allowances") or {})
     if al and "allowance" in al and not alw:
         alw = {"(single)": al["allowance"]}
+    # the current window's Polymarket market: its protocol decides how orders are signed and which exchange spends
+    pmm = dict(window=None, protocol=None)
+    v2 = None
+    if cur:
+        slug = f"{BTC15M_SLUG}{cur[0]}"
+        pmm.update(window=cur[0], slug=slug)
+        try:
+            gm = next(x for x in http(P.GAMMA + f"slug={slug}") if x.get("slug") == slug)
+            names = [n.upper() for n in json.loads(gm["outcomes"])]
+            toks = json.loads(gm["clobTokenIds"])
+            v2 = pm_protocol(gm, toks)
+            pmm.update(protocol="v2 (orders signed for Exchange V3)" if v2 else "v1 (CTF exchange)")
+            if hasattr(pv, "set_protocol") and hasattr(pv, "sign_check"):
+                pv.set_protocol(toks, v2)
+                sc = await part("pm sign-only", pv.sign_check(toks[names.index("UP")]))
+                pmm["sign_check"] = None if sc is None else dict(ok=sc[0], error=sc[1], submitted=False,
+                                                                 order="limit BUY 5 sh @0.50 of the Up token, signed and discarded")
+                if sc is not None and not sc[0]:
+                    problems.append(f"pm hedge order cannot be signed: {sc[1]}"[:300])
+        except Exception as ex:  # noqa: BLE001
+            problems.append(f"pm market protocol unknown (Gamma): {ex!r}"[:300])
+    out["pm_btc15m"] = pmm
     need = None
-    if sv is not None:
-        name, addr = pv.spender(sv)
+    if sv is not None and v2 is not None:
+        name, addr = pv.spender(3 if v2 else sv)
         have = next((v for k, v in alw.items() if str(k).lower() == str(addr).lower()), None)
         if have is None and "(single)" in alw:
             have = alw["(single)"]
@@ -1672,7 +2013,11 @@ async def account_check(lv, pv, ledger, http=None, now=None):
         need = dict(spender=name, address=addr, allowance_usd=None if have_usd > 1e12 else round(have_usd, 2),
                     unlimited=have_usd > 1e12, ok=have_usd >= MAX_OPEN_COST_PM_USD)
         if not need["ok"]:
-            problems.append(f"pm allowance to {name} is ${have_usd:.2f} < ${MAX_OPEN_COST_PM_USD:.0f} (approve USDC for that exchange)")
+            problems.append(f"pm allowance to {name} is ${have_usd:.2f} < ${MAX_OPEN_COST_PM_USD:.0f} (approve the collateral for that exchange)")
+        elif not need["unlimited"]:
+            msg = (f"pm allowance to {name} is partial (${have_usd:.2f}): from 2026-12-29 15:00 UTC Polymarket rejects orders from "
+                   "wallets without the maximum pUSD allowance")
+            (problems if (now or time.time()) >= PUSD_MAX_ONLY_FROM else notes).append(msg)
     closed = co.get("closed_only") if isinstance(co, dict) else co
     if closed:
         problems.append("pm account is in closed-only mode")
@@ -1693,6 +2038,33 @@ async def account_check(lv, pv, ledger, http=None, now=None):
     out["limits"] = dict(daily_loss_cap=DAILY_LOSS_CAP_USD, open_pm=MAX_OPEN_COST_PM_USD, open_lighter=MAX_OPEN_COST_LIGHTER_USD,
                          leg=MAX_LEG_COST_USD, persist_min_edge=PERSIST_MIN_EDGE)
     out.update(ok=not problems, problems=problems, notes=notes, placed_orders=0, cancelled_orders=0)
+    return out
+
+
+async def pm_selftest(pv, http=None, now=None):
+    """--mode pmtest: places ONE post-only 1c bid (5 shares, $0.05) on the current BTC 15m Up token and cancels it."""
+    http = http or P.http_json
+    out = dict(placed_orders=0, ok=False)
+    cur = current_btc15m(http, now)
+    if not cur:
+        return dict(out, error="no active BTC 15m window found")
+    slug = f"{BTC15M_SLUG}{cur[0]}"
+    gm = next((x for x in http(P.GAMMA + f"slug={slug}") if x.get("slug") == slug), None)
+    if gm is None:
+        return dict(out, error=f"Gamma has no market {slug}")
+    names, toks = [n.upper() for n in json.loads(gm["outcomes"])], json.loads(gm["clobTokenIds"])
+    v2 = pm_protocol(gm, toks)
+    pv.set_protocol(toks, v2)
+    before = await pv.open_orders()
+    if before:
+        return dict(out, error=f"{len(before)} open order(s) on the wallet already: not adding one", slug=slug)
+    rt = await pv.post_only_roundtrip(toks[names.index("UP")])
+    after = await pv.open_orders()
+    out.update(slug=slug, protocol="v2 (Exchange V3)" if v2 else "v1 (CTF)", roundtrip=rt, placed_orders=1 if rt.get("post") else 0,
+               open_orders_after=len(after), ok=bool(rt.get("ok")) and not after)
+    if rt.get("size_matched"):
+        out["note"] = f"the 1c bid was hit for {rt['size_matched']} share(s) before the cancel: a position the probe did not log"
+        out["ok"] = False
     return out
 
 
@@ -1725,8 +2097,9 @@ def build_live(red):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
-    ap.add_argument("--mode", choices=("dry", "live", "check"), default="dry",
-                    help="check: load SSM like live, authenticate, print accounts/markets/allowance; places nothing")
+    ap.add_argument("--mode", choices=("dry", "live", "check", "pmtest"), default="dry",
+                    help="check: load secrets like live, authenticate, print accounts/markets/allowance; places nothing\n"
+                         "pmtest: place ONE post-only 1c bid (5 sh, $0.05) on Polymarket and cancel it: proves order signing")
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--minutes", type=float, default=None)
     a = ap.parse_args(argv)
@@ -1744,6 +2117,11 @@ def main(argv=None):
             ledger = Ledger("live")
             ledger.replay(OUT_LIVE)
             res = asyncio.run(account_check(lv, pv, ledger))
+            print(json.dumps(red.obj(res), indent=1, default=str))
+            return 0 if res["ok"] else 1
+        if a.mode == "pmtest":
+            lv, pv = build_live(red)
+            res = asyncio.run(pm_selftest(pv))
             print(json.dumps(red.obj(res), indent=1, default=str))
             return 0 if res["ok"] else 1
         if a.mode == "live":

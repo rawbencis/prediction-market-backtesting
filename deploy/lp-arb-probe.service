@@ -11,6 +11,10 @@ StartLimitBurst=3
 User=ubuntu
 WorkingDirectory=/home/ubuntu/lp-arb/probe-code
 Environment=PYTHONUNBUFFERED=1
+# Polymarket wallet = the Octopus wallet (2026-12-18), read from Octopus's own env files in the order its units apply them
+# (a later file overrides). Only POLY_PK/PK, POLY_FUNDER_ADDRESS, POLY_SIG_TYPE and CLOB_API_* are read (lp_arb/probe.py).
+# Remove this line to go back to the SSM wallet /lparb/probe/polymarket/*. Octopus must not trade while the probe runs.
+Environment=LPARB_PM_ENV_FILES=/home/ubuntu/up_down_research/copypants/.env:/home/ubuntu/.env
 # Deviation from the brief (/usr/bin/python3): the system Python has neither lighter-sdk nor py_clob_client_v2 and
 # installing into it needs sudo. The venv is built from deploy/probe-requirements.txt (see docs/probe.md).
 ExecStart=/home/ubuntu/lp-arb/probe-venv/bin/python /home/ubuntu/lp-arb/probe-code/lp_arb/probe.py --mode live --out /home/ubuntu/lp-arb/probe

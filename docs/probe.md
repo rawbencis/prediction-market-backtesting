@@ -4,6 +4,85 @@ The smallest live test of the frozen T1 rule (Lighter × Polymarket, BTC 15m, pa
 It trades real money in tiny clips on two dedicated accounts (~$50 Lighter sub-account, ~$40 Polymarket) and stops
 itself well before either could matter.
 
+## 2026-12-18: changes for the venue as it is now (read this first)
+
+The probe was built on 2026-11-26. Since then Polymarket moved BTC 15m to Protocol V2 (12-01) and to the NEX engine
+(12-14). Four things changed in `lp_arb/probe.py`; the trigger (`paper.py`) is untouched.
+
+**1. Hedge orders are signed for the market's protocol.** Markets created from 2026-12-01 19:00 UTC have Gamma
+`version: "v2"` and their orders must be signed for Exchange V3. `py_clob_client_v2` does that when the id is passed as
+`position_id`; as `token_id` the venue answers `invalid POLY_1271 signature` (R-D3 self-test, 12-03). The 11-26 probe
+sent `token_id`, so today every hedge would have been refused after the Lighter leg had filled.
+- Each window's `meta` now carries `pm_v2` (from Gamma) and `pm_sign_check` (the hedge order built and signed, never
+  sent). Unknown version, or V2 position ids that differ from the CLOB token ids: the window is not traded
+  (`meta_not_ready`). A hedge order that cannot be built: `halt` `pm_sign_reject`.
+- `--mode check` reports the market's protocol under `pm_btc15m` and checks the allowance of the exchange the order is
+  signed for (`exchange_v3` on a V2 market). From 2026-12-29 15:00 UTC Polymarket rejects orders from wallets with a
+  partial pUSD allowance; until then a partial allowance is a note, from then a problem.
+
+**2. A refused hedge order halts.** A Polymarket answer that is a definitive rejection (a 4xx that is not "nothing to
+match": signature, allowance, protocol, closed-only) is not retried. The Lighter leg is unwound, then `halt` reason
+`pm_rejected`. Before, the probe retried, unwound, and would have done the same on every later trigger.
+
+**3. The Polymarket book must be confirmed by a `/book` snapshot.** Since NEX the public market socket runs hundreds of
+ms to seconds behind the engine when the market moves (Dublin 12-15: p90 0.5-1.9 s; Tokyo 12-17: p50
+165 ms, p90 7.8 s; the paper trader's 12-14..16 "profits" were measured on that stale book). `GET /book` stays fresh.
+- The probe polls `GET /book` for the window's Up token on two keep-alive connections, each every 200 ms, staggered: a
+  snapshot about every 100 ms, 10 requests/s (the limit is 1,500 per 10 s). Polls run from 2 s before the window to its end.
+- A snapshot replaces the book. Socket events newer than the snapshot (by the venue's timestamps) are replayed on top
+  of it; socket events older than the last snapshot are dropped. So a late socket cannot undo a newer snapshot, and a
+  delta the socket never delivered is healed by the next snapshot.
+- `pm_asof` is the local time the newest snapshot was **requested**. The book holds at least everything the venue had
+  at that moment, whatever the venue's timestamp means and whatever the clock offset is.
+- A trigger trades only if `pm_asof` is at most `PM_ASOF_MAX_MS` = 500 ms old at the trigger, at +250 ms and at the
+  send. Otherwise `skip` reason `pm_unconfirmed` (`at`: `trigger` / `at_250` / `send`). No snapshots (venue down, rate
+  limited, network): everything is skipped. This gate is always on and separate from `STALE_GUARD`, which stays `"log"`.
+- Every `persist` record has `pm_confirmed`, and `ages.*.pm` gained `asof_ms` and `snap_lag_ms` (receive time of the
+  last snapshot minus its venue timestamp). Each `pm_order` has `pm_asof_ms`. The `balance` record (every 60 s) has
+  `pm_rest`: snapshots `ok` / `err` / `bad` / `old` (answered out of order, ignored), `ws_ahead`, `ws_dropped`, and p10/p50/p90 of the round trip (`rtt_ms`) and
+  of `lag_ms`.
+- Where it matters: the bound counts the whole round trip. From Tokyo a `/book` round trip is expected around 200-300
+  ms, so most snapshots are 200-400 ms "old" by this measure; from Dublin tens of ms. **Read `pm_rest.rtt_ms` in the dry
+  run before going live.** If the p90 is near 500, most triggers will be `pm_unconfirmed` and the probe belongs in Dublin.
+- Not verified from here: the fields of the `/book` response (`timestamp` in ms as a string, `bids`/`asks` as
+  price/size lists, optional `asset_id`). A different shape shows as `pm_rest.bad` or `err` and nothing trades.
+
+**4. The Polymarket wallet can come from env files.** With `LPARB_PM_ENV_FILES` set (colon-separated paths, a later
+file wins) the probe reads `POLY_PK` (or `PK`), `POLY_FUNDER_ADDRESS`, `POLY_SIG_TYPE` and, if all three are there,
+`CLOB_API_KEY` / `CLOB_API_SECRET` / `CLOB_API_PASSPHRASE` from those files and reads only the three Lighter
+parameters from SSM. Nothing else in the files enters the process; every value is registered with the redactor. A
+missing file or key is an error, never a fallback to the SSM wallet. The unit file sets it to Octopus's two env files.
+- With `CLOB_API_*` present the existing API key is used and nothing is derived or created on that account
+  (`pm_client.api_creds: "provided"`).
+- **Sharing the wallet.** The start-up reconcile refuses to trade if the wallet has any open order, or a position in a
+  BTC 15m market that the probe's log does not know. Positions in other markets are warnings. Octopus must stay
+  stopped while the probe runs (an Octopus order on the wallet does not stop a running probe, but the next start
+  would refuse). poly-maker trades BTC 15m: it must not run on this wallet at the same time.
+- The probe's limits are in dollars, not a share of the wallet: $10 a leg, $30 open on Polymarket, $10 loss a day.
+- `LPARB_SSM_REGION` overrides the SSM region (default `ap-northeast-1`), for a box elsewhere.
+
+**New mode: `--mode pmtest`.** Places **one** post-only BUY of 5 shares at 1c ($0.05) on the current window's Up token,
+waits until it is listed, cancels it, and checks nothing is left. It is the only way to prove this wallet's signature
+type and V3 signing on this market before a hedge depends on it. It refuses if the wallet already has an open order.
+It writes no log. If the 1c bid is hit before the cancel (possible only when Up trades at 1c), it says so: that
+position is not in the probe's log and would block a live start until the window settles.
+
+**What did not change:** the trigger, the +250 ms persistence filter, sizes and dollar limits, the Lighter leg, the
+hedge chase (ask + 3c, 1 + 3 attempts in 2 s), the unwind, the ledger, redaction, the pins (Stat_Arb @b7ef8d3,
+rd3_live.py @5c81bb8: the functions used are identical at the head of `research/rd3-live`), SDK versions.
+
+**Venue facts since 11-26 that the older sections below get wrong:**
+- Protocol V2 winners are paid to cash within about a minute of the window end. `redeem_due` is still logged but the
+  "claim in the UI or run out of cash" warning no longer applies to V2 markets.
+- The taker hold on crypto markets is 150 ms, 100 ms from 2026-12-18 15:00-16:00 UTC. A FAK takes about 190 ms from
+  Dublin (R-D3, 12-15), more from Tokyo.
+- `associate_trades` is deprecated on order responses (12-14): the `fees` record may be empty, and a fill resolved by
+  polling is costed at the limit price (`cost_est`), which overstates the cost.
+- The `hash` field of market messages becomes an empty string on 2026-12-29. The probe does not use it.
+
+**Order of work before live:** `--mode dry` for at least an hour (read `pm_rest`, the share of `pm_unconfirmed`, and
+`late_ms` on `check` records) -> `--mode check` -> `--mode pmtest` -> live. Commands are in the runbook below.
+
 ## How it works
 
 `Probe` subclasses `paper.Paper` (the `lp-arb-paper` trader). Discovery, both websockets, the trigger (`evaluate`),
@@ -88,6 +167,8 @@ the live ledger.
 | kill switch | `/home/ubuntu/lp-arb/probe/STOP` exists → open nothing; a hedge in progress is finished |
 | hedge chase | ask + 3¢, cap 0.99, 1 + 3 attempts within 2 s |
 | persistence | edge after fees ≥ 4¢ at +250 ms, else `not_persistent` |
+| Polymarket book confirmed | a `/book` snapshot requested ≤ 500 ms ago at the trigger, at +250 ms and at the send, else `pm_unconfirmed` (always enforced) |
+| refused hedge order | no retry, unwind, `halt` `pm_rejected` |
 | stale book | PM age or lag ≤ 300 ms, Lighter ≤ 100 ms, at the trigger and at +250 ms; **logged only** (`STALE_GUARD = "log"`); `"skip"` makes it a `stale_pm` / `stale_lighter` skip |
 
 "Realised" counts these when they happen:
@@ -302,6 +383,23 @@ Before the first start, check these:
 
    The key, funder and account index are registered with the redactor before anything is printed; they appear as
    `[REDACTED]` if a venue echoes them.
+
+   Since 2026-12-18 also read `pm_btc15m` (`protocol`, `sign_check.ok`), and `pm.allowance.spender` must be
+   `exchange_v3` on a V2 market. `pm_client.api_creds` reads `provided` when the env files carry an API key.
+
+0b. Dry run on live data, no credentials (at least an hour; see "2026-12-18" for what to read):
+
+   ```
+   cd /home/ubuntu/lp-arb/probe-code && /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode dry --minutes 60
+   ```
+
+0c. Polymarket order self-test (one post-only 1c bid of 5 shares, then cancelled; `exit=0` and `"ok": true`):
+
+   ```
+   cd /home/ubuntu/lp-arb/probe-code && LPARB_PM_ENV_FILES=/home/ubuntu/up_down_research/copypants/.env:/home/ubuntu/.env /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode pmtest; echo exit=$?
+   ```
+
+   Run step 0 with the same `LPARB_PM_ENV_FILES` prefix, or it checks the SSM wallet, not the Octopus one.
 
 1. Install the unit:
 
