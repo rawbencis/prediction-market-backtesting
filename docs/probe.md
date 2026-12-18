@@ -112,9 +112,23 @@ or so, to be judged from the `mark` records and outcomes of real fills:
   Lighter hedge is sent for at most the checked clip, at no looser a limit than the checked one. The extra shares are
   held to settlement and logged as `unhedged` with `excess: true`; they count against the held cap, not against the
   `unhedged_share` stop rule (the hedge for the checked clip did not miss). Each pair still locks >= 0.
-- Known, not changed: a pair can take longer than the 15 s shutdown wait on a slow network (the next start records
-  any gap, and the reconcile refuses if a Lighter order filled); a trigger in a window's last seconds can reach Lighter
-  after its market closes, and a refusal there halts the test until the operator clears `STOP`.
+- Known, not changed: a trigger in a window's last seconds can reach Lighter after its market closes, and a refusal
+  there halts the test until the operator clears `STOP`.
+
+**After the independent review of 175604c (PR #17, PASS with one minor finding; fixed at the operator's request):**
+- **Every Lighter hedge order is announced before it is sent** (`l_intent`, with the same `id` and `attempt` as the
+  `l_order` that records its outcome). An announced order with no outcome (a stop cut it off, e.g. a pair still running
+  after the 15 s shutdown wait), or with an `ambiguous` outcome, is **unresolved**.
+- **A start with any unresolved Lighter order refuses to trade** (`reconcile_fail`, listing id, attempt, market, size
+  and limit), and does not record the gap as a held Polymarket leg, because the gap may be a Lighter fill. This no
+  longer depends on the Lighter position still being visible on the venue.
+- **The operator resolves each one** after checking that market's trades on Lighter:
+  `--mode resolve --out /home/ubuntu/lp-arb/live --id ID --attempt N --filled Q [--px P]`. It needs no credentials and
+  touches no venue: it appends `l_resolved` and, if Q > 0, the `l_fill` the probe never logged (`resolved_by_operator`).
+  The next start then records any remaining gap as held. It refuses an unknown id/attempt, Q above the order's size, a
+  missing or impossible price, and a second answer for the same order.
+- An estimated Polymarket fill cost on an over-filled order is bounded by checked clip x limit (not shares x limit),
+  and the sell-side limit clamp has its own test.
 
 **Other changes that came with it:** a keep-alive GET every 2 s keeps the CLOB connection hot (a cold HTTP/2 connection
 costs several round trips; two failures in a row rebuild it; while it fails, `skip` reason `pm_http_down`). The kill
@@ -576,6 +590,16 @@ Before the first start, check these:
    Remove `/home/ubuntu/lp-arb/live/STOP` before the next start, or the probe will run but skip every trigger. **A `halt`
    creates this file too** (so an automatic restart cannot trade on): remove it only after comparing both accounts with
    the log.
+
+   **Stopping cleanly:** touch `STOP` first, wait until the log shows no pair in progress (the last `pm_fill` has its
+   `pair` or `unhedged` record), then `systemctl stop`. If a start refuses with "Lighter hedge order with no known
+   outcome", look up that order's trades on Lighter (market and limit are in the message) and run, per order:
+
+   ```
+   cd /home/ubuntu/lp-arb/live-code && /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode resolve --out /home/ubuntu/lp-arb/live --id ID --attempt N --filled Q --px P
+   ```
+
+   (`--filled 0` and no `--px` if it did not fill.) Then restart.
 
 After a `halt` or `reconcile_fail`, compare both accounts with the log by hand. Close or claim anything left over,
 then restart. The ledger is rebuilt from the log, so a position the probe opened and logged is not "foreign".

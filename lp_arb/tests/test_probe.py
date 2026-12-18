@@ -2891,3 +2891,168 @@ def test_missed_hedge_and_excess_are_recorded_separately(tmp_path, monkeypatch):
     assert (miss.get("excess"), miss["qty"], ex["excess"], ex["qty"]) == (None, 5.0, True, 0.35)
     assert pr.ledger.test["unhedged"] == 1 and pr.ledger.held_today() == pytest.approx(miss["held_cost_usd"] + ex["held_cost_usd"])
     assert pr.ledger.unrecorded_held() == []
+
+
+# ================================================================ fixes from the independent review of 175604c
+def test_each_lighter_hedge_order_is_announced_before_it_is_sent(tmp_path, monkeypatch):
+    async def no_pause(s):
+        return None
+    monkeypatch.setattr(R.asyncio, "sleep", no_pause)
+    L, PM = FakeL([("nofill", 0.0, None), ("filled", 5.0, 0.19)]), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    seq = [(r["kind"], r.get("attempt")) for r in records(tmp_path) if r["kind"] in ("l_intent", "l_order")]
+    assert seq == [("l_intent", 0), ("l_order", 0), ("l_intent", 1), ("l_order", 1)]
+    i0 = records(tmp_path, "l_intent")[0]
+    assert (i0["size"], i0["limit"], i0["market_id"], i0["symbol"]) == (5.0, 0.23, w.mid, R.l_symbol(w.e))
+    assert pr.ledger.unresolved_intents() == [] and R.Ledger("live").replay(tmp_path).unresolved_intents() == []
+
+
+def cut_off_log(tmp_path, pr, w, ambiguous=False):
+    """A Polymarket fill, then a Lighter hedge order announced and never answered (a stop), or answered ambiguous."""
+    pr.log("pm_order", id="t1", window=w.e, side="a", mode="live", leg="first", status="filled")
+    pr.log("pm_fill", id="t1", window=w.e, side="a", mode="live", leg="first", token="DOWNTOK", market_id=w.mid, shares=5.0,
+           cost=3.75, fee_usd=0.046875)
+    pr.log("l_intent", id="t1", window=w.e, side="a", mode="live", purpose="hedge", attempt=0, size=5.0, limit=0.23,
+           market_id=w.mid, symbol=R.l_symbol(w.e))
+    if ambiguous:
+        pr.log("l_order", id="t1", window=w.e, side="a", mode="live", purpose="hedge", attempt=0, status="ambiguous", coid=7)
+
+
+def restarted(tmp_path, mode="dry"):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = mode
+    pr.ledger.replay(tmp_path)
+    run(pr.start_checks())
+    return pr
+
+
+@pytest.mark.parametrize("ambiguous", [False, True])
+def test_a_lighter_order_of_unknown_outcome_blocks_the_next_start(tmp_path, ambiguous):
+    """Finding 1 of the review of 175604c: the gap must not be booked as a held Polymarket leg."""
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w, ambiguous)
+    pr2 = restarted(tmp_path, "dry")  # dry: no venue reconcile, only the log
+    pr2.ledger = R.Ledger("live").replay(tmp_path)
+    pr2.mode = "live"
+    pr2.reconcile_failed = None
+    pr2.startup_reconcile = lambda: asyncio.sleep(0)  # the venue shows nothing: the Lighter market has settled
+    run(pr2.start_checks())
+    assert pr2.reconcile_failed and "id t1 attempt 0" in pr2.reconcile_failed[-1] and pr2.gate() == "reconcile_fail"
+    assert not records(tmp_path, "unhedged") and pr2.ledger.held_today() == 0  # no gap booked as held
+    rf = records(tmp_path, "reconcile_fail")[-1]
+    assert rf["pending"][0]["limit"] == 0.23 and "--mode resolve" in rf["note"]
+
+
+def test_resolve_a_filled_order_then_the_start_is_clean_and_pnl_is_right(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w)
+    res = R.resolve_intent(tmp_path, "t1", 0, 5.0, 0.19)
+    assert res["ok"] and res["still_unresolved"] == []
+    f = records(tmp_path, "l_fill")[-1]
+    assert (f["qty"], f["px"], f["market_id"], f["resolved_by_operator"]) == (5.0, 0.19, w.mid, True)
+    led = R.Ledger("live").replay(tmp_path)
+    assert led.unresolved_intents() == [] and led.unrecorded_held() == [] and led.expected() == ({w.mid: 5.0}, {"DOWNTOK": 5.0})
+    pr2 = pm_first_probe(tmp_path)
+    pr2.mode, pr2.ledger = "live", led
+    pr2.startup_reconcile = lambda: asyncio.sleep(0)
+    run(pr2.start_checks())
+    assert not pr2.reconcile_failed and not records(tmp_path, "unhedged")
+    # settled with both legs: Down wins -> the true result, not the Polymarket leg alone
+    run(pr2.probe_settle(w, dict(window=w.e, pm_winner="DOWN", lighter_outcome=["1", "settled"])))  # "1" = Down on Lighter
+    s = records(tmp_path, "probe_settle")[-1]
+    assert s["realised_usd"] == pytest.approx(5 - 3.796875 - 5 * R.lighter_unit_cost("a", 0.19), abs=1e-5)
+
+
+def test_resolve_an_unfilled_order_then_the_gap_is_held(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w, ambiguous=True)
+    assert R.resolve_intent(tmp_path, "t1", 0, 0.0)["ok"]
+    assert not [r for r in records(tmp_path, "l_fill")]
+    led = R.Ledger("live").replay(tmp_path)
+    assert led.unresolved_intents() == [] and led.unrecorded_held() == [(w.e, 5.0, pytest.approx(3.796875))]
+    pr2 = pm_first_probe(tmp_path)
+    pr2.mode, pr2.ledger = "live", led
+    pr2.startup_reconcile = lambda: asyncio.sleep(0)
+    run(pr2.start_checks())
+    assert not pr2.reconcile_failed and records(tmp_path, "unhedged")[0]["residual_held"] == 5.0
+
+
+@pytest.mark.parametrize("args,err", [
+    (("t9", 0, 0.0, None), "no unresolved Lighter order"),
+    (("t1", 1, 0.0, None), "no unresolved Lighter order"),
+    (("t1", 0, 6.0, 0.19), "between 0 and the order's size"),
+    (("t1", 0, 5.0, None), "--px"),
+    (("t1", 0, 5.0, 1.2), "--px"),
+])
+def test_resolve_refuses_wrong_answers_and_writes_nothing(tmp_path, args, err):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    cut_off_log(tmp_path, pr, make_window(pr))
+    n = len(records(tmp_path))
+    res = R.resolve_intent(tmp_path, *args)
+    assert not res["ok"] and err in res["error"] and len(records(tmp_path)) == n
+
+
+def test_resolve_twice_is_refused(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    cut_off_log(tmp_path, pr, make_window(pr))
+    assert R.resolve_intent(tmp_path, "t1", 0, 0.0)["ok"]
+    assert not R.resolve_intent(tmp_path, "t1", 0, 5.0, 0.19)["ok"]
+
+
+def test_resolve_mode_needs_no_credentials(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdout", sys.stdout)
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    cut_off_log(tmp_path, pr, make_window(pr))
+    monkeypatch.setattr(R, "build_live", lambda red: (_ for _ in ()).throw(AssertionError("resolve must not load secrets")))
+    assert R.main(["--mode", "resolve", "--out", str(tmp_path), "--id", "t1", "--attempt", "0", "--filled", "0"]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    with pytest.raises(SystemExit):
+        R.main(["--mode", "resolve", "--out", str(tmp_path), "--id", "t1"])
+
+
+def test_dry_records_never_block_a_live_start(tmp_path):
+    pr = pm_first_probe(tmp_path)  # dry mode
+    cut_off_log(tmp_path, pr, make_window(pr))  # these records say mode live; rewrite as dry
+    for f in tmp_path.glob("*.jsonl"):
+        rows = [json.loads(x) for x in f.read_text().splitlines() if x]
+        f.write_text("".join(json.dumps(dict(r, mode="dry") if r.get("mode") == "live" else r) + "\n" for r in rows))
+    assert R.Ledger("live").replay(tmp_path).unresolved_intents() == []
+    assert R.Ledger("dry").replay(tmp_path).unresolved_intents() != []
+
+
+def test_side_b_overfill_is_clamped_to_the_checked_limit(tmp_path):
+    """Note 3 of the review of 175604c: sell Up on Lighter at 0.60, buy Up on Polymarket at 0.50, 5.5 shares for $2.50."""
+    L = FakeL([("filled", 5.0, 0.60)])
+    pr = pm_first_probe(tmp_path, L, OverfillPM(5.5, 2.50))
+    w = make_window(pr, lbid=0.60, lask=0.62, pbid=0.49, pask=0.50)
+    fire(pr, w, trig(w, "b", lighter_px=0.60, pm_px=0.50))
+    chk = records(tmp_path, "pm_order")[0]["sizing"]["lighter_limit"]
+    assert chk == 0.52 and R.lighter_limit("b", 0.60, 2.50 / 5.5 * (1 + 0.05 * (1 - 2.50 / 5.5))) < chk
+    assert L.calls == [dict(is_buy_up=False, price=0.52, size=5.0)]
+    (u,) = records(tmp_path, "unhedged")
+    assert u["excess"] is True and u["qty"] == 0.5 and pr.halted is None
+
+
+def test_estimated_cost_on_an_overfill_is_bounded_by_what_the_order_could_spend(tmp_path):
+    """Note 2 of the review of 175604c: at most q x limit, not shares x limit."""
+    class EstOver(FakePM):
+        async def fak_buy(self, token, price, size):
+            self.calls.append(dict(price=price, size=size))
+            return dict(venue="pm", status="filled", shares=5.35, cost=3.00, cost_est=True, order_id="o1", t_send=time.time(), t_ack=time.time())
+    pr = pm_first_probe(tmp_path, FakeL([("filled", 5.0, 0.19)]), EstOver())
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    f = records(tmp_path, "pm_fill")[0]
+    assert f["cost"] == pytest.approx(3.75) and f["cost_reported"] == 3.0  # not 5.35 x 0.75 = 4.0125
