@@ -162,6 +162,7 @@ DATA_API_V2 = "https://data-api.polymarket.com/v2/positions"  # v1 /positions re
 DATA_API_PAGE = 500  # v2 max 1000
 DATA_API_MAX_PAGES = 20
 BTC15M_SLUG = "btc-updown-15m-"  # reconcile scope: only these markets can block a start
+ENDED_GRACE_S = 3600  # a foreign BTC 15m position blocks until its window ended more than this long ago
 L_FEE_LOOKUP_S = (5, 10, 20)  # Lighter charged-fee lookups after a fill (seconds after the fill)
 L_FEE_PLAUSIBLE_X = 5.0  # a charged fee > 5x the model (+1c) is not applied (unit check), only logged
 L_BASE = "https://mainnet.zklighter.elliot.ai"
@@ -557,15 +558,24 @@ class Ledger:
         return dict(lpos), dict(ppos)
 
 
-def reconcile(ledger, l_positions, l_orders, pm_positions, pm_orders, tol=1e-3, l_symbols=None):
+def btc15m_ended(slug, now):
+    """True only for a slug exactly btc-updown-15m-<start ts> whose window ended more than ENDED_GRACE_S before now."""
+    m = re.fullmatch(re.escape(BTC15M_SLUG) + r"(\d{9,11})", slug or "")
+    return bool(m) and int(m.group(1)) + 900 + ENDED_GRACE_S < now
+
+
+def reconcile(ledger, l_positions, l_orders, pm_positions, pm_orders, tol=1e-3, l_symbols=None, now=None):
     """Pure. l_positions {market id: signed qty} (binary `bo_positions`; perps as "perp:SYMBOL");
     pm_positions [{token, size, slug, ...}] (pm_positions_v2 rows); l_symbols {market id: symbol}.
     Scope: a position the probe's log does not know is a PROBLEM (refuse to start) only in a BTC 15m up/down market;
     in any other market it is a WARNING. A market whose identity is unknown counts as BTC 15m (fail closed).
-    Open orders on either venue are problems (the probe only sends IOC/FAK). -> (problems, warnings)."""
+    A foreign Polymarket BTC 15m position in a window that ended more than ENDED_GRACE_S ago is a WARNING: settled
+    leftovers (losers, unclaimed winners) stay listed as open and cannot clash with the probe; a bot trading BTC 15m
+    now still shows in the current or a recent window and blocks. Open orders on either venue are problems (the probe only sends IOC/FAK). -> (problems, warnings)."""
     exp_l, exp_pm = ledger.expected()
     problems, warns = [], []
     l_symbols = l_symbols or {}
+    now = time.time() if now is None else now
     for sym, q in l_positions.items():
         if abs(q) <= tol:
             continue
@@ -591,7 +601,9 @@ def reconcile(ledger, l_positions, l_orders, pm_positions, pm_orders, tol=1e-3, 
             continue
         slug = str(p.get("slug") or "")
         msg = f"polymarket position {slug or str(p.get('token'))[:12] + '..'} {p.get('outcome') or ''} size {p.get('size')} not created by the probe"
-        if not slug or slug.startswith(BTC15M_SLUG):
+        if btc15m_ended(slug, now):
+            warns.append(msg + " (ended window: not blocking)")
+        elif not slug or slug.startswith(BTC15M_SLUG):
             problems.append(msg)
         else:
             warns.append(msg + " (other market: not blocking)")

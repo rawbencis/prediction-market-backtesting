@@ -437,10 +437,23 @@ At a live start, and in `--mode check`, both accounts are compared with the prob
 | found on the venue, not in the probe's log | result |
 |---|---|
 | position in a **BTC 15m up/down** market (PM slug `btc-updown-15m-*`, Lighter symbol `BTC-UPDOWN-15M-*`) | **problem**: `reconcile_fail`, the probe will not trade |
+| Polymarket BTC 15m position whose window ended more than 1 hour ago (`ENDED_GRACE_S`; slug exactly `btc-updown-15m-<start ts>`) | **warning** ("ended window: not blocking", 2026-12-18) |
 | position whose market cannot be identified (no slug / symbol lookup failed) | **problem** (fail closed) |
 | position in any other market (other assets, 5m markets, perps, non-crypto) | **warning** only, logged in `reconcile.warnings` |
 | a probe position whose size differs from the log | problem |
 | any open order on either venue | problem (the probe only sends IOC / FAK) |
+
+Ended windows (2026-12-18): the Octopus wallet holds 179 BTC 15m positions from 2026-07-10 to 2026-11-20 (settled
+losers and unclaimed winners stay listed as open), which blocked `--mode check` on Dublin. A settled window cannot clash
+with the probe; a bot trading BTC 15m now still shows a position in the current, a future or a just-ended window, and
+those still block.
+
+## Dublin unit (2026-12-18)
+
+`deploy/lp-arb-live-dublin.service` is `lp-arb-live.service` with the wallet read from one file,
+`/home/ubuntu/lp-arb/pm-wallet.env` (mode 600), and `LPARB_SSM_REGION=ap-northeast-1` (Lighter keys stay in Tokyo's
+SSM; the Dublin instance role `lparb-dublin-ec2` may read `/lparb/probe/lighter/*`). Install it as
+`/etc/systemd/system/lp-arb-live.service` so the runbook commands below apply unchanged.
 
 ## Polymarket API credentials
 
