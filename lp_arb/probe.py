@@ -430,7 +430,8 @@ class Ledger:
                 self.test["fills"] += r["status"] == "filled"
             return
         if kind == "unhedged" and r.get("venue") == "pm":
-            self.test["unhedged"] += 1
+            if not r.get("excess"):  # shares beyond the checked clip are not a missed hedge
+                self.test["unhedged"] += 1
             self.held[day] += r.get("held_cost_usd", 0.0)
             if r.get("window") is not None and int(r["window"]) in self.win:
                 w = self.win[int(r["window"])]
@@ -1786,7 +1787,8 @@ class Probe(Paper):
         reported = c
         if r.get("cost_est"):  # some of the fill's trades could not be read: their cost may be missing. The order cannot
             c = max(c, sh * px)  # have cost more than its limit per share, so price the leg there: the Lighter limit stays
-            # on the safe side and the ledger's cost is not too low (an overstatement is corrected at settlement)
+            # on the safe side and the ledger's cost is not too low. An overstatement is NOT corrected later: the realised
+            # P&L of this leg stays understated by at most sh x px minus the true cost (the loss cap trips earlier, not later)
         hp = c / sh
         fee = sh * rate * hp * (1 - hp)
         self.spend("pm", c + fee)
@@ -1795,13 +1797,18 @@ class Probe(Paper):
                  cost_est=bool(r.get("cost_est")), cost_reported=round(reported, 6))
         if self.mode == "live" and r.get("order_id"):
             self.spawn(self.log_fees(base, r["order_id"]))
-        # ---- Lighter: lock the pair at any price that still locks >= MIN_LOCK
+        # ---- Lighter: lock the pair at any price that still locks >= MIN_LOCK, within what the limits were checked on
         l_min = self.meta[w.e].get("l_min", 5.0)
         lim = lighter_limit(side, lpx, hp + fee / sh)
+        chk = info.get("lighter_limit")
+        if lim is not None and chk is not None:  # a better Polymarket price would loosen the limit: keep the checked one
+            lim = min(lim, chk) if side == "a" else max(lim, chk)
+        hq = min(sh, float(q))  # Polymarket can fill more shares than ordered at a better price; the leg cost, open cost and
+        excess = round(sh - hq, 4)  # balance were checked on q, so the Lighter hedge stops at q and the excess is held
         lf = lcost = 0.0
         attempts, t0, why = 0, time.time(), None
         while lim is not None:
-            need = round(sh - lf, 4)
+            need = round(hq - lf, 4)
             if need < l_min or attempts >= 1 + L_HEDGE_RETRIES or (attempts and time.time() - t0 > L_HEDGE_WINDOW_S):
                 break
             lr = await self.lv.ioc(w, side == "a", lim, need)
@@ -1823,7 +1830,7 @@ class Probe(Paper):
                 why = "lighter_local_reject" if lr.get("local") else "lighter_rejected"
                 self.lighter_reject = str(lr.get("reason"))[:300]
                 break
-            if round(sh - lf, 4) >= l_min:
+            if round(hq - lf, 4) >= l_min:
                 await asyncio.sleep(L_HEDGE_PAUSE_S)  # the quote may come back inside the limit
         pq = min(lf, sh)
         if pq > 0:
@@ -1832,12 +1839,17 @@ class Probe(Paper):
             self.log("pair", **base, leg_order="pm_first", qty=pq, lighter_px=round(lavg, 6), pm_px=round(hp, 6), lighter_fee_usd=round(fl(lavg) * pq, 6),
                      pm_fee_usd=round(fee * pq / sh, 6), attempts=attempts, lighter_limit=lim, pnl_usd=round(locked, 6),
                      realised_usd=round(locked, 6), pnl_per_share=round(locked / pq, 6), over_hedge=round(max(0.0, lf - sh), 4))
-        rem = round(sh - lf, 4)
+        rem = round(hq - lf, 4)
         if rem > 1e-9:
             self.log("unhedged", **base, venue="pm", token=tok, qty=rem, unwound=0.0, residual_held=rem, loss_usd=0.0,
                      held_cost_usd=round(rem * (hp + fee / sh), 6), lighter_limit=lim, lighter_attempts=attempts,
                      why_residual=why or ("below Lighter minimum" if rem < l_min else "Lighter quote gone inside the limit"),
                      note="the Polymarket shares are held to settlement (no sell path); counted against MAX_HELD_USD_PER_DAY")
+        if excess > 1e-9:  # shares beyond the checked clip: held, counted against the held cap, not a hedge miss
+            self.log("unhedged", **base, venue="pm", token=tok, qty=excess, unwound=0.0, residual_held=excess, loss_usd=0.0,
+                     held_cost_usd=round(excess * (hp + fee / sh), 6), excess=True, checked_qty=float(q), pm_shares=sh,
+                     why_residual="Polymarket filled more shares than ordered (better price); the hedge stops at the checked size",
+                     note="held to settlement; counted against MAX_HELD_USD_PER_DAY, not against the unhedged-share rule")
         if why and not self.halted:  # a Lighter order refused outright would be refused again
             self.halt(why, **base, error=getattr(self, "lighter_reject", None), note="the Polymarket leg is open and logged; fix, then restart")
 

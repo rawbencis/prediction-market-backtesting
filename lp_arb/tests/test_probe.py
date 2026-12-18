@@ -2814,7 +2814,9 @@ def test_exact_polymarket_cost_is_kept_as_reported(tmp_path):
     w = make_window(pr)
     fire(pr, w, trig(w))
     f = records(tmp_path, "pm_fill")[0]
-    assert f["cost_est"] is False and f["px"] == pytest.approx(0.74) and L.calls[0]["price"] == R.lighter_limit("a", 0.19, 0.74 + 0.05 * 0.74 * 0.26)
+    assert f["cost_est"] is False and f["px"] == pytest.approx(0.74)
+    # the better fill would allow 0.24; the limit stays at the 0.23 the leg cost was checked on (review of 9f5a195)
+    assert R.lighter_limit("a", 0.19, 0.74 + 0.05 * 0.74 * 0.26) == 0.24 and L.calls[0]["price"] == 0.23
 
 
 @pytest.mark.parametrize("sig,funder,ok", [("1", "", False), ("2", "", False), ("3", "", False), ("1", "0xF", True), ("0", "", True)])
@@ -2827,3 +2829,65 @@ def test_env_wallet_needs_a_funder_unless_signature_type_is_0(tmp_path, sig, fun
         with pytest.raises(RuntimeError, match="POLY_FUNDER_ADDRESS must be set") as e:
             R.load_secrets(LighterOnlySSM(), pm_env_files=[a])
         assert FAKE_KEY not in str(e.value)
+
+
+# ================================================================ fixes from the independent review of 9f5a195
+class OverfillPM(FakePM):
+    """Polymarket fills more shares than ordered at a better price (cost <= size x limit, as fill_within_order allows)."""
+
+    def __init__(self, shares, cost):
+        super().__init__()
+        self.sh, self.c = shares, cost
+
+    async def fak_buy(self, token, price, size):
+        self.calls.append(dict(token=token, price=price, size=size))
+        return dict(venue="pm", status="filled", shares=self.sh, cost=self.c, order_id="o1", t_send=time.time(), t_ack=time.time())
+
+
+def test_overfill_is_hedged_only_up_to_the_checked_clip_at_the_checked_limit(tmp_path):
+    """Finding 1 of the review of 9f5a195: 5.35 shares for $3.745 (0.70 each) on a 5-share order at 0.75."""
+    L = FakeL([("filled", 5.0, 0.19)])
+    pr = pm_first_probe(tmp_path, L, OverfillPM(5.35, 3.745))
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    assert L.calls == [dict(is_buy_up=True, price=0.23, size=5.0)]  # not 5.35 at the looser 0.28
+    assert R.lighter_limit("a", 0.19, 0.70 + 0.05 * 0.70 * 0.30) == 0.28  # what the unguarded code would have sent
+    (pair,) = records(tmp_path, "pair")
+    assert pair["qty"] == 5.0 and pair["pnl_usd"] >= 0
+    (u,) = records(tmp_path, "unhedged")
+    assert u["excess"] is True and u["qty"] == 0.35 and u["checked_qty"] == 5.0 and u["pm_shares"] == 5.35
+    assert pr.ledger.test["unhedged"] == 0 and u["held_cost_usd"] > 0 and pr.ledger.held_today() == pytest.approx(u["held_cost_usd"])
+    assert pr.ledger.unrecorded_held() == []  # the excess is recorded, so a restart does not record it again
+    pr2 = pm_first_probe(tmp_path)
+    pr2.ledger.replay(tmp_path)
+    assert pr2.ledger.test["unhedged"] == 0 and pr2.ledger.held_today() == pytest.approx(u["held_cost_usd"])
+
+
+def test_large_overfill_cannot_push_the_lighter_leg_past_its_checked_cost(tmp_path):
+    """px 0.10 filled at 0.05 would be 20 shares and up to ~$19 on Lighter; the hedge stays at the checked 10 shares."""
+    L = FakeL([("filled", 10.0, 0.85)])
+    pr = pm_first_probe(tmp_path, L, OverfillPM(20.0, 1.0))
+    w = make_window(pr, lbid=0.84, lask=0.85, pbid=0.89, pask=0.90)
+    fire(pr, w, trig(w, lighter_px=0.85, pm_px=0.10))
+    (po,) = records(tmp_path, "pm_order")
+    q, chk = po["sizing"]["q"], po["sizing"]["lighter_limit"]
+    assert q == 10.0 and L.calls == [dict(is_buy_up=True, price=chk, size=10.0)]
+    assert 10.0 * R.lighter_unit_cost("a", chk) == pytest.approx(po["sizing"]["lighter_cost"], abs=1e-4)
+    assert po["sizing"]["lighter_cost"] <= R.MAX_LEG_COST_USD
+    u = records(tmp_path, "unhedged")
+    assert [x.get("excess") for x in u] == [True] and u[0]["qty"] == 10.0 and pr.ledger.test["unhedged"] == 0
+
+
+def test_missed_hedge_and_excess_are_recorded_separately(tmp_path, monkeypatch):
+    async def no_pause(s):
+        return None
+    monkeypatch.setattr(R.asyncio, "sleep", no_pause)
+    L = FakeL([("nofill", 0.0, None)] * 3)
+    pr = pm_first_probe(tmp_path, L, OverfillPM(5.35, 3.745))
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    assert all(c["size"] == 5.0 for c in L.calls) and len(L.calls) == 3
+    miss, ex = records(tmp_path, "unhedged")
+    assert (miss.get("excess"), miss["qty"], ex["excess"], ex["qty"]) == (None, 5.0, True, 0.35)
+    assert pr.ledger.test["unhedged"] == 1 and pr.ledger.held_today() == pytest.approx(miss["held_cost_usd"] + ex["held_cost_usd"])
+    assert pr.ledger.unrecorded_held() == []

@@ -107,6 +107,15 @@ or so, to be judged from the `mark` records and outcomes of real fills:
   does not). `lighter_silent` does not catch it. To be judged from the dry run: if `l_rx_ms` stays low while the
   Lighter book's `age_ms` in `persist` records grows to seconds, a per-market check is needed before live.
 
+**After the independent review of 9f5a195 (PR #17, PASS with one minor finding; fixed at the operator's request):**
+- **The hedge stays within what was checked.** If Polymarket fills more shares than ordered at a better price, the
+  Lighter hedge is sent for at most the checked clip, at no looser a limit than the checked one. The extra shares are
+  held to settlement and logged as `unhedged` with `excess: true`; they count against the held cap, not against the
+  `unhedged_share` stop rule (the hedge for the checked clip did not miss). Each pair still locks >= 0.
+- Known, not changed: a pair can take longer than the 15 s shutdown wait on a slow network (the next start records
+  any gap, and the reconcile refuses if a Lighter order filled); a trigger in a window's last seconds can reach Lighter
+  after its market closes, and a refusal there halts the test until the operator clears `STOP`.
+
 **Other changes that came with it:** a keep-alive GET every 2 s keeps the CLOB connection hot (a cold HTTP/2 connection
 costs several round trips; two failures in a row rebuild it; while it fails, `skip` reason `pm_http_down`). The kill
 switch is `STOP` in the `--out` folder. The unit is `deploy/lp-arb-live.service`, logging to `/home/ubuntu/lp-arb/live`,
