@@ -975,52 +975,67 @@ def test_reconcile_scope_btc15m_blocks_other_markets_warn():
     led = R.Ledger("live")
     led.apply("pm_fill", dict(mode="live", window=1, side="a", token="OURS", shares=5.0, cost=2.0, t_local=time.time()))
     pm = [dict(token="OURS", size=5.0, slug="btc-updown-15m-1"),
-          dict(token="T1", size=3.0, slug="btc-updown-15m-1795700700", outcome="Up"),  # foreign BTC 15m -> refuse
+          dict(token="T1", size=3.0, slug="btc-updown-15m-1797602400", outcome="Up"),  # foreign BTC 15m -> refuse
           dict(token="T2", size=40.0, slug="will-it-rain-in-tokyo", outcome="Yes"),  # other market -> warn
           dict(token="T3", size=2.0, slug="eth-updown-15m-1795700700"),  # ETH 15m is another market -> warn
           dict(token="T4", size=1.0, slug=""),  # unknown market -> refuse (fail closed)
           dict(token="T5", size=0.0, slug="btc-updown-15m-1")]  # zero size ignored
     lpos = {77: 5.0, 78: -5.0, 79: 1.0}
     syms = {77: "BTC-UPDOWN-15M-1795700700", 78: "ETH-UPDOWN-15M-1795700700", 79: None}
-    probs, warns = R.reconcile(led, lpos, [], pm, [], l_symbols=syms, now=1795700700 + 60)  # during the foreign window
+    probs, warns = R.reconcile(led, lpos, [], pm, [], l_symbols=syms)
     assert len(probs) == 4 and len(warns) == 3
     joined = " | ".join(probs)
-    for x in ("btc-updown-15m-1795700700", "T4", "77", "79"):
+    for x in ("btc-updown-15m-1797602400", "T4", "77", "79"):
         assert x in joined
     assert all("not blocking" in w for w in warns)
     assert any("will-it-rain" in w for w in warns) and any("ETH-UPDOWN" in w for w in warns)
 
 
-def test_reconcile_ended_btc15m_window_warns_live_and_recent_block():
+def test_reconcile_btc15m_before_cutoff_warns_later_blocks():
     led = R.Ledger("live")
-    now = 1797602400 + 300  # inside the 2026-12-18 14:00 UTC window
-    g = R.ENDED_GRACE_S
+    cut = R.BTC15M_EXEMPT_BEFORE  # 2026-12-18 00:00 UTC
+    assert cut == 1797552000 and cut % 900 == 0
     pm = [dict(token="OLD", size=5.0, slug="btc-updown-15m-1784142900", outcome="Up"),  # July: settled leftover -> warn
-          dict(token="EDGE_OUT", size=5.0, slug=f"btc-updown-15m-{now - 900 - g - 1}"),  # ended just over the grace -> warn
-          dict(token="EDGE_IN", size=5.0, slug=f"btc-updown-15m-{now - 900 - g}"),  # ended exactly the grace ago -> block
-          dict(token="RECENT", size=5.0, slug="btc-updown-15m-1797601500"),  # previous window, just ended -> block
-          dict(token="NOW", size=5.0, slug="btc-updown-15m-1797602400"),  # current window -> block
-          dict(token="NEXT", size=5.0, slug="btc-updown-15m-1797603300"),  # future window -> block
-          dict(token="ODD", size=5.0, slug="btc-updown-15m-1784142900-x"),  # unparseable BTC 15m -> block (fail closed)
+          dict(token="LAST", size=5.0, slug=f"btc-updown-15m-{cut - 900}"),  # last window ending at the cutoff -> warn
+          dict(token="UPPER", size=5.0, slug="BTC-UPDOWN-15M-1784142000"),  # case ignored, before cutoff -> warn
+          dict(token="FIRST", size=5.0, slug=f"btc-updown-15m-{cut}"),  # first window after the cutoff -> block
+          dict(token="ACROSS", size=5.0, slug=f"btc-updown-15m-{cut - 450}"),  # not on a 15m boundary -> block
+          dict(token="NOW", size=5.0, slug="btc-updown-15m-1797602400"),  # 2026-12-18 14:00 -> block
+          dict(token="UPNOW", size=5.0, slug="BTC-UPDOWN-15M-1797602400"),  # case ignored -> block (was: not blocking)
+          dict(token="ZERO", size=5.0, slug="btc-updown-15m-0100000800"),  # implausible ts -> block
+          dict(token="ODD", size=5.0, slug="btc-updown-15m-1784142900-x"),  # unparseable BTC 15m -> block
           dict(token="NOSLUG", size=5.0, slug="")]  # unknown -> block
-    probs, warns = R.reconcile(led, {}, [], pm, [], now=now)
-    assert len(probs) == 6 and len(warns) == 2
-    assert all("ended window: not blocking" in w for w in warns)
-    assert "1784142900 Up" in warns[0] or "1784142900 Up" in warns[1]
+    probs, warns = R.reconcile(led, {}, [], pm, [])
+    assert len(probs) == 7 and len(warns) == 3, (probs, warns)
+    assert all("ended before 2026-12-18: not blocking" in w for w in warns)
     joined = " | ".join(probs)
-    for slug in ("1797601500", "1797602400", "1797603300", "1784142900-x", str(now - 900 - g), "NOSLUG"):
-        assert slug in joined
-    # open orders still block whatever the positions
-    assert R.reconcile(led, {}, [], pm[:1], [dict(id="o")], now=now)[0]
-    assert R.btc15m_ended("btc-updown-15m-1784142900", now) and not R.btc15m_ended("eth-updown-15m-1784142900", now)
-    assert not R.btc15m_ended(None, now) and not R.btc15m_ended("btc-updown-15m-abc", now)
+    for x in (str(cut), str(cut - 450), "btc-updown-15m-1797602400", "BTC-UPDOWN-15M-1797602400", "0100000800", "1784142900-x", "NOSLUG"):
+        assert x in joined, x
+    assert R.reconcile(led, {}, [], pm[:1], [dict(id="o")])[0]  # open orders still block
+    assert R.btc15m_legacy("btc-updown-15m-1784142900") and not R.btc15m_legacy("eth-updown-15m-1784142900")
+    assert not R.btc15m_legacy(None) and not R.btc15m_legacy("btc-updown-15m-abc")
 
 
-def test_startup_reconcile_ended_btc15m_window_does_not_block(tmp_path):
+def test_reconcile_probe_own_window_before_cutoff_still_blocks():
+    """A first leg whose outcome was ambiguous never reaches ledger.tokens; its window must not be exempted."""
+    led = R.Ledger("live")
+    e = 1784142900
+    led.apply("pm_order", dict(mode="live", id="t1", window=e, side="a", leg="first", attempt=0, status="ambiguous",
+                               t_local=time.time()))
+    pm = [dict(token="TOK", size=5.0, slug=f"btc-updown-15m-{e}", outcome="Down")]
+    probs, warns = R.reconcile(led, {}, [], pm, [])
+    assert len(probs) == 1 and f"btc-updown-15m-{e}" in probs[0] and not warns
+    # a record of another mode (dry) does not mark the window as the live probe's
+    led2 = R.Ledger("live")
+    led2.apply("pm_order", dict(mode="dry", id="t1", window=e, status="ambiguous", t_local=time.time()))
+    assert R.reconcile(led2, {}, [], pm, [])[0] == []
+
+
+def test_startup_reconcile_btc15m_before_cutoff_does_not_block(tmp_path):
     pr = make_probe(tmp_path, FakeL(), FakePM(positions=[dict(token="X", size=9.0, slug="btc-updown-15m-1784142900")]))
     run(pr.startup_reconcile())
     rec = records(tmp_path, "reconcile")[-1]
-    assert pr.reconcile_failed is None and rec["ok"] is True and any("ended window" in w for w in rec["warnings"])
+    assert pr.reconcile_failed is None and rec["ok"] is True and any("not blocking" in w for w in rec["warnings"])
 
 
 def test_startup_reconcile_other_market_positions_do_not_block(tmp_path):

@@ -437,23 +437,26 @@ At a live start, and in `--mode check`, both accounts are compared with the prob
 | found on the venue, not in the probe's log | result |
 |---|---|
 | position in a **BTC 15m up/down** market (PM slug `btc-updown-15m-*`, Lighter symbol `BTC-UPDOWN-15M-*`) | **problem**: `reconcile_fail`, the probe will not trade |
-| Polymarket BTC 15m position whose window ended more than 1 hour ago (`ENDED_GRACE_S`; slug exactly `btc-updown-15m-<start ts>`) | **warning** ("ended window: not blocking", 2026-12-18) |
+| Polymarket BTC 15m position in a window that ended by 2026-12-18 00:00 UTC (`BTC15M_EXEMPT_BEFORE`, fixed; slug exactly `btc-updown-15m-<start ts>`, any case, ts on a 15-minute boundary) and that no record in the probe's own log names | **warning** ("window ended before 2026-12-18: not blocking") |
 | position whose market cannot be identified (no slug / symbol lookup failed) | **problem** (fail closed) |
 | position in any other market (other assets, 5m markets, perps, non-crypto) | **warning** only, logged in `reconcile.warnings` |
 | a probe position whose size differs from the log | problem |
 | any open order on either venue | problem (the probe only sends IOC / FAK) |
 
-Ended windows (2026-12-18): the Octopus wallet holds 179 BTC 15m positions from 2026-07-10 to 2026-11-20 (settled
-losers and unclaimed winners stay listed as open), which blocked `--mode check` on Dublin. A settled window cannot clash
-with the probe; a bot trading BTC 15m now still shows a position in the current, a future or a just-ended window, and
-those still block.
+Old windows (2026-12-18): the Octopus wallet holds 179 BTC 15m positions from 2026-07-10 to 2026-11-20 (settled
+losers and unclaimed winners stay listed as open), which blocked `--mode check` on Dublin. The exemption is a fixed date,
+not a grace period, so it depends on no clock: any BTC 15m position in a window from 2026-12-18 on blocks exactly as
+before, whoever made it. A window named by any of the probe's own records (for example a first leg whose outcome was
+ambiguous, which never reaches the ledger's token list) is never exempt. The PM slug test now ignores case.
 
 ## Dublin unit (2026-12-18)
 
 `deploy/lp-arb-live-dublin.service` is `lp-arb-live.service` with the wallet read from one file,
 `/home/ubuntu/lp-arb/pm-wallet.env` (mode 600), and `LPARB_SSM_REGION=ap-northeast-1` (Lighter keys stay in Tokyo's
-SSM; the Dublin instance role `lparb-dublin-ec2` may read `/lparb/probe/lighter/*`). Install it as
-`/etc/systemd/system/lp-arb-live.service` so the runbook commands below apply unchanged.
+SSM; the Dublin instance role `lparb-dublin-ec2` may read `/lparb/probe/lighter/*` and decrypt them). It is installed as
+`/etc/systemd/system/lp-arb-live.service`, so the unit name in the runbook is the same; the runbook gives the Dublin
+commands for steps 0, 0c and 1. The Dublin role cannot read `/lparb/probe/polymarket/*`: always pass the
+`LPARB_PM_ENV_FILES` prefix shown.
 
 ## Polymarket API credentials
 
@@ -515,7 +518,8 @@ Before the first start, check these:
 - `/home/ubuntu/lp-arb/live/` is empty or absent before the first live start: no `.jsonl` (the stop rules count every
   live record in it) and no `STOP`. Dry logs live in `probe-dry`.
 - The Lighter sub-account holds no positions or open orders. The Polymarket wallet (the Octopus wallet) holds no open
-  order and no BTC 15m position; positions in other markets are warnings. Octopus and poly-maker are not trading on it.
+  order and no BTC 15m position in a window from 2026-12-18 on; older BTC 15m windows and other markets are warnings
+  (see "Reconcile scope"). Octopus and poly-maker are not trading on it.
   The probe refuses to trade otherwise (`reconcile_fail`).
 - `lp-arb-paper` is not needed (it is stopped; `probe_vs_paper.py` compared with it in November).
 
@@ -523,6 +527,12 @@ Before the first start, check these:
 
    ```
    cd /home/ubuntu/lp-arb/live-code && /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode check --out /home/ubuntu/lp-arb/live; echo exit=$?
+   ```
+
+   On Dublin:
+
+   ```
+   cd /home/ubuntu/lp-arb/live-code && LPARB_PM_ENV_FILES=/home/ubuntu/lp-arb/pm-wallet.env LPARB_SSM_REGION=ap-northeast-1 /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode check --out /home/ubuntu/lp-arb/live; echo exit=$?
    ```
 
    It prints one JSON document; `exit=0` means `ok: true`, `exit=1` lists `problems`. It refuses before reading any
@@ -562,12 +572,24 @@ Before the first start, check these:
    cd /home/ubuntu/lp-arb/live-code && LPARB_PM_ENV_FILES=/home/ubuntu/up_down_research/copypants/.env:/home/ubuntu/.env /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode pmtest; echo exit=$?
    ```
 
+   On Dublin:
+
+   ```
+   cd /home/ubuntu/lp-arb/live-code && LPARB_PM_ENV_FILES=/home/ubuntu/lp-arb/pm-wallet.env LPARB_SSM_REGION=ap-northeast-1 /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode pmtest; echo exit=$?
+   ```
+
    Run step 0 with the same `LPARB_PM_ENV_FILES` prefix, or it checks the SSM wallet, not the Octopus one.
 
 1. Install the unit:
 
    ```
    sudo cp /home/ubuntu/lp-arb/live-code/deploy/lp-arb-live.service /etc/systemd/system/ && sudo systemctl daemon-reload
+   ```
+
+   On Dublin:
+
+   ```
+   sudo cp /home/ubuntu/lp-arb/live-code/deploy/lp-arb-live-dublin.service /etc/systemd/system/lp-arb-live.service && sudo systemctl daemon-reload
    ```
 
 2. Start it:
