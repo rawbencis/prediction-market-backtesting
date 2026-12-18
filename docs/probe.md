@@ -93,6 +93,20 @@ or so, to be judged from the `mark` records and outcomes of real fills:
   Polymarket fill below Lighter's 5-share minimum is held in full; `pmtest` does not cancel if its POST fails without
   an answer (`placed_orders` then says unknown and `open_orders_after` shows any order).
 
+**After the independent review of 529cc18 (PR #17, PASS with three minor findings; fixed at the operator's request):**
+- **Cent amounts.** The Polymarket order's USDC amount (shares x price) must have at most 2 decimals. On a 0.01 tick any
+  whole size qualifies. On a 0.001 tick (prices below 0.04 or above 0.96) the clip is raised to the next size that
+  qualifies (5 at 0.975 -> 6), at most 20 shares above the minimum, else `skip` reason `pm_amount_precision`. The larger
+  clip goes through the same displayed-size, leg-cost and balance checks.
+- **Estimated fill cost.** When some of a Polymarket fill's trades could not be read (`cost_est`), the leg is priced at
+  its limit (an upper bound) for the Lighter limit and the ledger, so a partly read cost cannot loosen the hedge.
+  `pm_fill` logs `cost_est` and `cost_reported`.
+- **Funder address.** With env files, a signature type other than 0 (a proxy, Safe or deposit wallet) requires
+  `POLY_FUNDER_ADDRESS`; the probe refuses to start without it.
+- **Not changed: a frozen Lighter order-book channel on a live socket** (the socket keeps speaking, this market's book
+  does not). `lighter_silent` does not catch it. To be judged from the dry run: if `l_rx_ms` stays low while the
+  Lighter book's `age_ms` in `persist` records grows to seconds, a per-market check is needed before live.
+
 **Other changes that came with it:** a keep-alive GET every 2 s keeps the CLOB connection hot (a cold HTTP/2 connection
 costs several round trips; two failures in a row rebuild it; while it fails, `skip` reason `pm_http_down`). The kill
 switch is `STOP` in the `--out` folder. The unit is `deploy/lp-arb-live.service`, logging to `/home/ubuntu/lp-arb/live`,

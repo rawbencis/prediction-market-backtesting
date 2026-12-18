@@ -335,12 +335,30 @@ def lighter_limit(side, lpx, pm_unit):
     return best
 
 
+AMOUNT_MAX_EXTRA_SHARES = 20  # pm_first: how far above the minimum clip to look for a 2-decimal USDC amount
+
+
+def cents_clip(q0, px, extra=AMOUNT_MAX_EXTRA_SHARES):
+    """The smallest whole-share size >= q0 whose USDC amount (size x price) has at most 2 decimals, or None within
+    `extra` more shares. Polymarket refuses a BUY whose amount has more (the maker-amount precision rejection Octopus
+    hit, #26); on a 0.01-tick price any whole size qualifies, on a 0.001 tick (prices < 0.04 or > 0.96) it may not."""
+    p4 = round(px * 10000)  # the price in 1e-4 units (ticks are 0.01 or 0.001)
+    for q in range(int(q0), int(q0) + extra + 1):
+        if (q * p4) % 100 == 0:
+            return float(q)
+    return None
+
+
 def size_pm_first(side, lpx, lsz, px, hsz, pm_rate, l_min, pm_min, open_l, open_pm, free_l, free_pm):
     """pm_first sizing -> (q, info, None) or (None, info, skip_reason). The Polymarket leg is priced at the trigger price
-    (no chase); the Lighter leg at its break-even limit (worst case)."""
-    q = clip_size(px, l_min, pm_min)
+    (no chase); the Lighter leg at its break-even limit (worst case). q is the smallest size whose Polymarket amount has
+    at most 2 decimals."""
+    q0 = clip_size(px, l_min, pm_min)
+    q = cents_clip(q0, px)
     lim = lighter_limit(side, lpx, pm_unit_cost(px, pm_rate))
-    info = dict(q=q, pm_px=px, pm_size=hsz, lighter_size=lsz, lighter_limit=lim)
+    info = dict(q=q, q_min=q0, pm_px=px, pm_size=hsz, lighter_size=lsz, lighter_limit=lim)
+    if q is None:
+        return None, info, "pm_amount_precision"
     if lim is None:
         return None, info, "no_lock"
     l_cost, pm_cost = q * lighter_unit_cost(side, lim), q * pm_unit_cost(px, pm_rate)
@@ -709,7 +727,10 @@ def load_secrets(client=None, pm_env_files=None):
         pk, st = env.get("POLY_PK") or env.get("PK"), env.get("POLY_SIG_TYPE")
         if not pk or not st:
             raise RuntimeError("LPARB_PM_ENV_FILES: POLY_PK (or PK) and POLY_SIG_TYPE must both be set in those files")
-        sec.update(PM_PRIVATE_KEY=pk, PM_SIGNATURE_TYPE=st, PM_FUNDER=env.get("POLY_FUNDER_ADDRESS", ""))
+        funder = env.get("POLY_FUNDER_ADDRESS", "")
+        if str(st).strip() != "0" and not funder:  # a proxy / Safe / deposit wallet: positions and orders live at the funder
+            raise RuntimeError("LPARB_PM_ENV_FILES: POLY_SIG_TYPE is not 0, so POLY_FUNDER_ADDRESS must be set in those files")
+        sec.update(PM_PRIVATE_KEY=pk, PM_SIGNATURE_TYPE=st, PM_FUNDER=funder)
         if env.get("CLOB_API_KEY") and env.get("CLOB_API_SECRET") and env.get("CLOB_API_PASSPHRASE"):
             # the wallet's existing API key: use it as it is, derive or create nothing on that account
             sec.update(PM_API_KEY=env["CLOB_API_KEY"], PM_API_SECRET=env["CLOB_API_SECRET"], PM_API_PASSPHRASE=env["CLOB_API_PASSPHRASE"])
@@ -1762,11 +1783,16 @@ class Probe(Paper):
                 self.pm_cool.pop(next(iter(self.pm_cool)))
             return
         sh, c = float(r["shares"]), float(r["cost"])
+        reported = c
+        if r.get("cost_est"):  # some of the fill's trades could not be read: their cost may be missing. The order cannot
+            c = max(c, sh * px)  # have cost more than its limit per share, so price the leg there: the Lighter limit stays
+            # on the safe side and the ledger's cost is not too low (an overstatement is corrected at settlement)
         hp = c / sh
         fee = sh * rate * hp * (1 - hp)
         self.spend("pm", c + fee)
         self.log("pm_fill", **base, leg="first", attempt=0, token=tok, market_id=w.mid, shares=sh, cost=round(c, 6), px=round(hp, 6),
-                 fee_usd=round(fee, 6), fee_rate=rate, order_id=r.get("order_id"), t_send=r.get("t_send"), t_ack=r.get("t_ack"))
+                 fee_usd=round(fee, 6), fee_rate=rate, order_id=r.get("order_id"), t_send=r.get("t_send"), t_ack=r.get("t_ack"),
+                 cost_est=bool(r.get("cost_est")), cost_reported=round(reported, 6))
         if self.mode == "live" and r.get("order_id"):
             self.spawn(self.log_fees(base, r["order_id"]))
         # ---- Lighter: lock the pair at any price that still locks >= MIN_LOCK

@@ -1972,10 +1972,10 @@ def test_pm_wallet_from_env_files_reads_only_named_keys_later_file_wins(tmp_path
 
 
 def test_pm_wallet_env_files_pass_an_existing_api_key_through(tmp_path):
-    a = write_env(tmp_path, "a.env", f"PK={FAKE_KEY}\nPOLY_SIG_TYPE=1\nCLOB_API_KEY=k-1234\nCLOB_API_SECRET=s-1234\nCLOB_API_PASSPHRASE=p-1234\n")
+    a = write_env(tmp_path, "a.env", f"PK={FAKE_KEY}\nPOLY_SIG_TYPE=0\nCLOB_API_KEY=k-1234\nCLOB_API_SECRET=s-1234\nCLOB_API_PASSPHRASE=p-1234\n")
     sec = R.load_secrets(LighterOnlySSM(), pm_env_files=[a])
     assert (sec["PM_API_KEY"], sec["PM_API_SECRET"], sec["PM_API_PASSPHRASE"]) == ("k-1234", "s-1234", "p-1234")
-    assert sec["PM_PRIVATE_KEY"] == FAKE_KEY and sec["PM_FUNDER"] == ""
+    assert sec["PM_PRIVATE_KEY"] == FAKE_KEY and sec["PM_FUNDER"] == ""  # signature type 0: the key's own address trades
 
 
 def test_pm_wallet_env_files_fail_closed_without_naming_values(tmp_path):
@@ -2722,16 +2722,16 @@ def test_polymarket_price_is_the_books_own_not_rounded_to_cents(tmp_path):
     """Finding 10: above 0.96 the tick is finer than 1c."""
     PM = FakePM([("nofill", 0.0, 0.0)])
     pr = pm_first_probe(tmp_path, FakeL(), PM)
-    w = make_window(pr, lbid=0.01, lask=0.02, pbid=0.0345, pask=0.036)
-    fire(pr, w, trig(w, lighter_px=0.02, pm_px=0.9655))
-    assert PM.calls == [dict(token="DOWNTOK", price=0.9655, size=5.0)]
+    w = make_window(pr, lbid=0.01, lask=0.02, pbid=0.035, pask=0.036)
+    fire(pr, w, trig(w, lighter_px=0.02, pm_px=0.965))
+    assert PM.calls == [dict(token="DOWNTOK", price=0.965, size=6.0)]  # 6 x 0.965 = 5.79 (5 shares would be 4.825)
 
 
 def test_env_value_with_an_inline_comment_is_the_bare_key(tmp_path):
     """Finding 11: the redactor must be given the key itself."""
-    a = write_env(tmp_path, "a.env", f"POLY_PK={FAKE_KEY} # octopus wallet\nPOLY_SIG_TYPE=1 # proxy\n")
+    a = write_env(tmp_path, "a.env", f"POLY_PK={FAKE_KEY} # octopus wallet\nPOLY_SIG_TYPE=1 # proxy\nPOLY_FUNDER_ADDRESS=0xF # funder\n")
     sec = R.load_secrets(LighterOnlySSM(), pm_env_files=[a])
-    assert sec["PM_PRIVATE_KEY"] == FAKE_KEY and sec["PM_SIGNATURE_TYPE"] == "1"
+    assert sec["PM_PRIVATE_KEY"] == FAKE_KEY and sec["PM_SIGNATURE_TYPE"] == "1" and sec["PM_FUNDER"] == "0xF"
 
 
 @pytest.mark.skipif(not statarb_available(), reason="Stat_Arb + lighter SDK not on this machine")
@@ -2750,3 +2750,80 @@ def test_lighter_ioc_is_sent_once_even_when_the_send_times_out():
     lv.c, lv.B = c, B
     r = run(lv.ioc(types.SimpleNamespace(e=1795700700, mid=12808), True, 0.45, 5.0))
     assert len(sig.calls) == 1 and r["status"] == "ambiguous" and "timed out" in r["reason"]
+
+
+# ================================================================ fixes from the independent review of 529cc18
+@pytest.mark.parametrize("px,q0,q", [
+    (0.75, 5, 5), (0.26, 5, 5), (0.99, 5, 5),  # 0.01 tick: any whole size
+    (0.975, 5, 6), (0.035, 29, 30), (0.965, 5, 6), (0.97, 5, 5), (0.001, 1000, 1000),  # 0.001 tick: next size with a cent amount
+    (0.961, 5, 10), (0.9655, 5, 20),  # 961/1000: multiples of 10 shares; a 1e-4 price: multiples of 20
+])
+def test_cents_clip_gives_a_two_decimal_usdc_amount(px, q0, q):
+    """Finding 1 of the review of 529cc18."""
+    got = R.cents_clip(q0, px, extra=200)
+    assert got == q and round(got * px * 100, 9) == round(got * px * 100) and got >= q0
+
+
+def test_cents_clip_gives_up_beyond_the_extra_shares():
+    assert R.cents_clip(5, 0.961, extra=4) is None  # 10 shares would be needed
+    assert R.cents_clip(5, 0.961) == 10.0
+
+
+def test_pm_first_sizing_on_a_fine_tick():
+    ok = dict(side="a", lpx=0.01, lsz=500.0, px=0.975, hsz=500.0, pm_rate=0.05, l_min=5.0, pm_min=5.0, open_l=0.0, open_pm=0.0,
+              free_l=50.0, free_pm=40.0)
+    q, info, why = R.size_pm_first(**ok)
+    assert (q, info["q_min"], why) == (6.0, 5.0, None)  # 6 x 0.975 = 5.85
+    assert R.size_pm_first(**dict(ok, hsz=5.0))[2] == "pm_size"  # the bigger clip must be displayed too
+    q, info, why = R.size_pm_first(**dict(ok, px=0.9655))  # 20 shares: over the $10 leg cap
+    assert (q, info["q"], why) == (None, 20.0, "pm_leg_cost")
+    q, info, why = R.size_pm_first(**dict(ok, px=0.0137, lpx=0.95, side="b"))  # 137/10000: 100 shares, beyond 20 extra
+    assert (q, why) == (None, "pm_amount_precision")
+
+
+def test_pm_first_order_on_a_fine_tick_is_sent_with_a_cent_amount(tmp_path):
+    PM = FakePM([("nofill", 0.0, 0.0)])
+    pr = pm_first_probe(tmp_path, FakeL(), PM)
+    w = make_window(pr, lbid=0.005, lask=0.01, pbid=0.025, pask=0.03)
+    fire(pr, w, trig(w, lighter_px=0.01, pm_px=0.975))
+    (c,) = PM.calls
+    assert c["price"] == 0.975 and c["size"] == 6.0 and round(c["price"] * c["size"], 2) == 5.85
+
+
+def test_estimated_polymarket_cost_is_priced_at_the_limit(tmp_path):
+    """Finding 2 of the review of 529cc18: a partly read fill cost must not loosen the Lighter limit."""
+    class EstPM(FakePM):
+        async def fak_buy(self, token, price, size):
+            self.calls.append(dict(price=price, size=size))
+            return dict(venue="pm", status="filled", shares=5.0, cost=2.0, cost_est=True, order_id="o1", t_send=time.time(), t_ack=time.time())
+    L = FakeL([("filled", 5.0, 0.19)])
+    pr = pm_first_probe(tmp_path, L, EstPM())
+    w = make_window(pr)
+    fire(pr, w, trig(w))  # the order's limit is 0.75; only $2.00 of trades could be read (0.40 a share)
+    f = records(tmp_path, "pm_fill")[0]
+    assert f["cost_est"] is True and f["cost_reported"] == 2.0 and f["cost"] == pytest.approx(3.75) and f["px"] == pytest.approx(0.75)
+    assert L.calls[0]["price"] == R.lighter_limit("a", 0.19, 0.75 + 0.05 * 0.75 * 0.25) == 0.23  # not the 0.40-based 0.58
+    assert R.lighter_limit("a", 0.19, 0.40 + 0.05 * 0.40 * 0.60) > 0.5
+    assert records(tmp_path, "pair")[0]["pm_px"] == pytest.approx(0.75)
+    assert pr.ledger.open_cost("pm") == pytest.approx(3.75 + 5 * 0.05 * 0.75 * 0.25)
+
+
+def test_exact_polymarket_cost_is_kept_as_reported(tmp_path):
+    L, PM = FakeL([("filled", 5.0, 0.19)]), FakePM([("filled", 5.0, 0.74)])  # filled 1c better than the limit
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    f = records(tmp_path, "pm_fill")[0]
+    assert f["cost_est"] is False and f["px"] == pytest.approx(0.74) and L.calls[0]["price"] == R.lighter_limit("a", 0.19, 0.74 + 0.05 * 0.74 * 0.26)
+
+
+@pytest.mark.parametrize("sig,funder,ok", [("1", "", False), ("2", "", False), ("3", "", False), ("1", "0xF", True), ("0", "", True)])
+def test_env_wallet_needs_a_funder_unless_signature_type_is_0(tmp_path, sig, funder, ok):
+    """Note 8 of the review of 529cc18."""
+    a = write_env(tmp_path, "a.env", f"POLY_PK={FAKE_KEY}\nPOLY_SIG_TYPE={sig}\n" + (f"POLY_FUNDER_ADDRESS={funder}\n" if funder else ""))
+    if ok:
+        assert R.load_secrets(LighterOnlySSM(), pm_env_files=[a])["PM_FUNDER"] == funder
+    else:
+        with pytest.raises(RuntimeError, match="POLY_FUNDER_ADDRESS must be set") as e:
+            R.load_secrets(LighterOnlySSM(), pm_env_files=[a])
+        assert FAKE_KEY not in str(e.value)
