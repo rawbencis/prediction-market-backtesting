@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import subprocess
 import sys
 import time
@@ -91,6 +92,7 @@ def make_probe(tmp_path, lighter=None, pm=None, mode="live", red=None, stop_file
     pr = R.Probe(R.ProbeLog(tmp_path, red), mode, lighter=lighter or FakeL(), pm=pm or FakePM(),
                  stop_file=stop_file or (tmp_path / "STOP"))
     pr.free = {"lighter": 50.0, "pm": 40.0}
+    pr.leg_order = "lighter_first"  # the 11-26 flow these tests were written for; the pm_first tests set it themselves
     pr.l_symbols_fn = lambda mids: {m: None for m in mids}  # no network in tests: unknown symbol (fail closed)
     return pr
 
@@ -101,7 +103,9 @@ def make_window(pr, e=1795606200, lbid=0.15, lask=0.19, pbid=0.25, pask=0.26):
     set_book(w.lbook, lbid, lask)
     set_book(w.pbook, pbid, pask)
     pr.win[e], pr.by_mid[w.mid] = w, w
-    pr.meta[e] = dict(symbol=R.l_symbol(e), l_min=5.0, pm_min_up=5.0, pm_min_down=5.0)
+    pr.meta[e] = dict(symbol=R.l_symbol(e), l_min=5.0, pm_min_up=5.0, pm_min_down=5.0, pm_v2=True)
+    w.pm_asof = pr.clock()  # a /book snapshot was just requested (tests of the confirmation gate set this themselves)
+    pr.l_rx = pr.clock()  # and the Lighter socket just spoke
     return w
 
 
@@ -164,7 +168,7 @@ def test_replay_paper_log_fires_same_trigger_ids(tmp_path, monkeypatch):
             w = P.Window(e, wr["lighter_market"])
             w.up_token, w.down_token, w.slug = wr["up_token"], wr["down_token"], wr["slug"]
             pr.win[e] = w
-            pr.meta[e] = dict(l_min=5.0, pm_min_up=5.0, pm_min_down=5.0)
+            pr.meta[e] = dict(l_min=5.0, pm_min_up=5.0, pm_min_down=5.0, pm_v2=True)
         w = pr.win[e]
         w.pm_rate = r["pm_fee_rate"]
         lb, la, lbs, las = r["lighter_book"]
@@ -178,7 +182,8 @@ def test_replay_paper_log_fires_same_trigger_ids(tmp_path, monkeypatch):
     disp = {k[0] for k, c in checks.items() if k[1] == 500 and c["displayed"]}
     skipped = {s["id"] for s in records(tmp_path, "skip")}
     assert skipped and skipped <= {r["id"] for r in trig}
-    assert {s["reason"] for s in records(tmp_path, "skip")} <= {"kill_switch", "not_persistent", "stale_pm", "stale_lighter"}
+    # a paper log carries no /book snapshots, so the confirmation gate refuses too (`pm_unconfirmed`); ids are unaffected
+    assert {s["reason"] for s in records(tmp_path, "skip")} <= {"kill_switch", "not_persistent", "stale_pm", "stale_lighter", "pm_unconfirmed"}
     assert len(skipped) >= 0.9 * len(disp)
 
 
@@ -663,9 +668,12 @@ def stamp(book, now, age_ms, lag_ms):
     book.t = (book.x + lag_ms) / 1000
 
 
-def fresh(w, now):
+def fresh(w, now, pr=None):
     stamp(w.pbook, now, 120, 110)  # PM: ~110 ms feed lag (Tokyo), just updated
     stamp(w.lbook, now, 5, 3)
+    w.pm_asof = now - 0.12  # and confirmed by a /book snapshot requested 120 ms ago
+    if pr is not None:
+        pr.l_rx = now - 0.005
 
 
 def trigger_then(tmp_path, monkeypatch, at_250, at_0=fresh):
@@ -785,8 +793,11 @@ def types_ns():
     return types.SimpleNamespace(c=types.SimpleNamespace(chain_id=137))
 
 
-def fake_http(status="active"):
+def fake_http(status="active", version=None):
     def http(url):
+        if "gamma-api" in url:  # the current window's Polymarket market; no `version` = a CTF (v1) market
+            m = {"slug": "btc-updown-15m-1795700700", "outcomes": '["Up", "Down"]', "clobTokenIds": '["111", "222"]'}
+            return [dict(m, version=version, positionIds=["111", "222"]) if version else m]
         if "events?" in url:
             return {"events": [{"order_books": [{"symbol": "BTC-UPDOWN-15M-1795700700", "market_id": 13001}]},
                                {"order_books": [{"symbol": "BTC-UPDOWN-15M-1795699800", "market_id": 12999}]},  # already ended
@@ -1372,6 +1383,7 @@ def binary_client(signer):
     c.get_markets = lambda: {mk.symbol: mk}
     c.add_market = lambda mid: mk
     c._with_retries = lambda desc, f: f()
+    c._run = lambda x: x  # the fake signer returns the result directly (the real one returns a coroutine)
     c._id_gen = type("G", (), dict(next=lambda self: 4242))()
     return c, B
 
@@ -1465,13 +1477,22 @@ def test_pm_local_reject_unwinds_then_halts_without_retrying(tmp_path):
     assert pr.halted == "pm_local_reject" and records(tmp_path, "halt")[0]["reason"] == "pm_local_reject"
 
 
+def prep_http(version="v2", ids=("UPTOK", "DOWNTOK")):
+    """prepare_window's reads: the two /book metadata calls and the Gamma market (protocol version)."""
+    def http(url):
+        if "gamma-api" in url:
+            return [{"slug": url.split("slug=")[1], "version": version, "positionIds": list(ids)}]
+        return {"min_order_size": 5, "tick_size": 0.01, "market": "0xc", "neg_risk": False}
+    return http
+
+
 def test_window_sign_check_failure_halts_before_any_trade(tmp_path, monkeypatch):
     class SignFail(FakeL):
         async def sign_check(self, mid, size=5, price=0.5, is_ask=False):
             return False, "MarketIndex is not valid"
     pr = make_probe(tmp_path, SignFail(), FakePM())
     w = make_window(pr)
-    monkeypatch.setattr(P, "http_json", lambda url: {"min_order_size": 5, "tick_size": 0.01, "market": "0xc", "neg_risk": False})
+    monkeypatch.setattr(P, "http_json", prep_http())
     run(pr.prepare_window(w))
     assert pr.halted == "lighter_sign_reject"
     h = records(tmp_path, "halt")[0]
@@ -1486,7 +1507,7 @@ def test_window_sign_check_ok_is_logged(tmp_path, monkeypatch):
         async def sign_check(self, mid, size=5, price=0.5, is_ask=False):
             return True, None
     pr = make_probe(tmp_path, SignOk(), FakePM())
-    monkeypatch.setattr(P, "http_json", lambda url: {"min_order_size": 5, "tick_size": 0.01, "market": "0xc", "neg_risk": False})
+    monkeypatch.setattr(P, "http_json", prep_http())
     run(pr.prepare_window(make_window(pr)))
     assert pr.halted is None and records(tmp_path, "meta")[0]["sign_check"] == "ok"
 
@@ -1514,3 +1535,1641 @@ def test_paper_records_are_labelled_simulated(tmp_path):
     assert h["sim"] is True and s["sim"] is True and pr.settled[1]["paper_pnl_usd"] == 1.0  # still drives probe_settle
     led = R.Ledger("live").replay(tmp_path)
     assert led.realised_today() == 0.0  # simulated P&L never enters the probe's ledger
+
+
+# ================================================================ 2026-12-18: live on the post-NEX venue
+# ---------------------------------------------------------------- Protocol V2 signing
+def test_pm_protocol_from_gamma():
+    toks = ("111", "222")
+    assert R.pm_protocol({"slug": "s"}, toks) is False and R.pm_protocol({"version": "v1"}, toks) is False
+    assert R.pm_protocol({"version": "v2", "positionIds": ["222", "111"]}, toks) is True
+    assert R.pm_protocol({"version": "v2", "positionIds": '["111", "222"]'}, toks) is True  # Gamma has served both shapes
+    assert R.pm_protocol({"version": "v2"}, toks) is True
+    with pytest.raises(ValueError, match="unknown Polymarket market version"):
+        R.pm_protocol({"version": "v3", "slug": "s"}, toks)
+    with pytest.raises(ValueError, match="positionIds differ"):
+        R.pm_protocol({"version": "v2", "positionIds": ["111", "999"], "slug": "s"}, toks)
+
+
+def test_v2_order_is_routed_to_exchange_v3_by_the_installed_client():
+    from py_clob_client_v2.order_builder.helpers import _resolve_order_routing
+
+    a = R.pm_order_args("111", 0.5, 5.0, True)
+    assert a.position_id == "111" and a.token_id is None and a.side == "BUY"
+    assert _resolve_order_routing(a, 2) == ("111", 3)  # Exchange V3 whatever the CLOB's /version says
+    b = R.pm_order_args("111", 0.5, 5.0, False)
+    assert b.token_id == "111" and b.position_id is None and _resolve_order_routing(b, 2) == ("111", 2)
+
+
+def bare_pm_live(client=None):
+    pv = object.__new__(R.PMLive)  # no network, no key: only the order-building path
+    pv.v2, pv.c, pv.rd3 = {}, client, None
+    return pv
+
+
+def test_pm_live_signs_per_token_protocol_and_refuses_an_unknown_token():
+    built = []
+
+    class C:
+        def create_order(self, args):
+            built.append(args)
+            return "signed"
+
+    pv = bare_pm_live(C())
+    pv.set_protocol(("UP", "DOWN"), True)
+    assert run(pv.sign_check("UP")) == (True, None)
+    assert built[0].position_id == "UP" and built[0].token_id is None and built[0].size == 5.0
+    ok, err = run(pv.sign_check("OTHER"))
+    assert ok is False and "protocol unknown" in err and len(built) == 1
+    r = run(pv.fak_buy("OTHER", 0.5, 5.0))  # never reaches create_order or the venue
+    assert r["status"] == "rejected" and r["local"] is True and "protocol unknown" in r["reason"] and len(built) == 1
+    pv.set_protocol(("OLD",), False)
+    run(pv.sign_check("OLD"))
+    assert built[-1].token_id == "OLD" and built[-1].position_id is None
+
+
+class ProtoPM(FakePM):
+    def __init__(self, sign=(True, None), **kw):
+        super().__init__(**kw)
+        self.proto, self.sign, self.signed = [], sign, []
+
+    def set_protocol(self, toks, v2):
+        self.proto.append((tuple(toks), v2))
+
+    async def sign_check(self, token, size=5, price=0.5):
+        self.signed.append(token)
+        return self.sign
+
+
+def test_prepare_window_reads_the_protocol_and_sign_checks_the_hedge(tmp_path, monkeypatch):
+    PM = ProtoPM()
+    pr = make_probe(tmp_path, FakeL(), PM)
+    w = make_window(pr)
+    pr.meta.clear()
+    monkeypatch.setattr(P, "http_json", prep_http("v2"))
+    run(pr.prepare_window(w))
+    m = records(tmp_path, "meta")[0]
+    assert m["pm_v2"] is True and m["pm_sign_check"] == "ok" and pr.halted is None
+    assert PM.proto == [(("UPTOK", "DOWNTOK"), True)] and PM.signed == ["UPTOK"]
+
+
+def test_pm_sign_check_failure_halts_before_any_trade(tmp_path, monkeypatch):
+    pr = make_probe(tmp_path, FakeL(), ProtoPM(sign=(False, "ValueError('no tick size')")))
+    w = make_window(pr)
+    monkeypatch.setattr(P, "http_json", prep_http("v2"))
+    run(pr.prepare_window(w))
+    assert pr.halted == "pm_sign_reject" and "tick size" in records(tmp_path, "halt")[0]["error"]
+    pr.persist["t1"] = True
+    pr.on_displayed(w, "t1", "a", 0.19)
+    assert not pr.lv.calls and records(tmp_path, "skip")[0]["reason"] == "halted"
+
+
+def test_unknown_market_version_leaves_the_window_untradable(tmp_path, monkeypatch):
+    pr = make_probe(tmp_path, FakeL(), ProtoPM())
+    w = make_window(pr)
+    pr.meta.clear()
+    monkeypatch.setattr(P, "http_json", prep_http("v9"))
+
+    async def no_sleep(s):
+        return None
+    monkeypatch.setattr(pr, "sleep", no_sleep)
+    run(pr.prepare_window(w))
+    assert w.e not in pr.meta and not records(tmp_path, "meta")
+    assert "unknown Polymarket market version" in records(tmp_path, "error")[0]["err"]
+    pr.persist["t1"] = True
+    pr.on_displayed(w, "t1", "a", 0.19)
+    assert not pr.lv.calls and records(tmp_path, "skip")[0]["reason"] == "meta_not_ready"
+
+
+def test_meta_without_protocol_is_not_ready(tmp_path):
+    pr = make_probe(tmp_path)
+    w = make_window(pr)
+    del pr.meta[w.e]["pm_v2"]
+    pr.persist["t1"] = True
+    pr.on_displayed(w, "t1", "a", 0.19)
+    assert not pr.lv.calls and records(tmp_path, "skip")[0]["reason"] == "meta_not_ready"
+
+
+# ---------------------------------------------------------------- a refused hedge order halts
+def test_pm_venue_rejection_unwinds_then_halts_without_retrying(tmp_path):
+    class RejPM(FakePM):
+        async def fak_buy(self, token, price, size):
+            self.calls.append(dict(price=price))
+            return dict(venue="pm", status="rejected", shares=0.0, cost=0.0, code=400,
+                        reason="invalid POLY_1271 signature: signature does not match order hash")
+    L = FakeL([("filled", 5.0, 0.19), ("filled", 5.0, 0.17)])
+    PM = RejPM()
+    pr = make_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    run(pr.execute(w, "t1", "a", 0.19, 5.0, "DOWNTOK", {}))
+    assert len(PM.calls) == 1  # no retries: the same order would be refused the same way
+    assert records(tmp_path, "unwind")[0]["qty"] == 5.0 and records(tmp_path, "unhedged")
+    h = records(tmp_path, "halt")[0]
+    assert pr.halted == "pm_rejected" and h["reason"] == "pm_rejected" and "POLY_1271" in h["error"]
+    pr.persist["t2"] = True
+    pr.on_displayed(w, "t2", "a", 0.19)
+    assert len(L.calls) == 2 and records(tmp_path, "skip")[0]["reason"] == "halted"  # entry + unwind only
+
+
+def test_pm_lost_race_is_not_a_rejection(tmp_path):
+    L = FakeL([("filled", 5.0, 0.19)])
+    PM = FakePM([("nofill", 0.0, 0.0), ("filled", 5.0, 0.76)])
+    pr = make_probe(tmp_path, L, PM)
+    run(pr.execute(make_window(pr), "t1", "a", 0.19, 5.0, "DOWNTOK", {}))
+    assert len(PM.calls) == 2 and pr.halted is None and records(tmp_path, "pair") and not records(tmp_path, "halt")
+
+
+# ---------------------------------------------------------------- Polymarket book: /book snapshots + the socket
+def snap(ts, bids, asks, asset="UPTOK"):
+    return dict(market="0xc", asset_id=asset, timestamp=str(ts), hash="", bids=[dict(price=str(p), size=str(s)) for p, s in bids],
+                asks=[dict(price=str(p), size=str(s)) for p, s in asks], min_order_size="5", tick_size="0.01", neg_risk=False)
+
+
+def delta(ts, side, price, size, asset="UPTOK"):
+    return dict(event_type="price_change", market="0xc", timestamp=str(ts),
+                price_changes=[dict(asset_id=asset, side=side, price=str(price), size=str(size))])
+
+
+def book_probe(tmp_path):
+    pr = make_probe(tmp_path)
+    w = make_window(pr)
+    w.pbook.clear()
+    w.pbook.x, w.pm_asof = 0, 0.0
+    pr.evaluate = lambda *a: None  # these tests are about the book, not the trigger
+    return pr, w
+
+
+def test_snapshot_replaces_the_book_and_confirms_it_as_of_the_request(tmp_path):
+    pr, w = book_probe(tmp_path)
+    set_book(w.pbook, 0.40, 0.45)  # whatever the socket had built
+    assert pr.pm_asof_ms(w) is None and not pr.pm_confirmed(w)
+    pr.on_pm_rest(w, snap(1_000_000, [(0.25, 300), (0.24, 50)], [(0.26, 200)]), t_send=5000.0, t_recv=5000.03)
+    assert w.pbook.best() == (0.25, 0.26, 300.0, 200.0) and w.pbook.x == 1_000_000 and w.rest_x == 1_000_000
+    assert w.pm_asof == 5000.0  # the request time, not the receive time and not the venue's timestamp
+    pr.clock = lambda: 5000.4
+    assert pr.pm_asof_ms(w) == 400.0 and pr.pm_confirmed(w)
+    pr.clock = lambda: 5000.501
+    assert not pr.pm_confirmed(w)
+    st = pr.rest_stats()
+    assert st["ok"] == 1 and st["rtt_ms"][1] == pytest.approx(30, abs=0.5) and pr.rest["ok"] == 0  # reset after reading
+    assert not pr.stats["p_lag"]  # the socket's own lag statistic is not mixed with the snapshots'
+
+
+def test_late_socket_event_older_than_the_snapshot_is_dropped(tmp_path):
+    pr, w = book_probe(tmp_path)
+    pr.on_pm_rest(w, snap(2_000, [(0.25, 300)], [(0.26, 200)]), 10.0, 10.02)
+    pr.on_pm(w, json.dumps([delta(1_500, "SELL", 0.26, 0)]))  # arrives late: the snapshot already shows the 0.26 ask
+    assert w.pbook.best()[1] == 0.26 and pr.rest["ws_dropped"] == 1
+    pr.on_pm(w, json.dumps([delta(2_100, "SELL", 0.26, 0), delta(2_100, "SELL", 0.27, 80)]))  # newer: applied
+    assert w.pbook.best() == (0.25, 0.27, 300.0, 80.0) and w.pbook.x == 2_100
+
+
+def test_socket_events_newer_than_a_snapshot_are_replayed_on_top_of_it(tmp_path):
+    pr, w = book_probe(tmp_path)
+    pr.on_pm(w, json.dumps([dict(snap(900, [(0.25, 300)], [(0.26, 200)]), event_type="book")]))
+    pr.on_pm(w, json.dumps([delta(1_000, "BUY", 0.25, 0), delta(1_000, "BUY", 0.24, 70)]))  # bid 0.25 pulled at 1,000
+    pr.on_pm(w, json.dumps([delta(1_200, "SELL", 0.26, 0), delta(1_200, "SELL", 0.27, 60)]))  # ask moves up at 1,200
+    assert w.pbook.best() == (0.24, 0.27, 70.0, 60.0)
+    # a snapshot taken at 1,100 arrives after both: it has the 1,000 change, not the 1,200 one
+    pr.on_pm_rest(w, snap(1_100, [(0.24, 70)], [(0.26, 200)]), 20.0, 20.25)
+    assert w.pbook.best() == (0.24, 0.27, 70.0, 60.0) and w.pbook.x == 1_200 and w.rest_x == 1_100
+    assert pr.rest["ws_ahead"] == 1 and w.pm_asof == 20.0
+
+
+def test_snapshot_heals_a_delta_the_socket_never_delivered(tmp_path):
+    pr, w = book_probe(tmp_path)
+    pr.on_pm(w, json.dumps([dict(snap(900, [(0.25, 300)], [(0.26, 200)]), event_type="book")]))
+    # the venue pulled the 0.25 bid at 1,000 but that message never arrived; a later one did
+    pr.on_pm(w, json.dumps([delta(1_050, "SELL", 0.26, 150)]))
+    assert w.pbook.best()[0] == 0.25  # wrong, and the socket alone would never notice
+    pr.on_pm_rest(w, snap(1_020, [(0.23, 40)], [(0.26, 200)]), 30.0, 30.02)
+    assert w.pbook.best() == (0.23, 0.26, 40.0, 150.0)  # snapshot at 1,020 + the 1,050 delta on top
+
+
+@pytest.mark.parametrize("bad", [
+    dict(snap(1_000, [(0.25, 300)], [(0.26, 200)]), asset_id="DOWNTOK"),  # not the Up token's book
+    dict(snap(1_000, [(0.25, 300)], [(0.26, 200)]), timestamp=None),  # cannot be ordered against the socket
+    dict(snap(1_000, [(0.25, 300)], [(0.26, 200)]), bids=None),
+    {"error": "market not found"}, [], None,
+])
+def test_unusable_snapshot_changes_nothing_and_confirms_nothing(tmp_path, bad):
+    pr, w = book_probe(tmp_path)
+    set_book(w.pbook, 0.40, 0.45)
+    pr.on_pm_rest(w, bad, 40.0, 40.02)
+    assert w.pbook.best()[:2] == (0.40, 0.45) and pr.pm_asof_ms(w) is None and pr.rest["bad"] == 1 and pr.rest["ok"] == 0
+
+
+def test_snapshot_evaluates_the_paper_trigger(tmp_path):
+    pr = make_probe(tmp_path)
+    w = make_window(pr)
+    seen = []
+    pr.evaluate = lambda w_, now, src: seen.append(src)
+    pr.on_pm_rest(w, snap(1_000, [(0.25, 300)], [(0.26, 200)]), 50.0, 50.02)
+    assert seen == ["pm"]
+
+
+def test_socket_buffer_is_bounded_in_time(tmp_path):
+    pr, w = book_probe(tmp_path)
+    for i in range(200):
+        pr.on_pm(w, json.dumps([delta(1_000 + 100 * i, "BUY", 0.25, 100 + i)]))
+    assert w.ws_buf[-1][0] - w.ws_buf[0][0] <= R.WS_BUF_S * 1000 and len(w.ws_buf) <= 31
+
+
+# ---------------------------------------------------------------- the gate: no trade on an unconfirmed PM book
+def test_trigger_on_a_book_never_confirmed_is_skipped(tmp_path, monkeypatch):
+    def at_0(w, now):
+        fresh(w, now)
+        w.pm_asof = 0.0  # the socket built this book; no snapshot ever stood behind it
+
+    def at_250(w):
+        w.pm_asof = 0.0
+    pr, w, tid, loop = trigger_then(tmp_path, monkeypatch, at_250, at_0)
+    (p,) = records(tmp_path, "persist")
+    assert p["pm_confirmed"] is False and p["ok"] is True  # the edge is there on paper; that is the phantom
+    (s,) = records(tmp_path, "skip")
+    assert s["reason"] == "pm_unconfirmed" and s["at"] == "trigger" and s["limit_ms"] == 500
+    assert not loop.spawned and pr.busy is None and not pr.lv.calls
+
+
+@pytest.mark.parametrize("when", ["trigger", "at_250"])
+def test_snapshot_too_old_at_the_trigger_or_at_250ms_is_skipped(tmp_path, monkeypatch, when):
+    holder = {}
+    orig = StepLoop.__init__
+
+    def init(self):
+        orig(self)
+        holder["loop"] = self
+    monkeypatch.setattr(StepLoop, "__init__", init)
+
+    def at_0(w, now):
+        fresh(w, now)
+        if when == "trigger":
+            w.pm_asof = now - 0.501
+
+    def at_250(w):
+        if when == "at_250":
+            w.pm_asof = holder["loop"].now - 0.501
+    pr, w, tid, loop = trigger_then(tmp_path, monkeypatch, at_250, at_0)
+    (s,) = records(tmp_path, "skip")
+    assert s["reason"] == "pm_unconfirmed" and s["at"] == when and s["asof_ms"][when] == pytest.approx(501, abs=0.2)
+    assert not loop.spawned and not pr.lv.calls
+
+
+def test_snapshot_at_the_limit_passes_and_asof_is_logged(tmp_path, monkeypatch):
+    def at_0(w, now):
+        fresh(w, now)
+        w.pm_asof = now - 0.5
+    pr, w, tid, loop = trigger_then(tmp_path, monkeypatch, lambda w: None, at_0)
+    (p,) = records(tmp_path, "persist")
+    assert p["pm_confirmed"] is True and p["ages"]["trigger"]["pm"]["asof_ms"] == pytest.approx(500, abs=0.2)
+    assert p["ages"]["at_250"]["pm"]["asof_ms"] == pytest.approx(120, abs=0.2)
+    assert not records(tmp_path, "skip") and len(loop.spawned) == 1
+
+
+def test_snapshot_gone_stale_by_the_send_moment_is_skipped(tmp_path):
+    pr = make_probe(tmp_path)
+    w = make_window(pr)
+    t = [1000.0]
+    pr.clock = lambda: t[0]
+    w.pm_asof = 999.9
+    pr.persist.update(t1=True, t2=True)
+    t[0] = 1000.6  # the polls stopped answering between +250 ms and the send
+    pr.on_displayed(w, "t1", "a", 0.19)
+    (s,) = records(tmp_path, "skip")
+    assert s["reason"] == "pm_unconfirmed" and s["at"] == "send" and s["asof_ms"] == pytest.approx(700, abs=0.2)
+    assert not pr.lv.calls and pr.busy is None
+
+
+def test_stale_guard_and_confirmation_are_independent(tmp_path, monkeypatch):
+    """STALE_GUARD stays log-only (venue-timestamp ages); the confirmation gate does not depend on it."""
+    def at_0(w, now):
+        fresh(w, now)
+        stamp(w.pbook, now, 900, 110)  # old by the venue's timestamp, but a snapshot was requested 120 ms ago
+    pr, w, tid, loop = trigger_then(tmp_path, monkeypatch, lambda w: None, at_0)
+    (p,) = records(tmp_path, "persist")
+    assert p["stale"] == "stale_pm" and p["pm_confirmed"] is True and not records(tmp_path, "skip") and len(loop.spawned) == 1
+
+
+# ---------------------------------------------------------------- the poller
+def test_poller_feeds_snapshots_survives_errors_and_closes_its_connection(tmp_path):
+    pr, w = book_probe(tmp_path)
+    w.e, w.end = time.time() - 10, time.time() + 0.45
+    calls, closed = [], []
+
+    def fetch(key, token):
+        calls.append((key, token))
+        if len(calls) == 2:
+            raise RuntimeError("GET /book HTTP 502")
+        t = time.time()
+        return snap(int(t * 1000), [(0.25, 300)], [(0.26, 200)]), t - 0.01, t
+    pr.rest_fetch = fetch
+    pr.rest_client.close = lambda key=None: closed.append(key)
+
+    async def go():
+        await pr.pm_rest_run(w)
+    run(go())
+    assert len(calls) >= 3 and {k for k, _ in calls} == {(w.e, 0), (w.e, 1)} and {t for _, t in calls} == {"UPTOK"}
+    assert pr.rest["err"] == 1 and pr.rest["ok"] == len(calls) - 1 and records(tmp_path, "error")[0]["where"] == "pm_rest"
+    assert w.pbook.best()[:2] == (0.25, 0.26) and pr.pm_confirmed(w)
+    assert sorted(closed) == [(w.e, 0), (w.e, 1)]
+    pr.rest_pool.shutdown(wait=True)
+
+
+def test_poller_waits_for_the_window_and_stops_with_the_probe(tmp_path):
+    pr, w = book_probe(tmp_path)
+    w.e, w.end = time.time() + 60, time.time() + 960  # not started: nothing is asked yet
+    calls = []
+    pr.rest_fetch = lambda key, token: calls.append(key)
+
+    async def go():
+        t = asyncio.get_running_loop().create_task(pr.pm_rest_run(w))
+        await asyncio.sleep(0.3)
+        pr.stop.set()
+        await asyncio.wait_for(t, 2)
+    run(go())
+    assert calls == []
+
+
+def test_rest_client_keeps_one_connection_per_key_and_drops_it_on_error():
+    import http.client
+    import http.server
+    import threading
+
+    hits = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_GET(self):
+            hits.append((self.client_address[1], self.path, self.headers.get("User-Agent")))
+            ok = "token_id=UPTOK" in self.path
+            body = json.dumps(snap(123, [(0.25, 300)], [(0.26, 200)]) if ok else {"error": "x"}).encode()
+            self.send_response(200 if ok else 404)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        c = R.PMRest(host=f"127.0.0.1:{srv.server_address[1]}", conn_cls=http.client.HTTPConnection)
+        b1, s1, r1 = c.fetch("k", "UPTOK")
+        b2, s2, r2 = c.fetch("k", "UPTOK")
+        assert b1["asset_id"] == "UPTOK" and s1 <= r1 <= s2 <= r2
+        assert hits[0][0] == hits[1][0] and hits[0][1] == "/book?token_id=UPTOK" and hits[0][2] == "lp-arb-probe"  # kept alive
+        with pytest.raises(RuntimeError, match="HTTP 404"):
+            c.fetch("k", "NOPE")
+        assert "k" not in c.conns
+        c.fetch("k", "UPTOK")
+        assert hits[-1][0] != hits[0][0]  # a new connection after the error
+        c.close()
+        assert not c.conns
+    finally:
+        srv.shutdown()
+
+
+def test_balance_record_carries_the_snapshot_statistics(tmp_path):
+    pr, w = book_probe(tmp_path)
+    pr.on_pm_rest(w, snap(1_000, [(0.25, 300)], [(0.26, 200)]), 60.0, 60.04)
+
+    async def go():
+        t = asyncio.get_running_loop().create_task(pr.balances())
+        await asyncio.sleep(0.05)
+        pr.stop.set()
+        await asyncio.wait_for(t, 2)
+    run(go())
+    b = records(tmp_path, "balance")[0]["pm_rest"]
+    assert b["ok"] == 1 and b["err"] == 0 and b["rtt_ms"] == [40.0, 40.0, 40.0]
+
+
+# ---------------------------------------------------------------- the Polymarket wallet from env files
+def write_env(tmp_path, name, text):
+    p = tmp_path / name
+    p.write_text(text)
+    return str(p)
+
+
+class LighterOnlySSM:
+    def __init__(self):
+        self.asked = None
+
+    def get_parameters(self, Names, WithDecryption):
+        self.asked = sorted(Names)
+        return {"Parameters": [{"Name": n, "Value": f"ssm-{n.rsplit('/', 1)[1]}"} for n in Names], "InvalidParameters": []}
+
+
+def test_pm_wallet_from_env_files_reads_only_named_keys_later_file_wins(tmp_path):
+    a = write_env(tmp_path, "a.env", f"# octopus\nPOLY_PK={FAKE_KEY}\nPOLY_SIG_TYPE=1\nALCHEMY_KEY=nope\nPOLY_FUNDER_ADDRESS=0xold\n\nBROKEN LINE\n")
+    b = write_env(tmp_path, "b.env", "export POLY_FUNDER_ADDRESS = '0xFunder'\nTELEGRAM_TOKEN=nope\nPOLY_SIG_TYPE=2\n")
+    ssm = LighterOnlySSM()
+    sec = R.load_secrets(ssm, pm_env_files=[a, b])
+    assert ssm.asked == sorted(v for k, v in R.SSM.items() if k.startswith("L_"))  # no Polymarket parameter is read from SSM
+    assert sec["PM_PRIVATE_KEY"] == FAKE_KEY and sec["PM_SIGNATURE_TYPE"] == "2" and sec["PM_FUNDER"] == "0xFunder"
+    assert sec["L_ACCOUNT_INDEX"] == "ssm-ACCOUNT_INDEX" and "nope" not in sec.values() and "PM_API_KEY" not in sec
+    assert set(sec) == set(R.SSM)
+
+
+def test_pm_wallet_env_files_pass_an_existing_api_key_through(tmp_path):
+    a = write_env(tmp_path, "a.env", f"PK={FAKE_KEY}\nPOLY_SIG_TYPE=0\nCLOB_API_KEY=k-1234\nCLOB_API_SECRET=s-1234\nCLOB_API_PASSPHRASE=p-1234\n")
+    sec = R.load_secrets(LighterOnlySSM(), pm_env_files=[a])
+    assert (sec["PM_API_KEY"], sec["PM_API_SECRET"], sec["PM_API_PASSPHRASE"]) == ("k-1234", "s-1234", "p-1234")
+    assert sec["PM_PRIVATE_KEY"] == FAKE_KEY and sec["PM_FUNDER"] == ""  # signature type 0: the key's own address trades
+
+
+def test_pm_wallet_env_files_fail_closed_without_naming_values(tmp_path):
+    a = write_env(tmp_path, "a.env", f"POLY_PK={FAKE_KEY}\n")  # no signature type
+    with pytest.raises(RuntimeError) as e:
+        R.load_secrets(LighterOnlySSM(), pm_env_files=[a])
+    assert "POLY_SIG_TYPE" in str(e.value) and FAKE_KEY not in str(e.value)
+    with pytest.raises(FileNotFoundError):  # a wrong path must not fall back to the SSM wallet
+        R.load_secrets(LighterOnlySSM(), pm_env_files=[str(tmp_path / "missing.env")])
+
+
+def test_without_env_files_all_six_parameters_still_come_from_ssm():
+    ssm = LighterOnlySSM()
+    sec = R.load_secrets(ssm, pm_env_files=[])
+    assert ssm.asked == sorted(R.SSM.values()) and set(sec) == set(R.SSM)
+
+
+def test_pm_live_uses_a_provided_api_key_and_registers_it_for_redaction(monkeypatch):
+    import types
+
+    got = {}
+
+    def make_client(cfg):
+        got.update(cfg)
+        cr = types.SimpleNamespace(api_key=cfg.get("CLOB_API_KEY", "derived-key"), api_secret="s-1234", api_passphrase="p-1234")
+        return types.SimpleNamespace(creds=cr, get_address=lambda: "0xEOA", get_version=lambda: 2)
+    monkeypatch.setattr(R, "import_rd3", lambda: types.SimpleNamespace(make_client=make_client))
+    red = R.Redactor()
+    sec = dict(PM_PRIVATE_KEY=FAKE_KEY, PM_SIGNATURE_TYPE="1", PM_FUNDER="0xFunder", PM_API_KEY="k-1234", PM_API_SECRET="s-1234",
+               PM_API_PASSPHRASE="p-1234")
+    pv = R.PMLive(sec, red)
+    assert got["CLOB_API_KEY"] == "k-1234" and got["POLY_PRIVATE_KEY"] == FAKE_KEY and pv.creds_source == "provided"
+    assert pv.funder == "0xFunder" and pv.v2 == {} and "k-1234" not in red.scrub("key k-1234 here")
+    got.clear()
+    pv2 = R.PMLive(dict(PM_PRIVATE_KEY=FAKE_KEY, PM_SIGNATURE_TYPE="1", PM_FUNDER=""), R.Redactor())
+    assert "CLOB_API_KEY" not in got and pv2.creds_source is None and pv2.funder == "0xEOA"
+
+
+# ---------------------------------------------------------------- --mode check on a Protocol V2 market
+EXV3 = "0xe3333700cA9d93003F00f0F71f8515005F6c00Aa"
+
+
+class CheckPMv2(CheckPM):
+    def __init__(self, v3_allowance, sign=(True, None), **kw):
+        super().__init__(**kw)
+        self.v3_allowance, self.sign, self.proto, self.signed = v3_allowance, sign, [], []
+
+    async def allowance(self):
+        return dict(balance="40000000", allowances={EXV2: self.al, EXV3: self.v3_allowance})
+
+    def set_protocol(self, toks, v2):
+        self.proto.append((tuple(toks), v2))
+
+    async def sign_check(self, token, size=5, price=0.5):
+        self.signed.append(token)
+        return self.sign
+
+
+MAXU = str(2**256 - 1)
+T_CHECK = 1795700700 + 100  # 2026-11-26, before the maximum-allowance rule
+
+
+def test_check_mode_v2_market_needs_the_exchange_v3_allowance():
+    PM = CheckPMv2(MAXU)
+    res = run(R.account_check(CheckL(), PM, R.Ledger("live"), http=fake_http(version="v2"), now=T_CHECK))
+    assert res["ok"], res["problems"]
+    assert res["pm"]["allowance"] == dict(spender="exchange_v3", address=EXV3, allowance_usd=None, unlimited=True, ok=True)
+    assert res["pm_btc15m"]["protocol"].startswith("v2") and res["pm_btc15m"]["sign_check"]["ok"] is True
+    assert PM.proto == [(("111", "222"), True)] and PM.signed == ["111"] and not PM.calls  # the Up token; nothing placed
+    # unlimited on the CTF exchange only: the hedge order would be refused for allowance
+    res0 = run(R.account_check(CheckL(), CheckPMv2("0"), R.Ledger("live"), http=fake_http(version="v2"), now=T_CHECK))
+    assert not res0["ok"] and any("allowance to exchange_v3 is $0.00" in p for p in res0["problems"])
+
+
+def test_check_mode_partial_allowance_is_a_note_until_the_maximum_only_date(monkeypatch):
+    PM = CheckPMv2("250000000")  # $250: covers the probe, but not the maximum
+    res = run(R.account_check(CheckL(), PM, R.Ledger("live"), http=fake_http(version="v2"), now=T_CHECK))
+    assert res["ok"] and any("partial ($250.00)" in n and "2026-12-29" in n for n in res["notes"])
+    assert time.gmtime(R.PUSD_MAX_ONLY_FROM)[:4] == (2026, 12, 29, 15)
+    monkeypatch.setattr(R, "PUSD_MAX_ONLY_FROM", T_CHECK)  # the same check on the day the rule starts
+    late = run(R.account_check(CheckL(), CheckPMv2("250000000"), R.Ledger("live"), http=fake_http(version="v2"), now=T_CHECK))
+    assert not late["ok"] and any("partial ($250.00)" in p for p in late["problems"])
+
+
+def test_check_mode_reports_a_hedge_order_that_cannot_be_signed():
+    PM = CheckPMv2(MAXU, sign=(False, "ValueError('bad tick')"))
+    res = run(R.account_check(CheckL(), PM, R.Ledger("live"), http=fake_http(version="v2"), now=T_CHECK))
+    assert not res["ok"] and any("pm hedge order cannot be signed" in p for p in res["problems"])
+    assert res["pm_btc15m"]["sign_check"]["submitted"] is False
+
+
+def test_check_mode_unknown_protocol_is_a_problem():
+    res = run(R.account_check(CheckL(), CheckPMv2(MAXU), R.Ledger("live"), http=fake_http(version="v7"), now=T_CHECK))
+    assert not res["ok"] and any("pm market protocol unknown" in p for p in res["problems"]) and res["pm"]["allowance"] is None
+
+
+def test_snapshot_without_asset_id_is_taken_as_the_requested_token(tmp_path):
+    pr, w = book_probe(tmp_path)
+    b = snap(1_000, [(0.25, 300)], [(0.26, 200)])
+    del b["asset_id"]
+    pr.on_pm_rest(w, b, 70.0, 70.03)
+    assert w.pbook.best()[:2] == (0.25, 0.26) and w.pm_asof == 70.0 and w.rest_lag == pytest.approx(70_030 - 1_000)
+    assert pr.book_ages(w)["pm"]["snap_lag_ms"] == w.rest_lag
+
+
+# ---------------------------------------------------------------- --mode pmtest
+class SelfTestClient:
+    def __init__(self, post=None, listed=True, status="CANCELED", matched=0, post_exc=None):
+        self.post, self.listed, self.status, self.matched, self.post_exc = post, listed, status, matched, post_exc
+        self.posted, self.cancelled = [], []
+
+    def create_order(self, args):
+        return args
+
+    def post_order(self, order, order_type, post_only=False):
+        self.posted.append((order, str(order_type), post_only))
+        if self.post_exc:
+            raise self.post_exc
+        return self.post if self.post is not None else {"success": True, "status": "live", "orderID": "0xoid"}
+
+    def get_open_orders(self):
+        return [{"id": "0xoid"}] if self.listed and self.posted and not self.cancelled else []
+
+    def cancel_order(self, payload):
+        self.cancelled.append(payload.orderID)
+
+    def get_order(self, oid):
+        return {"status": self.status, "size_matched": str(self.matched)}
+
+
+def selftest_pv(client, monkeypatch):
+    monkeypatch.setattr(R.time, "sleep", lambda s: None)
+    pv = bare_pm_live(client)
+
+    async def open_orders():
+        return client.get_open_orders()
+    pv.open_orders = open_orders
+    return pv
+
+
+def test_pmtest_posts_one_post_only_bid_sees_it_and_cancels_it(monkeypatch):
+    c = SelfTestClient()
+    res = run(R.pm_selftest(selftest_pv(c, monkeypatch), http=fake_http(version="v2"), now=T_CHECK))
+    assert res["ok"] and res["placed_orders"] == 1 and res["open_orders_after"] == 0 and res["protocol"].startswith("v2")
+    (order, typ, post_only), = c.posted
+    assert order.position_id == "111" and order.price == 0.01 and order.size == 5.0 and order.side == "BUY"  # the Up token, V3 routing
+    assert post_only is True and "GTC" in typ and c.cancelled == ["0xoid"]
+    assert res["roundtrip"]["listed"] is True and res["roundtrip"]["cancelled"] is True
+
+
+def test_pmtest_reports_a_signature_rejection_and_places_nothing_more(monkeypatch):
+    class Rej(Exception):
+        status_code, error_msg = 400, "invalid POLY_1271 signature: signature does not match order hash"
+    c = SelfTestClient(post_exc=Rej())
+    res = run(R.pm_selftest(selftest_pv(c, monkeypatch), http=fake_http(version="v2"), now=T_CHECK))
+    assert not res["ok"] and res["placed_orders"] == 0 and "POLY_1271" in res["roundtrip"]["error"] and not c.cancelled
+
+
+def test_pmtest_fails_if_the_order_stays_open_or_was_hit(monkeypatch):
+    c = SelfTestClient(status="LIVE")
+    res = run(R.pm_selftest(selftest_pv(c, monkeypatch), http=fake_http(version="v2"), now=T_CHECK))
+    assert not res["ok"] and res["roundtrip"]["cancelled"] is False
+    c2 = SelfTestClient(matched=5)
+    res2 = run(R.pm_selftest(selftest_pv(c2, monkeypatch), http=fake_http(version="v2"), now=T_CHECK))
+    assert not res2["ok"] and "was hit" in res2["note"]
+
+
+def test_pmtest_refuses_when_the_wallet_already_has_open_orders(monkeypatch):
+    c = SelfTestClient()
+    pv = selftest_pv(c, monkeypatch)
+
+    async def open_orders():
+        return [{"id": "someone-elses"}]
+    pv.open_orders = open_orders
+    res = run(R.pm_selftest(pv, http=fake_http(version="v2"), now=T_CHECK))
+    assert not res["ok"] and res["placed_orders"] == 0 and not c.posted and "open order" in res["error"]
+
+
+def test_pmtest_main_loads_like_live_and_writes_no_log(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdout", sys.stdout)
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    c = SelfTestClient()
+    pv = selftest_pv(c, monkeypatch)
+    monkeypatch.setattr(R, "build_live", lambda red: (None, pv))
+    monkeypatch.setattr(R, "OUT_LIVE", tmp_path)
+    monkeypatch.setattr(P, "http_json", fake_http(version="v2"))
+    monkeypatch.setattr(R.time, "time", lambda: float(T_CHECK))
+    rc = R.main(["--mode", "pmtest"])
+    res = json.loads(capsys.readouterr().out)
+    assert rc == 0 and res["ok"] and len(c.posted) == 1 and not list(tmp_path.glob("*.jsonl"))
+
+
+def test_snapshot_older_than_the_one_applied_is_ignored(tmp_path):
+    """Two connections can answer out of order; the later-arriving older snapshot must not take the book back."""
+    pr, w = book_probe(tmp_path)
+    pr.on_pm_rest(w, snap(1_100, [(0.20, 300)], [(0.21, 200)]), 80.10, 80.13)  # requested second, answered first
+    pr.on_pm_rest(w, snap(1_000, [(0.25, 300)], [(0.26, 200)]), 80.00, 80.20)  # requested first, answered late
+    assert w.pbook.best()[:2] == (0.20, 0.21) and w.rest_x == 1_100 and w.pm_asof == 80.10
+    assert pr.rest["old"] == 1 and pr.rest["ok"] == 1
+    pr.on_pm_rest(w, snap(1_100, [(0.20, 310)], [(0.21, 200)]), 80.30, 80.33)  # same venue timestamp: applied, confirms
+    assert w.pbook.best()[2] == 310.0 and w.pm_asof == 80.30 and pr.rest_stats()["old"] == 1
+
+
+# ================================================================ pm_first: Polymarket at the trigger, then Lighter
+def pm_first_probe(tmp_path, L=None, PM=None, **kw):
+    pr = make_probe(tmp_path, L, PM, **kw)
+    pr.leg_order = "pm_first"
+    return pr
+
+
+def trig(w, side="a", tid=None, **kw):
+    """The paper's trigger record for make_window's books: a = buy Up on Lighter 0.19 / Down on PM 0.75; b = sell Up
+    on Lighter 0.15 / buy Up on PM 0.26 (b has no edge on those books; tests of b pass their own prices)."""
+    d = dict(id=tid or f"{w.e}-{side}-1", side=side, window=w.e, lighter_px=0.19 if side == "a" else 0.15, lighter_size=500.0,
+             pm_px=0.75 if side == "a" else 0.26, pm_size=500.0)
+    d.update(kw)
+    return d
+
+
+def fire(pr, w, *trigs):
+    async def go():
+        for t in trigs:
+            pr.on_trigger(w, t)
+            await asyncio.gather(*list(pr.tasks))
+    run(go())
+
+
+def test_lighter_limit_is_the_last_price_that_still_locks():
+    pm_unit = 0.75 + 0.05 * 0.75 * 0.25
+    assert R.lighter_limit("a", 0.19, pm_unit) == 0.23  # 1 - 0.23 - 0.759375 - fee 0.0018 = +0.9c; at 0.24 it is -0.1c
+    up_unit = 0.09 + 0.05 * 0.09 * 0.91
+    assert R.lighter_limit("b", 0.15, up_unit) == 0.10  # sell Up down to 0.10: 0.10 - 0.0941 - fee 0.0009 = +0.5c
+    assert R.lighter_limit("a", 0.30, pm_unit) is None  # nothing locks: 1 - 0.30 - 0.759 < 0
+    for side, lpx, unit in (("a", 0.19, pm_unit), ("b", 0.15, up_unit)):
+        lim = R.lighter_limit(side, lpx, unit)
+        lock = lambda L: ((1 - L) if side == "a" else L) - unit - R.fl(L)  # noqa: E731
+        worse = round(lim + 0.01, 2) if side == "a" else round(lim - 0.01, 2)
+        assert lock(lim) >= 0 > lock(worse)
+
+
+def test_pm_first_sizing_and_skip_reasons():
+    ok = dict(side="a", lpx=0.19, lsz=500.0, px=0.75, hsz=500.0, pm_rate=0.05, l_min=5.0, pm_min=5.0, open_l=0.0, open_pm=0.0,
+              free_l=50.0, free_pm=40.0)
+    q, info, why = R.size_pm_first(**ok)
+    assert (q, why) == (5.0, None) and info["lighter_limit"] == 0.23 and info["pm_cost"] == pytest.approx(5 * 0.759375, abs=1e-4)
+    assert info["lighter_cost"] == pytest.approx(5 * (0.23 + R.fl(0.23)), abs=1e-4)  # reserved at the limit, not the quote
+    for change, reason in ((dict(hsz=4.0), "pm_size"), (dict(lsz=4.0), "lighter_size"), (dict(open_pm=27.0), "pm_open_cap"),
+                           (dict(open_l=39.5), "lighter_open_cap"), (dict(free_pm=3.0), "pm_balance"), (dict(free_l=1.0), "lighter_balance"),
+                           (dict(free_pm=None), "pm_balance"), (dict(lpx=0.30), "no_lock")):
+        assert R.size_pm_first(**dict(ok, **change))[2] == reason, change
+    # a 4c Polymarket leg needs 25 shares ($1 minimum); the other leg then costs about $24: over the $10 leg cap
+    q, info, why = R.size_pm_first(**dict(ok, px=0.04, lpx=0.90))
+    assert (q, why, info["q"], info["lighter_limit"]) == (None, "lighter_leg_cost", 25.0, 0.95)
+
+
+def test_pm_first_buys_polymarket_at_the_trigger_price_then_locks_on_lighter(tmp_path):
+    L, PM = FakeL([("filled", 5.0, 0.19)]), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    assert PM.calls == [dict(token="DOWNTOK", price=0.75, size=5.0)]  # the trigger's price: no +3c, no wait
+    assert L.calls == [dict(is_buy_up=True, price=0.23, size=5.0)]  # limit = break-even; it fills at the quote, 0.19
+    (po,) = records(tmp_path, "pm_order")
+    assert po["leg"] == "first" and po["status"] == "filled" and po["since_trigger_ms"] < 200 and po["ask"] == 0.75
+    (pair,) = records(tmp_path, "pair")
+    exp = (1 - 0.19 - 0.75 - R.fl(0.19) - 0.05 * 0.75 * 0.25) * 5
+    assert pair["leg_order"] == "pm_first" and pair["pnl_usd"] == pytest.approx(exp, abs=1e-5) and pair["qty"] == 5.0
+    assert not records(tmp_path, "unhedged") and not records(tmp_path, "skip") and pr.busy is None and pr.halted is None
+    assert pr.ledger.expected() == ({w.mid: 5.0}, {"DOWNTOK": 5.0}) and pr.ledger.test["pairs"] == 1
+    assert pr.free["pm"] == pytest.approx(40 - 5 * 0.759375) and pr.free["lighter"] == pytest.approx(50 - 5 * (0.19 + R.fl(0.19)))
+
+
+def test_pm_first_side_b_sells_up_on_lighter(tmp_path):
+    L, PM = FakeL([("filled", 5.0, 0.61)]), FakePM([("filled", 5.0, 0.55)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr, lbid=0.61, lask=0.63, pbid=0.54, pask=0.55)
+    fire(pr, w, trig(w, "b", lighter_px=0.61, pm_px=0.55))
+    assert PM.calls == [dict(token="UPTOK", price=0.55, size=5.0)]  # buys Up on Polymarket at its ask
+    assert L.calls == [dict(is_buy_up=False, price=0.57, size=5.0)]  # sells Up on Lighter, down to break-even
+    pair = records(tmp_path, "pair")[0]
+    assert pair["pnl_per_share"] == pytest.approx(0.61 - 0.55 - R.fl(0.61) - 0.05 * 0.55 * 0.45, abs=1e-6) and pair["pnl_per_share"] > 0.04
+    assert pr.ledger.expected() == ({w.mid: -5.0}, {"UPTOK": 5.0})
+
+
+def test_pm_first_no_fill_costs_nothing_and_cools_down(tmp_path):
+    L, PM = FakeL(), FakePM([("nofill", 0.0, 0.0), ("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    t = [1000.0]
+    pr.clock = lambda: t[0]
+    w.pm_asof = 1000.0
+    fire(pr, w, trig(w, tid="t1"))
+    assert len(PM.calls) == 1 and not L.calls and pr.busy is None and pr.halted is None
+    assert pr.free == {"lighter": 50.0, "pm": 40.0} and pr.ledger.open_cost("pm") == 0 and pr.ledger.test == dict(
+        attempts=1, fills=0, pairs=0, pair_usd=0.0, pair_sh=0.0, unhedged=0)
+    t[0], w.pm_asof = 1001.0, 1001.0
+    fire(pr, w, trig(w, tid="t2"))  # 1 s later: still cooling down on this side
+    assert len(PM.calls) == 1 and records(tmp_path, "skip")[-1]["reason"] == "pm_cooldown"
+    fire(pr, w, trig(w, "b", tid="t3", pm_px=0.26, lighter_px=0.35))  # the other side is not affected (it just needs a lock)
+    assert len(PM.calls) == 2
+    t[0], w.pm_asof = 1002.1, 1002.1
+    L.results.append(("filled", 5.0, 0.19))
+    PM.results.append(("filled", 5.0, 0.75))
+    fire(pr, w, trig(w, tid="t4"))
+    assert len(PM.calls) == 3
+
+
+def test_pm_first_lighter_quote_gone_holds_the_polymarket_shares(tmp_path, monkeypatch):
+    async def no_pause(s):
+        return None
+    monkeypatch.setattr(R.asyncio, "sleep", no_pause)
+    L, PM = FakeL([("nofill", 0.0, None)] * 3), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    assert len(L.calls) == 3 and all(c["price"] == 0.23 for c in L.calls)  # 1 + 2 retries, never beyond break-even
+    (u,) = records(tmp_path, "unhedged")
+    assert u["venue"] == "pm" and u["residual_held"] == 5.0 and u["held_cost_usd"] == pytest.approx(5 * 0.759375, abs=1e-5)
+    assert not records(tmp_path, "pair") and not records(tmp_path, "unwind") and pr.halted is None and pr.busy is None
+    assert pr.ledger.held_today() == pytest.approx(3.796875) and pr.ledger.test["unhedged"] == 1
+    assert pr.ledger.expected() == ({}, {"DOWNTOK": 5.0})
+
+
+def test_pm_first_partial_lighter_fill_pairs_the_fill_and_holds_the_rest(tmp_path):
+    L, PM = FakeL([("filled", 3.0, 0.19)]), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    fire(pr, make_window(pr), trig(make_window(pr)))
+    assert len(L.calls) == 1  # 2 shares left: below Lighter's 5-share minimum, nothing more can be sent
+    assert records(tmp_path, "pair")[0]["qty"] == 3.0
+    u = records(tmp_path, "unhedged")[0]
+    assert u["residual_held"] == 2.0 and u["why_residual"] == "below Lighter minimum"
+
+
+def test_pm_first_held_cap_stops_new_trades_for_the_day(tmp_path, monkeypatch):
+    async def no_pause(s):
+        return None
+    monkeypatch.setattr(R.asyncio, "sleep", no_pause)
+    L = FakeL([("nofill", 0.0, None)] * 9)
+    PM = FakePM([("filled", 5.0, 0.75)] * 4)
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    for i in range(4):
+        fire(pr, w, trig(w, tid=f"t{i}"))
+    assert len(PM.calls) == 3 and pr.ledger.held_today() == pytest.approx(3 * 3.796875)  # $11.39 >= $10
+    assert records(tmp_path, "skip")[-1]["reason"] == "held_cap"
+    pr2 = pm_first_probe(tmp_path)  # a restart rebuilds it from the log
+    pr2.ledger.replay(tmp_path)
+    assert pr2.gate() == "held_cap"
+
+
+@pytest.mark.parametrize("status,local,reason", [("rejected", False, "pm_rejected"), ("rejected", True, "pm_local_reject"),
+                                                 ("ambiguous", False, "pm_ambiguous")])
+def test_pm_first_refused_or_ambiguous_first_leg_halts_with_nothing_sent_to_lighter(tmp_path, status, local, reason):
+    class BadPM(FakePM):
+        async def fak_buy(self, token, price, size):
+            self.calls.append(1)
+            return dict(venue="pm", status=status, local=local, shares=0.0, cost=0.0, reason="invalid POLY_1271 signature", t_send=time.time())
+    L = FakeL()
+    pr = pm_first_probe(tmp_path, L, BadPM())
+    w = make_window(pr)
+    fire(pr, w, trig(w, tid="t1"), trig(w, tid="t2"))
+    assert pr.halted == reason and not L.calls and len(pr.pv.calls) == 1
+    assert records(tmp_path, "skip")[-1]["reason"] == "halted" and pr.ledger.test["attempts"] == 0
+
+
+def test_pm_first_lighter_ambiguous_after_a_polymarket_fill_halts(tmp_path):
+    L, PM = FakeL([("ambiguous", 0.0, None)]), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    fire(pr, make_window(pr), trig(make_window(pr)))
+    h = records(tmp_path, "halt")[0]
+    assert pr.halted == "lighter_ambiguous" and h["pm_shares"] == 5.0 and pr.busy is not None
+    assert pr.ledger.expected()[1] == {"DOWNTOK": 5.0}  # the open Polymarket leg is in the ledger for the next reconcile
+
+
+def test_pm_first_lighter_refusal_holds_then_halts(tmp_path):
+    class Rej(FakeL):
+        async def ioc(self, w, is_buy_up, price, size):
+            self.calls.append(1)
+            return dict(venue="lighter", status="rejected", local=False, filled=0.0, reason="21120: not enough margin", coid=1)
+    pr = pm_first_probe(tmp_path, Rej(), FakePM([("filled", 5.0, 0.75)]))
+    fire(pr, make_window(pr), trig(make_window(pr)))
+    assert len(pr.lv.calls) == 1 and records(tmp_path, "unhedged")[0]["why_residual"] == "lighter_rejected"
+    assert pr.halted == "lighter_rejected" and "margin" in records(tmp_path, "halt")[0]["error"]
+
+
+@pytest.mark.parametrize("setup,reason", [
+    (lambda pr, w: setattr(w, "pm_asof", pr.clock() - 0.6), "pm_unconfirmed"),
+    (lambda pr, w: setattr(w, "pm_asof", 0.0), "pm_unconfirmed"),
+    (lambda pr, w: pr.meta[w.e].pop("pm_v2"), "meta_not_ready"),
+    (lambda pr, w: pr.stop_file.touch(), "kill_switch"),
+    (lambda pr, w: setattr(pr.pv, "healthy", False), "pm_http_down"),
+    (lambda pr, w: setattr(pr, "busy", "other"), "busy"),
+    (lambda pr, w: setattr(pr, "reconcile_failed", ["x"]), "reconcile_fail"),
+])
+def test_pm_first_refusals_at_the_trigger_send_nothing(tmp_path, setup, reason):
+    L, PM = FakeL(), FakePM()
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    setup(pr, w)
+    fire(pr, w, trig(w))
+    assert not PM.calls and not L.calls and records(tmp_path, "skip")[0]["reason"] == reason
+
+
+def test_pm_first_needs_the_size_displayed_on_polymarket_at_the_trigger_price(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    w = make_window(pr)
+    fire(pr, w, trig(w, pm_size=4.0))
+    assert not pr.pv.calls and records(tmp_path, "skip")[0]["reason"] == "pm_size"
+
+
+def test_pm_first_trigger_record_starts_the_trade_without_the_500ms_wait(tmp_path, monkeypatch):
+    L, PM = FakeL([("filled", 5.0, 0.19)]), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    loop = StepLoop()
+    monkeypatch.setattr(P.asyncio, "get_running_loop", lambda: loop)
+    pr.clock = lambda: loop.now
+    t0 = w.e + 100.0
+    loop.now = t0
+    fresh(w, t0)
+    pr.evaluate(w, t0, "lighter")
+    (tr,) = records(tmp_path, "trigger")
+    loop.run_until(t0 + 0.001)
+    assert len(loop.spawned) == 1 and pr.busy == tr["id"]  # decided in the same instant as the trigger
+    loop.run_until(t0 + 2, before=lambda t, fn: fresh(w, t))
+    (p,) = records(tmp_path, "persist")
+    assert p["decides"] is False and p["ok"] is True and not records(tmp_path, "skip")  # +250 ms: measurement only
+    assert [c["displayed"] for c in records(tmp_path, "check") if c["at_ms"] == 500] == [True]
+    assert len(loop.spawned) == 1  # the paper's +500 ms "fill" starts nothing under pm_first
+    kinds = [r["kind"] for r in records(tmp_path)]
+    assert kinds.index("trigger") < kinds.index("persist")
+    for c in loop.spawned:
+        c.close()
+
+
+def test_pm_first_skip_is_written_after_its_trigger(tmp_path, monkeypatch):
+    pr = pm_first_probe(tmp_path)
+    w = make_window(pr)
+    loop = StepLoop()
+    monkeypatch.setattr(P.asyncio, "get_running_loop", lambda: loop)
+    pr.clock = lambda: loop.now
+    loop.now = w.e + 100.0
+    fresh(w, loop.now)
+    w.pm_asof = 0.0
+    pr.evaluate(w, loop.now, "lighter")
+    loop.run_until(loop.now + 0.001)
+    kinds = [r["kind"] for r in records(tmp_path)]
+    assert kinds == ["trigger", "skip"] and records(tmp_path, "skip")[0]["reason"] == "pm_unconfirmed" and not loop.spawned
+
+
+# ---------------------------------------------------------------- the test's stop rules
+def led(*recs):
+    g = R.Ledger("live")
+    for kind, r in recs:
+        g.apply(kind, dict(r, mode="live", t_local=time.time()))
+    return g
+
+
+def attempts(n, filled):
+    return [("pm_order", dict(leg="first", status="filled" if i < filled else "nofill")) for i in range(n)]
+
+
+def pairs(n, usd):
+    return [("pair", dict(leg_order="pm_first", window=1, realised_usd=usd, qty=5.0)) for _ in range(n)]
+
+
+def test_stop_rule_fill_rate_after_50_attempts():
+    assert led(*attempts(49, 0)).stop_rule() is None  # not judged before 50
+    assert led(*attempts(50, 4)).stop_rule() == "fill_rate"  # 8%
+    assert led(*attempts(50, 5)).stop_rule() is None  # 10%
+    assert led(*attempts(200, 19)).stop_rule() == "fill_rate"
+
+
+def test_stop_rule_pairs_negative_after_20_pairs():
+    assert led(*pairs(19, -0.1)).stop_rule() is None
+    assert led(*pairs(20, -0.01)).stop_rule() == "pairs_negative"
+    assert led(*pairs(19, -0.1), *pairs(1, 2.0)).stop_rule() is None
+
+
+def test_stop_rule_unhedged_share_after_20_fills():
+    un = lambda n: [("unhedged", dict(venue="pm", held_cost_usd=3.8))] * n  # noqa: E731
+    assert led(*attempts(19, 19), *un(5)).stop_rule() is None
+    assert led(*attempts(20, 20), *un(2)).stop_rule() is None  # exactly 10%
+    assert led(*attempts(20, 20), *un(3)).stop_rule() == "unhedged_share"
+
+
+def test_stop_rules_ignore_the_november_flow_and_other_modes():
+    g = led(("pair", dict(window=1, realised_usd=-5.0, qty=5.0)), ("unhedged", dict(qty=5.0, loss_usd=0.3)),
+            ("pm_order", dict(attempt=0, status="nofill")))  # no leg / leg_order / venue markers: the 11-26 records
+    assert g.test == dict(attempts=0, fills=0, pairs=0, pair_usd=0.0, pair_sh=0.0, unhedged=0)
+    d = R.Ledger("live")
+    for kind, r in attempts(60, 0):
+        d.apply(kind, dict(r, mode="dry", t_local=time.time()))
+    assert d.stop_rule() is None
+
+
+def test_stop_rule_blocks_new_trades_logs_once_and_survives_a_restart(tmp_path):
+    PM = FakePM([("nofill", 0.0, 0.0)] * 60)
+    pr = pm_first_probe(tmp_path, FakeL(), PM)
+    w = make_window(pr)
+    t = [1000.0]
+    pr.clock = lambda: t[0]
+    for i in range(55):
+        t[0] += 3.0
+        w.pm_asof = t[0]
+        fire(pr, w, trig(w, tid=f"t{i}"))
+    assert len(PM.calls) == 50 and [s["reason"] for s in records(tmp_path, "skip")] == ["stop_rule"] * 5
+    (sr,) = records(tmp_path, "stop_rule")
+    assert sr["reason"] == "fill_rate" and sr["attempts"] == 50 and sr["fills"] == 0
+    pr2 = pm_first_probe(tmp_path)
+    pr2.ledger.replay(tmp_path)
+    assert pr2.gate() == "stop_rule"
+
+
+def test_held_polymarket_shares_are_realised_at_settlement(tmp_path, monkeypatch):
+    async def no_pause(s):
+        return None
+    monkeypatch.setattr(R.asyncio, "sleep", no_pause)
+    pr = pm_first_probe(tmp_path, FakeL([("nofill", 0.0, None)] * 3), FakePM([("filled", 5.0, 0.75)]))
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    run(pr.probe_settle(w, dict(window=w.e, pm_winner="DOWN", lighter_outcome=["1", "settled"])))
+    s = records(tmp_path, "probe_settle")[0]
+    assert s["payout_usd"] == 5.0 and s["realised_usd"] == pytest.approx(5 - 5 * 0.759375, abs=1e-5)  # the Down shares won
+    assert pr.ledger.realised_today() == pytest.approx(1.203125, abs=1e-5) and pr.ledger.open_cost("pm") == 0
+
+
+def test_mark_records_the_bought_token_against_the_later_book(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    w = make_window(pr, pbid=0.30, pask=0.31)  # Up 0.30 / 0.31 -> Down 0.69 / 0.70
+    pr.clock = lambda: w.e + 100.0
+    pr.mark(w, "t1", "a", "DOWNTOK", 0.75, True, 5)
+    pr.mark(w, "t1", "b", "UPTOK", 0.26, False, 5)
+    m1, m2 = records(tmp_path, "mark")
+    assert (m1["token_bid"], m1["token_ask"], m1["vs_mid_c"], m1["filled"]) == (0.69, 0.70, -5.5, True)
+    assert (m2["token_bid"], m2["token_ask"], m2["vs_mid_c"], m2["filled"]) == (0.30, 0.31, 4.5, False)
+    w.pbook.clear()
+    pr.mark(w, "t1", "a", "DOWNTOK", 0.75, True, 30)
+    assert len(records(tmp_path, "mark")) == 2
+
+
+def test_pm_keepalive_marks_unhealthy_and_rebuilds_the_connection(monkeypatch):
+    import types
+
+    monkeypatch.setattr(R, "PM_KEEPALIVE_S", 0.01)
+    seq, resets = iter([None, RuntimeError("timeout"), RuntimeError("timeout"), None]), []
+    seen = []
+
+    def get_ok():
+        try:
+            v = next(seq)
+        except StopIteration:
+            stop.set()
+            return
+        if v:
+            raise v
+
+    pv = bare_pm_live(types.SimpleNamespace(get_ok=get_ok))
+    pv.rd3 = types.SimpleNamespace(reset_http=lambda: resets.append(1))
+    stop = None
+
+    async def go():
+        nonlocal stop
+        stop = asyncio.Event()
+        t = asyncio.get_running_loop().create_task(pv.keepalive(stop))
+        while not stop.is_set():
+            seen.append(pv.healthy)
+            await asyncio.sleep(0.002)
+        await t
+    run(go())
+    assert False in seen and pv.healthy is True and resets == [1]  # two failures in a row -> one new connection pool
+
+
+def test_main_puts_the_kill_switch_in_the_output_folder(tmp_path, monkeypatch):
+    made = {}
+
+    class StubProbe:
+        def __init__(self, log, mode, stop_at, lighter=None, pm=None, stop_file=None):
+            made.update(mode=mode, stop_file=stop_file)
+
+        async def run(self):
+            return None
+    monkeypatch.setattr(R, "Probe", StubProbe)
+    R.main(["--mode", "dry", "--out", str(tmp_path / "live")])
+    assert made == dict(mode="dry", stop_file=tmp_path / "live" / "STOP")
+
+
+def test_default_leg_order_is_pm_first_and_limits_are_the_agreed_ones(tmp_path):
+    assert R.LEG_ORDER == "pm_first" and R.Probe(R.ProbeLog(tmp_path, R.Redactor()), "dry").leg_order == "pm_first"
+    assert (R.STOP_MIN_ATTEMPTS, R.STOP_MIN_FILL_RATE, R.STOP_MIN_PAIRS, R.STOP_MIN_FILLS, R.STOP_MAX_UNHEDGED) == (50, 0.10, 20, 20, 0.10)
+    assert (R.MIN_LOCK, R.MAX_HELD_USD_PER_DAY, R.DAILY_LOSS_CAP_USD, R.MAX_LEG_COST_USD) == (0.0, 10.0, 10.0, 10.0)
+
+
+# ================================================================ fixes from the independent review of 7bc00b3
+def test_window_with_only_a_polymarket_leg_settles_after_a_restart(tmp_path, monkeypatch):
+    """Finding 1: the ledger learns the Lighter market id from the pm_fill, so settle_stale can settle a held leg."""
+    async def no_pause(s):
+        return None
+    monkeypatch.setattr(R.asyncio, "sleep", no_pause)
+    pr = pm_first_probe(tmp_path, FakeL([("nofill", 0.0, None)] * 3), FakePM([("filled", 5.0, 0.75)]))
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    assert records(tmp_path, "pm_fill")[0]["market_id"] == w.mid and not records(tmp_path, "l_fill")
+    pr2 = pm_first_probe(tmp_path)  # the restart: the window is long over and not in pr2.win
+    pr2.ledger.replay(tmp_path)
+    assert pr2.ledger.win[w.e]["mid"] == w.mid and pr2.ledger.open_cost("pm") == pytest.approx(3.796875)
+    asked = []
+
+    def http(url):
+        asked.append(url)
+        if "gamma" in url:
+            return [{"outcomes": '["Up", "Down"]', "outcomePrices": '["0", "1"]', "clobTokenIds": '["UPTOK", "DOWNTOK"]'}]
+        return {"order_books": [{"outcome": "1", "status": "settled"}]}
+    monkeypatch.setattr(P, "http_json", http)
+
+    async def once(s):
+        pr2.stop.set()
+    pr2.sleep = once
+    run(pr2.settle_stale())
+    assert any(f"market_id={w.mid}" in u for u in asked)
+    s = records(tmp_path, "probe_settle")[0]
+    assert s["pm_winner"] == "DOWN" and s["payout_usd"] == 5.0 and pr2.ledger.open_cost("pm") == 0
+    assert pr2.ledger.realised_today() == pytest.approx(5 - 3.796875, abs=1e-5)  # the daily loss cap now sees the result
+
+
+def test_nothing_is_opened_once_the_probe_is_stopping(tmp_path):
+    """Finding 2."""
+    L, PM = FakeL(), FakePM()
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+
+    async def go():
+        pr.stop.set()
+        assert pr.gate() == "stopping"
+        pr.on_trigger(w, trig(w))
+        await asyncio.gather(*list(pr.tasks))
+    run(go())
+    assert not PM.calls and not L.calls and records(tmp_path, "skip")[0]["reason"] == "stopping"
+
+
+def test_silent_lighter_socket_blocks_the_polymarket_leg(tmp_path):
+    """Finding 4: a stalled Lighter socket must not let a Polymarket fill through that Lighter could never hedge."""
+    L, PM = FakeL(), FakePM()
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    t = [5000.0]
+    pr.clock = lambda: t[0]
+    w.pm_asof = 5000.0
+    pr.l_rx = 4994.9  # 5.1 s of silence
+    fire(pr, w, trig(w, tid="t1"))
+    pr.l_rx = 0.0  # never spoke
+    fire(pr, w, trig(w, tid="t2"))
+    sk = records(tmp_path, "skip")
+    assert [s["reason"] for s in sk] == ["lighter_silent"] * 2 and sk[0]["l_rx_ms"] == pytest.approx(5100, abs=1) and sk[1]["l_rx_ms"] is None
+    assert not PM.calls and not L.calls
+    pr.on_lighter(json.dumps({"type": "pong"}))  # any message proves the socket is alive
+    assert pr.l_rx == 5000.0 and pr.l_rx_ms() == 0.0
+    PM.results.append(("nofill", 0.0, 0.0))
+    fire(pr, w, trig(w, tid="t3"))
+    assert len(PM.calls) == 1 and records(tmp_path, "pm_order")[0]["l_rx_ms"] == 0.0
+
+
+def test_a_halt_sets_the_kill_switch_so_it_outlives_the_process(tmp_path):
+    """Finding 5: after an ambiguous leg an automatic restart must not trade on."""
+    class Amb(FakePM):
+        async def fak_buy(self, token, price, size):
+            return dict(venue="pm", status="ambiguous", shares=0.0, cost=0.0, reason="ReadTimeout", t_send=time.time())
+    pr = pm_first_probe(tmp_path, FakeL(), Amb())
+    w = make_window(pr)
+    assert not pr.stop_file.exists()
+    fire(pr, w, trig(w))
+    h = records(tmp_path, "halt")[0]
+    assert pr.halted == "pm_ambiguous" and pr.stop_file.exists() and h["kill_switch_set"] == str(pr.stop_file)
+    pr2 = pm_first_probe(tmp_path, FakeL(), FakePM())  # the restart
+    pr2.ledger.replay(tmp_path)
+    w2 = make_window(pr2)
+    fire(pr2, w2, trig(w2, tid="t2"))
+    assert pr2.halted is None and not pr2.pv.calls and records(tmp_path, "skip")[-1]["reason"] == "kill_switch"
+
+
+def test_reconcile_flags_more_polymarket_shares_than_the_log_bought():
+    """Finding 5: an order that ended ambiguous and filled shows up as extra shares on a token the log already knows."""
+    g = R.Ledger("live")
+    g.apply("pm_fill", dict(mode="live", window=1, side="a", token="DOWNTOK", shares=5.0, cost=3.75, fee_usd=0.05, t_local=time.time()))
+    pos = lambda size: [dict(token="DOWNTOK", size=size, slug="btc-updown-15m-1")]  # noqa: E731
+    assert R.reconcile(g, {}, [], pos(5.0), []) == ([], [])
+    pr, wr = R.reconcile(g, {}, [], pos(10.0), [])
+    assert len(pr) == 1 and "size 10.0 > probe ledger 5.0" in pr[0] and not wr
+    pr, wr = R.reconcile(g, {}, [], pos(3.0), [])
+    assert not pr and "size 3.0 < probe ledger 5.0" in wr[0]
+
+
+def test_a_hedge_cut_off_by_a_stop_is_recorded_as_held_at_the_next_start(tmp_path):
+    """Finding 5 (related): a pm_fill with no pair and no unhedged record after it."""
+    pr = pm_first_probe(tmp_path)
+    w = make_window(pr)
+    pr.log("pm_order", id="t1", window=w.e, side="a", mode="live", leg="first", status="filled")
+    pr.log("pm_fill", id="t1", window=w.e, side="a", mode="live", leg="first", token="DOWNTOK", market_id=w.mid, shares=5.0, cost=3.75, fee_usd=0.046875)
+    pr2 = pm_first_probe(tmp_path)
+    pr2.ledger.replay(tmp_path)
+    assert pr2.ledger.unrecorded_held() == [(w.e, 5.0, pytest.approx(3.796875))] and pr2.ledger.held_today() == 0
+    pr2.record_unrecorded_held()
+    u = records(tmp_path, "unhedged")[0]
+    assert u["venue"] == "pm" and u["residual_held"] == 5.0 and "found at start" in u["why_residual"]
+    assert pr2.ledger.held_today() == pytest.approx(3.796875) and pr2.ledger.test["unhedged"] == 1
+    assert pr2.ledger.unrecorded_held() == []  # recorded once: a second start does not count it again
+    pr3 = pm_first_probe(tmp_path)
+    pr3.ledger.replay(tmp_path)
+    assert pr3.ledger.unrecorded_held() == [] and pr3.ledger.test["unhedged"] == 1
+
+
+def test_partly_paired_window_counts_only_the_unpaired_shares_as_unrecorded():
+    g = R.Ledger("live")
+    now = time.time()
+    g.apply("pm_fill", dict(mode="live", window=1, side="a", token="D", shares=10.0, cost=7.5, fee_usd=0.0, t_local=now))
+    g.apply("l_fill", dict(mode="live", window=1, side="a", qty=6.0, px=0.19, market_id=7, t_local=now))
+    assert g.unrecorded_held() == [(1, 4.0, pytest.approx(3.0))]
+    g.apply("unhedged", dict(mode="live", window=1, venue="pm", residual_held=4.0, held_cost_usd=3.0, t_local=now))
+    assert g.unrecorded_held() == []
+
+
+def test_check_mode_replays_the_ledger_of_the_out_folder(tmp_path, monkeypatch, capsys):
+    """Finding 6."""
+    monkeypatch.setattr(sys, "stdout", sys.stdout)
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    seen = {}
+
+    async def fake_check(lv, pv, ledger, http=None, now=None):
+        seen["tokens"] = set(ledger.tokens)
+        return dict(ok=True)
+    live = tmp_path / "live"
+    live.mkdir()
+    (live / "2026-12-18.jsonl").write_text(json.dumps(dict(kind="pm_fill", mode="live", window=1, side="a", token="MYTOK", shares=5.0, cost=3.75,
+                                                             t_local=time.time())) + "\n")
+    monkeypatch.setattr(R, "build_live", lambda red: (None, None))
+    monkeypatch.setattr(R, "account_check", fake_check)
+    monkeypatch.setattr(R, "OUT_LIVE", tmp_path / "old-probe-folder")
+    assert R.main(["--mode", "check", "--out", str(live)]) == 0 and seen["tokens"] == {"MYTOK"}
+    R.main(["--mode", "check"])
+    assert seen["tokens"] == set()
+
+
+def test_polymarket_price_is_the_books_own_not_rounded_to_cents(tmp_path):
+    """Finding 10: above 0.96 the tick is finer than 1c."""
+    PM = FakePM([("nofill", 0.0, 0.0)])
+    pr = pm_first_probe(tmp_path, FakeL(), PM)
+    w = make_window(pr, lbid=0.01, lask=0.02, pbid=0.035, pask=0.036)
+    fire(pr, w, trig(w, lighter_px=0.02, pm_px=0.965))
+    assert PM.calls == [dict(token="DOWNTOK", price=0.965, size=6.0)]  # 6 x 0.965 = 5.79 (5 shares would be 4.825)
+
+
+def test_env_value_with_an_inline_comment_is_the_bare_key(tmp_path):
+    """Finding 11: the redactor must be given the key itself."""
+    a = write_env(tmp_path, "a.env", f"POLY_PK={FAKE_KEY} # octopus wallet\nPOLY_SIG_TYPE=1 # proxy\nPOLY_FUNDER_ADDRESS=0xF # funder\n")
+    sec = R.load_secrets(LighterOnlySSM(), pm_env_files=[a])
+    assert sec["PM_PRIVATE_KEY"] == FAKE_KEY and sec["PM_SIGNATURE_TYPE"] == "1" and sec["PM_FUNDER"] == "0xF"
+
+
+@pytest.mark.skipif(not statarb_available(), reason="Stat_Arb + lighter SDK not on this machine")
+def test_lighter_ioc_is_sent_once_even_when_the_send_times_out():
+    """Finding 13: a retry after a timeout could put a second IOC on the book."""
+    import types
+
+    class TimeoutSigner(RecSigner):
+        def create_order(self, **kw):
+            self.calls.append(("create_order", kw))
+            raise TimeoutError("read timed out")
+    sig = TimeoutSigner()
+    c, B = binary_client(sig)
+    c._with_retries = lambda desc, f: (_ for _ in ()).throw(AssertionError("the IOC went through the retry helper"))
+    lv = R.LighterLive.__new__(R.LighterLive)
+    lv.c, lv.B = c, B
+    r = run(lv.ioc(types.SimpleNamespace(e=1795700700, mid=12808), True, 0.45, 5.0))
+    assert len(sig.calls) == 1 and r["status"] == "ambiguous" and "timed out" in r["reason"]
+
+
+# ================================================================ fixes from the independent review of 529cc18
+@pytest.mark.parametrize("px,q0,q", [
+    (0.75, 5, 5), (0.26, 5, 5), (0.99, 5, 5),  # 0.01 tick: any whole size
+    (0.975, 5, 6), (0.035, 29, 30), (0.965, 5, 6), (0.97, 5, 5), (0.001, 1000, 1000),  # 0.001 tick: next size with a cent amount
+    (0.961, 5, 10), (0.9655, 5, 20),  # 961/1000: multiples of 10 shares; a 1e-4 price: multiples of 20
+])
+def test_cents_clip_gives_a_two_decimal_usdc_amount(px, q0, q):
+    """Finding 1 of the review of 529cc18."""
+    got = R.cents_clip(q0, px, extra=200)
+    assert got == q and round(got * px * 100, 9) == round(got * px * 100) and got >= q0
+
+
+def test_cents_clip_gives_up_beyond_the_extra_shares():
+    assert R.cents_clip(5, 0.961, extra=4) is None  # 10 shares would be needed
+    assert R.cents_clip(5, 0.961) == 10.0
+
+
+def test_pm_first_sizing_on_a_fine_tick():
+    ok = dict(side="a", lpx=0.01, lsz=500.0, px=0.975, hsz=500.0, pm_rate=0.05, l_min=5.0, pm_min=5.0, open_l=0.0, open_pm=0.0,
+              free_l=50.0, free_pm=40.0)
+    q, info, why = R.size_pm_first(**ok)
+    assert (q, info["q_min"], why) == (6.0, 5.0, None)  # 6 x 0.975 = 5.85
+    assert R.size_pm_first(**dict(ok, hsz=5.0))[2] == "pm_size"  # the bigger clip must be displayed too
+    q, info, why = R.size_pm_first(**dict(ok, px=0.9655))  # 20 shares: over the $10 leg cap
+    assert (q, info["q"], why) == (None, 20.0, "pm_leg_cost")
+    q, info, why = R.size_pm_first(**dict(ok, px=0.0137, lpx=0.95, side="b"))  # 137/10000: 100 shares, beyond 20 extra
+    assert (q, why) == (None, "pm_amount_precision")
+
+
+def test_pm_first_order_on_a_fine_tick_is_sent_with_a_cent_amount(tmp_path):
+    PM = FakePM([("nofill", 0.0, 0.0)])
+    pr = pm_first_probe(tmp_path, FakeL(), PM)
+    w = make_window(pr, lbid=0.005, lask=0.01, pbid=0.025, pask=0.03)
+    fire(pr, w, trig(w, lighter_px=0.01, pm_px=0.975))
+    (c,) = PM.calls
+    assert c["price"] == 0.975 and c["size"] == 6.0 and round(c["price"] * c["size"], 2) == 5.85
+
+
+def test_estimated_polymarket_cost_is_priced_at_the_limit(tmp_path):
+    """Finding 2 of the review of 529cc18: a partly read fill cost must not loosen the Lighter limit."""
+    class EstPM(FakePM):
+        async def fak_buy(self, token, price, size):
+            self.calls.append(dict(price=price, size=size))
+            return dict(venue="pm", status="filled", shares=5.0, cost=2.0, cost_est=True, order_id="o1", t_send=time.time(), t_ack=time.time())
+    L = FakeL([("filled", 5.0, 0.19)])
+    pr = pm_first_probe(tmp_path, L, EstPM())
+    w = make_window(pr)
+    fire(pr, w, trig(w))  # the order's limit is 0.75; only $2.00 of trades could be read (0.40 a share)
+    f = records(tmp_path, "pm_fill")[0]
+    assert f["cost_est"] is True and f["cost_reported"] == 2.0 and f["cost"] == pytest.approx(3.75) and f["px"] == pytest.approx(0.75)
+    assert L.calls[0]["price"] == R.lighter_limit("a", 0.19, 0.75 + 0.05 * 0.75 * 0.25) == 0.23  # not the 0.40-based 0.58
+    assert R.lighter_limit("a", 0.19, 0.40 + 0.05 * 0.40 * 0.60) > 0.5
+    assert records(tmp_path, "pair")[0]["pm_px"] == pytest.approx(0.75)
+    assert pr.ledger.open_cost("pm") == pytest.approx(3.75 + 5 * 0.05 * 0.75 * 0.25)
+
+
+def test_exact_polymarket_cost_is_kept_as_reported(tmp_path):
+    L, PM = FakeL([("filled", 5.0, 0.19)]), FakePM([("filled", 5.0, 0.74)])  # filled 1c better than the limit
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    f = records(tmp_path, "pm_fill")[0]
+    assert f["cost_est"] is False and f["px"] == pytest.approx(0.74)
+    # the better fill would allow 0.24; the limit stays at the 0.23 the leg cost was checked on (review of 9f5a195)
+    assert R.lighter_limit("a", 0.19, 0.74 + 0.05 * 0.74 * 0.26) == 0.24 and L.calls[0]["price"] == 0.23
+
+
+@pytest.mark.parametrize("sig,funder,ok", [("1", "", False), ("2", "", False), ("3", "", False), ("1", "0xF", True), ("0", "", True)])
+def test_env_wallet_needs_a_funder_unless_signature_type_is_0(tmp_path, sig, funder, ok):
+    """Note 8 of the review of 529cc18."""
+    a = write_env(tmp_path, "a.env", f"POLY_PK={FAKE_KEY}\nPOLY_SIG_TYPE={sig}\n" + (f"POLY_FUNDER_ADDRESS={funder}\n" if funder else ""))
+    if ok:
+        assert R.load_secrets(LighterOnlySSM(), pm_env_files=[a])["PM_FUNDER"] == funder
+    else:
+        with pytest.raises(RuntimeError, match="POLY_FUNDER_ADDRESS must be set") as e:
+            R.load_secrets(LighterOnlySSM(), pm_env_files=[a])
+        assert FAKE_KEY not in str(e.value)
+
+
+# ================================================================ fixes from the independent review of 9f5a195
+class OverfillPM(FakePM):
+    """Polymarket fills more shares than ordered at a better price (cost <= size x limit, as fill_within_order allows)."""
+
+    def __init__(self, shares, cost):
+        super().__init__()
+        self.sh, self.c = shares, cost
+
+    async def fak_buy(self, token, price, size):
+        self.calls.append(dict(token=token, price=price, size=size))
+        return dict(venue="pm", status="filled", shares=self.sh, cost=self.c, order_id="o1", t_send=time.time(), t_ack=time.time())
+
+
+def test_overfill_is_hedged_only_up_to_the_checked_clip_at_the_checked_limit(tmp_path):
+    """Finding 1 of the review of 9f5a195: 5.35 shares for $3.745 (0.70 each) on a 5-share order at 0.75."""
+    L = FakeL([("filled", 5.0, 0.19)])
+    pr = pm_first_probe(tmp_path, L, OverfillPM(5.35, 3.745))
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    assert L.calls == [dict(is_buy_up=True, price=0.23, size=5.0)]  # not 5.35 at the looser 0.28
+    assert R.lighter_limit("a", 0.19, 0.70 + 0.05 * 0.70 * 0.30) == 0.28  # what the unguarded code would have sent
+    (pair,) = records(tmp_path, "pair")
+    assert pair["qty"] == 5.0 and pair["pnl_usd"] >= 0
+    (u,) = records(tmp_path, "unhedged")
+    assert u["excess"] is True and u["qty"] == 0.35 and u["checked_qty"] == 5.0 and u["pm_shares"] == 5.35
+    assert pr.ledger.test["unhedged"] == 0 and u["held_cost_usd"] > 0 and pr.ledger.held_today() == pytest.approx(u["held_cost_usd"])
+    assert pr.ledger.unrecorded_held() == []  # the excess is recorded, so a restart does not record it again
+    pr2 = pm_first_probe(tmp_path)
+    pr2.ledger.replay(tmp_path)
+    assert pr2.ledger.test["unhedged"] == 0 and pr2.ledger.held_today() == pytest.approx(u["held_cost_usd"])
+
+
+def test_large_overfill_cannot_push_the_lighter_leg_past_its_checked_cost(tmp_path):
+    """px 0.10 filled at 0.05 would be 20 shares and up to ~$19 on Lighter; the hedge stays at the checked 10 shares."""
+    L = FakeL([("filled", 10.0, 0.85)])
+    pr = pm_first_probe(tmp_path, L, OverfillPM(20.0, 1.0))
+    w = make_window(pr, lbid=0.84, lask=0.85, pbid=0.89, pask=0.90)
+    fire(pr, w, trig(w, lighter_px=0.85, pm_px=0.10))
+    (po,) = records(tmp_path, "pm_order")
+    q, chk = po["sizing"]["q"], po["sizing"]["lighter_limit"]
+    assert q == 10.0 and L.calls == [dict(is_buy_up=True, price=chk, size=10.0)]
+    assert 10.0 * R.lighter_unit_cost("a", chk) == pytest.approx(po["sizing"]["lighter_cost"], abs=1e-4)
+    assert po["sizing"]["lighter_cost"] <= R.MAX_LEG_COST_USD
+    u = records(tmp_path, "unhedged")
+    assert [x.get("excess") for x in u] == [True] and u[0]["qty"] == 10.0 and pr.ledger.test["unhedged"] == 0
+
+
+def test_missed_hedge_and_excess_are_recorded_separately(tmp_path, monkeypatch):
+    async def no_pause(s):
+        return None
+    monkeypatch.setattr(R.asyncio, "sleep", no_pause)
+    L = FakeL([("nofill", 0.0, None)] * 3)
+    pr = pm_first_probe(tmp_path, L, OverfillPM(5.35, 3.745))
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    assert all(c["size"] == 5.0 for c in L.calls) and len(L.calls) == 3
+    miss, ex = records(tmp_path, "unhedged")
+    assert (miss.get("excess"), miss["qty"], ex["excess"], ex["qty"]) == (None, 5.0, True, 0.35)
+    assert pr.ledger.test["unhedged"] == 1 and pr.ledger.held_today() == pytest.approx(miss["held_cost_usd"] + ex["held_cost_usd"])
+    assert pr.ledger.unrecorded_held() == []
+
+
+# ================================================================ fixes from the independent review of 175604c
+def test_each_lighter_hedge_order_is_announced_before_it_is_sent(tmp_path, monkeypatch):
+    async def no_pause(s):
+        return None
+    monkeypatch.setattr(R.asyncio, "sleep", no_pause)
+    L, PM = FakeL([("nofill", 0.0, None), ("filled", 5.0, 0.19)]), FakePM([("filled", 5.0, 0.75)])
+    pr = pm_first_probe(tmp_path, L, PM)
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    seq = [(r["kind"], r.get("attempt")) for r in records(tmp_path) if r["kind"] in ("l_intent", "l_order")]
+    assert seq == [("l_intent", 0), ("l_order", 0), ("l_intent", 1), ("l_order", 1)]
+    i0 = records(tmp_path, "l_intent")[0]
+    assert (i0["size"], i0["limit"], i0["market_id"], i0["symbol"]) == (5.0, 0.23, w.mid, R.l_symbol(w.e))
+    assert pr.ledger.unresolved_intents() == [] and R.Ledger("live").replay(tmp_path).unresolved_intents() == []
+
+
+def cut_off_log(tmp_path, pr, w, ambiguous=False):
+    """A Polymarket fill, then a Lighter hedge order announced and never answered (a stop), or answered ambiguous."""
+    pr.log("pm_order", id="t1", window=w.e, side="a", mode="live", leg="first", status="filled")
+    pr.log("pm_fill", id="t1", window=w.e, side="a", mode="live", leg="first", token="DOWNTOK", market_id=w.mid, shares=5.0,
+           cost=3.75, fee_usd=0.046875)
+    pr.log("l_intent", id="t1", window=w.e, side="a", mode="live", purpose="hedge", attempt=0, size=5.0, limit=0.23,
+           market_id=w.mid, symbol=R.l_symbol(w.e))
+    if ambiguous:
+        pr.log("l_order", id="t1", window=w.e, side="a", mode="live", purpose="hedge", attempt=0, status="ambiguous", coid=7)
+
+
+def restarted(tmp_path, mode="dry"):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = mode
+    pr.ledger.replay(tmp_path)
+    run(pr.start_checks())
+    return pr
+
+
+@pytest.mark.parametrize("ambiguous", [False, True])
+def test_a_lighter_order_of_unknown_outcome_blocks_the_next_start(tmp_path, ambiguous):
+    """Finding 1 of the review of 175604c: the gap must not be booked as a held Polymarket leg."""
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w, ambiguous)
+    pr2 = restarted(tmp_path, "dry")  # dry: no venue reconcile, only the log
+    pr2.ledger = R.Ledger("live").replay(tmp_path)
+    pr2.mode = "live"
+    pr2.reconcile_failed = None
+    pr2.startup_reconcile = lambda: asyncio.sleep(0)  # the venue shows nothing: the Lighter market has settled
+    run(pr2.start_checks())
+    assert pr2.reconcile_failed and "id t1 attempt 0" in pr2.reconcile_failed[-1] and pr2.gate() == "reconcile_fail"
+    assert not records(tmp_path, "unhedged") and pr2.ledger.held_today() == 0  # no gap booked as held
+    rf = records(tmp_path, "reconcile_fail")[-1]
+    assert rf["pending"][0]["limit"] == 0.23 and "--mode resolve" in rf["note"]
+
+
+def test_resolve_a_filled_order_then_the_start_is_clean_and_pnl_is_right(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w)
+    res = R.resolve_intent(tmp_path, "t1", 0, 5.0, 0.19)
+    assert res["ok"] and res["still_unresolved"] == []
+    f = records(tmp_path, "l_fill")[-1]
+    assert (f["qty"], f["px"], f["market_id"], f["resolved_by_operator"]) == (5.0, 0.19, w.mid, True)
+    led = R.Ledger("live").replay(tmp_path)
+    assert led.unresolved_intents() == [] and led.unrecorded_held() == [] and led.expected() == ({w.mid: 5.0}, {"DOWNTOK": 5.0})
+    pr2 = pm_first_probe(tmp_path)
+    pr2.mode, pr2.ledger = "live", led
+    pr2.startup_reconcile = lambda: asyncio.sleep(0)
+    run(pr2.start_checks())
+    assert not pr2.reconcile_failed and not records(tmp_path, "unhedged")
+    # settled with both legs: Down wins -> the true result, not the Polymarket leg alone
+    run(pr2.probe_settle(w, dict(window=w.e, pm_winner="DOWN", lighter_outcome=["1", "settled"])))  # "1" = Down on Lighter
+    s = records(tmp_path, "probe_settle")[-1]
+    assert s["realised_usd"] == pytest.approx(5 - 3.796875 - 5 * R.lighter_unit_cost("a", 0.19), abs=1e-5)
+
+
+def test_resolve_an_unfilled_order_then_the_gap_is_held(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w, ambiguous=True)
+    assert R.resolve_intent(tmp_path, "t1", 0, 0.0)["ok"]
+    assert not [r for r in records(tmp_path, "l_fill")]
+    led = R.Ledger("live").replay(tmp_path)
+    assert led.unresolved_intents() == [] and led.unrecorded_held() == [(w.e, 5.0, pytest.approx(3.796875))]
+    pr2 = pm_first_probe(tmp_path)
+    pr2.mode, pr2.ledger = "live", led
+    pr2.startup_reconcile = lambda: asyncio.sleep(0)
+    run(pr2.start_checks())
+    assert not pr2.reconcile_failed and records(tmp_path, "unhedged")[0]["residual_held"] == 5.0
+
+
+@pytest.mark.parametrize("args,err", [
+    (("t9", 0, 0.0, None), "no unresolved Lighter order"),
+    (("t1", 1, 0.0, None), "no unresolved Lighter order"),
+    (("t1", 0, 6.0, 0.19), "between 0 and the order's size"),
+    (("t1", 0, 5.0, None), "--px"),
+    (("t1", 0, 5.0, 1.2), "--px"),
+])
+def test_resolve_refuses_wrong_answers_and_writes_nothing(tmp_path, args, err):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    cut_off_log(tmp_path, pr, make_window(pr))
+    n = len(records(tmp_path))
+    res = R.resolve_intent(tmp_path, *args)
+    assert not res["ok"] and err in res["error"] and len(records(tmp_path)) == n
+
+
+def test_resolve_twice_is_refused(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    cut_off_log(tmp_path, pr, make_window(pr))
+    assert R.resolve_intent(tmp_path, "t1", 0, 0.0)["ok"]
+    assert not R.resolve_intent(tmp_path, "t1", 0, 5.0, 0.19)["ok"]
+
+
+def test_resolve_mode_needs_no_credentials(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(sys, "stdout", sys.stdout)
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    cut_off_log(tmp_path, pr, make_window(pr))
+    monkeypatch.setattr(R, "build_live", lambda red: (_ for _ in ()).throw(AssertionError("resolve must not load secrets")))
+    assert R.main(["--mode", "resolve", "--out", str(tmp_path), "--id", "t1", "--attempt", "0", "--filled", "0"]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] is True
+    with pytest.raises(SystemExit):
+        R.main(["--mode", "resolve", "--out", str(tmp_path), "--id", "t1"])
+
+
+def test_dry_records_never_block_a_live_start(tmp_path):
+    pr = pm_first_probe(tmp_path)  # dry mode
+    cut_off_log(tmp_path, pr, make_window(pr))  # these records say mode live; rewrite as dry
+    for f in tmp_path.glob("*.jsonl"):
+        rows = [json.loads(x) for x in f.read_text().splitlines() if x]
+        f.write_text("".join(json.dumps(dict(r, mode="dry") if r.get("mode") == "live" else r) + "\n" for r in rows))
+    assert R.Ledger("live").replay(tmp_path).unresolved_intents() == []
+    assert R.Ledger("dry").replay(tmp_path).unresolved_intents() != []
+
+
+def test_side_b_overfill_is_clamped_to_the_checked_limit(tmp_path):
+    """Note 3 of the review of 175604c: sell Up on Lighter at 0.60, buy Up on Polymarket at 0.50, 5.5 shares for $2.50."""
+    L = FakeL([("filled", 5.0, 0.60)])
+    pr = pm_first_probe(tmp_path, L, OverfillPM(5.5, 2.50))
+    w = make_window(pr, lbid=0.60, lask=0.62, pbid=0.49, pask=0.50)
+    fire(pr, w, trig(w, "b", lighter_px=0.60, pm_px=0.50))
+    chk = records(tmp_path, "pm_order")[0]["sizing"]["lighter_limit"]
+    assert chk == 0.52 and R.lighter_limit("b", 0.60, 2.50 / 5.5 * (1 + 0.05 * (1 - 2.50 / 5.5))) < chk
+    assert L.calls == [dict(is_buy_up=False, price=0.52, size=5.0)]
+    (u,) = records(tmp_path, "unhedged")
+    assert u["excess"] is True and u["qty"] == 0.5 and pr.halted is None
+
+
+def test_estimated_cost_on_an_overfill_is_bounded_by_what_the_order_could_spend(tmp_path):
+    """Note 2 of the review of 175604c: at most q x limit, not shares x limit."""
+    class EstOver(FakePM):
+        async def fak_buy(self, token, price, size):
+            self.calls.append(dict(price=price, size=size))
+            return dict(venue="pm", status="filled", shares=5.35, cost=3.00, cost_est=True, order_id="o1", t_send=time.time(), t_ack=time.time())
+    pr = pm_first_probe(tmp_path, FakeL([("filled", 5.0, 0.19)]), EstOver())
+    w = make_window(pr)
+    fire(pr, w, trig(w))
+    f = records(tmp_path, "pm_fill")[0]
+    assert f["cost"] == pytest.approx(3.75) and f["cost_reported"] == 3.0  # not 5.35 x 0.75 = 4.0125
+
+
+# ================================================================ fixes from the independent review of 5d5a7e1
+def test_a_refusing_process_does_not_settle_a_window_with_an_unknown_lighter_order(tmp_path):
+    """Finding 1: settle, then resolve, then replay must not lose the Lighter leg. The settle is deferred instead."""
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w)
+    pr2 = pm_first_probe(tmp_path)  # the restarted process that refuses
+    pr2.mode, pr2.ledger = "live", R.Ledger("live").replay(tmp_path)
+    pr2.startup_reconcile = lambda: asyncio.sleep(0)
+    run(pr2.start_checks())
+    assert pr2.reconcile_failed
+    run(pr2.probe_settle(w, dict(window=w.e, pm_winner="DOWN", lighter_outcome=["1", "settled"])))
+    assert not records(tmp_path, "probe_settle") and records(tmp_path, "settle_deferred")[0]["window"] == w.e
+    assert w.e in pr2.ledger.win  # legs stay open
+    # the operator resolves (with the service stopped), the next start settles with both legs
+    pr2_pid = tmp_path / R.PID_FILE
+    assert not pr2_pid.exists()
+    assert R.resolve_intent(tmp_path, "t1", 0, 5.0, 0.19)["ok"]
+    pr3 = pm_first_probe(tmp_path)
+    pr3.mode, pr3.ledger = "live", R.Ledger("live").replay(tmp_path)
+    pr3.startup_reconcile = lambda: asyncio.sleep(0)
+    run(pr3.start_checks())
+    assert not pr3.reconcile_failed
+    run(pr3.probe_settle(w, dict(window=w.e, pm_winner="DOWN", lighter_outcome=["1", "settled"])))
+    s = records(tmp_path, "probe_settle")[-1]
+    true = 5 - 3.796875 - 5 * R.lighter_unit_cost("a", 0.19)
+    assert s["realised_usd"] == pytest.approx(true, abs=1e-5)
+    assert R.Ledger("live").replay(tmp_path).realised_today() == pytest.approx(true, abs=1e-5)
+
+
+def test_settle_stale_skips_windows_with_an_unknown_lighter_order(tmp_path, monkeypatch):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w)
+    pr2 = pm_first_probe(tmp_path)
+    pr2.mode, pr2.ledger = "live", R.Ledger("live").replay(tmp_path)
+    asked = []
+    monkeypatch.setattr(R, "stale_outcome", lambda e, mid: asked.append(e) or (None, None))
+
+    async def once(s):
+        pr2.stop.set()
+    pr2.sleep = once
+    run(pr2.settle_stale())
+    assert asked == []
+
+
+def test_held_gaps_of_other_windows_are_recorded_while_an_order_is_unknown(tmp_path):
+    """Note 4: only the window with the unknown order is left out."""
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w)
+    other = w.e - 900
+    pr.log("pm_fill", id="t0", window=other, side="a", mode="live", leg="first", token="OLDTOK", market_id=1, shares=5.0, cost=3.0,
+           fee_usd=0.0)
+    led = R.Ledger("live").replay(tmp_path)
+    assert led.pending_windows() == {w.e} and led.unrecorded_held() == [(other, 5.0, pytest.approx(3.0))]
+    pr2 = pm_first_probe(tmp_path)
+    pr2.mode, pr2.ledger = "live", led
+    pr2.startup_reconcile = lambda: asyncio.sleep(0)
+    run(pr2.start_checks())
+    (u,) = records(tmp_path, "unhedged")
+    assert u["window"] == other and pr2.reconcile_failed  # still refuses for the unknown order
+
+
+def test_resolve_is_refused_while_a_probe_runs_on_the_folder(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    cut_off_log(tmp_path, pr, make_window(pr))
+    (tmp_path / R.PID_FILE).write_text(str(os.getpid()))  # this test process stands in for the running probe
+    n = len(records(tmp_path))
+    res = R.resolve_intent(tmp_path, "t1", 0, 0.0)
+    assert not res["ok"] and "stop the service first" in res["error"] and len(records(tmp_path)) == n
+    (tmp_path / R.PID_FILE).write_text("999999999")  # a stale file after a crash: no such process
+    assert R.probe_running(tmp_path) is None and R.resolve_intent(tmp_path, "t1", 0, 0.0)["ok"]
+
+
+def test_the_probe_writes_its_pid_while_running_and_removes_it(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    seen = {}
+
+    async def body():
+        seen["pid"] = (tmp_path / R.PID_FILE).read_text()
+        seen["running"] = R.probe_running(tmp_path)
+    pr._run = body
+    run(pr.run())
+    assert seen == dict(pid=str(os.getpid()), running=os.getpid()) and not (tmp_path / R.PID_FILE).exists()
+
+
+def test_check_mode_reports_an_unknown_lighter_order():
+    """Finding 2."""
+    g = R.Ledger("live")
+    g.apply("l_intent", dict(mode="live", id="t1", attempt=0, window=1, side="a", market_id=7, size=5.0, limit=0.23, symbol="S",
+                             t_local=time.time()))
+    res = run(R.account_check(CheckL(), CheckPMv2(MAXU), g, http=fake_http(version="v2"), now=T_CHECK))
+    assert not res["ok"] and res["unresolved_lighter_orders"][0]["id"] == "t1"
+    assert any("no known outcome" in p and "--mode resolve" in p for p in res["problems"])
+
+
+def test_dry_records_can_be_resolved_from_the_command_line(tmp_path, monkeypatch, capsys):
+    """Note 3."""
+    monkeypatch.setattr(sys, "stdout", sys.stdout)
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    pr = pm_first_probe(tmp_path)  # dry
+    cut_off_log(tmp_path, pr, make_window(pr))
+    for f in tmp_path.glob("*.jsonl"):
+        rows = [json.loads(x) for x in f.read_text().splitlines() if x]
+        f.write_text("".join(json.dumps(dict(r, mode="dry") if r.get("mode") == "live" else r) + "\n" for r in rows))
+    assert R.main(["--mode", "resolve", "--out", str(tmp_path), "--id", "t1", "--attempt", "0", "--filled", "0"]) == 1
+    capsys.readouterr()
+    assert R.main(["--mode", "resolve", "--dry-records", "--out", str(tmp_path), "--id", "t1", "--attempt", "0", "--filled", "0"]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] and R.Ledger("dry").replay(tmp_path).unresolved_intents() == []
