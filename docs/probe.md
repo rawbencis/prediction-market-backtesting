@@ -84,10 +84,10 @@ or so, to be judged from the `mark` records and outcomes of real fills:
   have sent a second order).
 - `--mode check` reads the ledger of `--out`. The Polymarket price is the book's own (not rounded to cents). An inline
   comment in an env file is not part of the value.
-- **Open, for the operator: `pairs_negative` cannot trip under pm_first.** Every pair locks >= 0 by construction (the
-  Lighter limit is break-even), so losses can only come from held legs and fee corrections, which that rule does not
-  count. The daily loss cap ($10) and `unhedged_share` do see them. Whether to replace the rule with one on the test's
-  total realised P&L is the operator's decision.
+- **`pairs_negative` cannot trip under pm_first, and stays as it is (operator's decision, 2026-12-18).** Every pair
+  locks >= 0 by construction (the Lighter limit is break-even), so losses can only come from held legs and fee
+  corrections, which that rule does not count. The daily loss cap ($10) and `unhedged_share` are what see them. A rule
+  on the test's total realised P&L was offered and not taken (one held 5-share leg can outweigh 15 pairs).
 - Known and left as they are: a Gamma market without `version` is treated as v1 (a wrong guess is refused by the venue
   with nothing open); the held cap is checked before opening, so a day can end about one clip over $10; a partial
   Polymarket fill below Lighter's 5-share minimum is held in full; `pmtest` does not cancel if its POST fails without
