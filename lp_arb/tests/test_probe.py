@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import subprocess
 import sys
 import time
@@ -3056,3 +3057,119 @@ def test_estimated_cost_on_an_overfill_is_bounded_by_what_the_order_could_spend(
     fire(pr, w, trig(w))
     f = records(tmp_path, "pm_fill")[0]
     assert f["cost"] == pytest.approx(3.75) and f["cost_reported"] == 3.0  # not 5.35 x 0.75 = 4.0125
+
+
+# ================================================================ fixes from the independent review of 5d5a7e1
+def test_a_refusing_process_does_not_settle_a_window_with_an_unknown_lighter_order(tmp_path):
+    """Finding 1: settle, then resolve, then replay must not lose the Lighter leg. The settle is deferred instead."""
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w)
+    pr2 = pm_first_probe(tmp_path)  # the restarted process that refuses
+    pr2.mode, pr2.ledger = "live", R.Ledger("live").replay(tmp_path)
+    pr2.startup_reconcile = lambda: asyncio.sleep(0)
+    run(pr2.start_checks())
+    assert pr2.reconcile_failed
+    run(pr2.probe_settle(w, dict(window=w.e, pm_winner="DOWN", lighter_outcome=["1", "settled"])))
+    assert not records(tmp_path, "probe_settle") and records(tmp_path, "settle_deferred")[0]["window"] == w.e
+    assert w.e in pr2.ledger.win  # legs stay open
+    # the operator resolves (with the service stopped), the next start settles with both legs
+    pr2_pid = tmp_path / R.PID_FILE
+    assert not pr2_pid.exists()
+    assert R.resolve_intent(tmp_path, "t1", 0, 5.0, 0.19)["ok"]
+    pr3 = pm_first_probe(tmp_path)
+    pr3.mode, pr3.ledger = "live", R.Ledger("live").replay(tmp_path)
+    pr3.startup_reconcile = lambda: asyncio.sleep(0)
+    run(pr3.start_checks())
+    assert not pr3.reconcile_failed
+    run(pr3.probe_settle(w, dict(window=w.e, pm_winner="DOWN", lighter_outcome=["1", "settled"])))
+    s = records(tmp_path, "probe_settle")[-1]
+    true = 5 - 3.796875 - 5 * R.lighter_unit_cost("a", 0.19)
+    assert s["realised_usd"] == pytest.approx(true, abs=1e-5)
+    assert R.Ledger("live").replay(tmp_path).realised_today() == pytest.approx(true, abs=1e-5)
+
+
+def test_settle_stale_skips_windows_with_an_unknown_lighter_order(tmp_path, monkeypatch):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w)
+    pr2 = pm_first_probe(tmp_path)
+    pr2.mode, pr2.ledger = "live", R.Ledger("live").replay(tmp_path)
+    asked = []
+    monkeypatch.setattr(R, "stale_outcome", lambda e, mid: asked.append(e) or (None, None))
+
+    async def once(s):
+        pr2.stop.set()
+    pr2.sleep = once
+    run(pr2.settle_stale())
+    assert asked == []
+
+
+def test_held_gaps_of_other_windows_are_recorded_while_an_order_is_unknown(tmp_path):
+    """Note 4: only the window with the unknown order is left out."""
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    w = make_window(pr)
+    cut_off_log(tmp_path, pr, w)
+    other = w.e - 900
+    pr.log("pm_fill", id="t0", window=other, side="a", mode="live", leg="first", token="OLDTOK", market_id=1, shares=5.0, cost=3.0,
+           fee_usd=0.0)
+    led = R.Ledger("live").replay(tmp_path)
+    assert led.pending_windows() == {w.e} and led.unrecorded_held() == [(other, 5.0, pytest.approx(3.0))]
+    pr2 = pm_first_probe(tmp_path)
+    pr2.mode, pr2.ledger = "live", led
+    pr2.startup_reconcile = lambda: asyncio.sleep(0)
+    run(pr2.start_checks())
+    (u,) = records(tmp_path, "unhedged")
+    assert u["window"] == other and pr2.reconcile_failed  # still refuses for the unknown order
+
+
+def test_resolve_is_refused_while_a_probe_runs_on_the_folder(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    pr.mode = pr.ledger.mode = "live"
+    cut_off_log(tmp_path, pr, make_window(pr))
+    (tmp_path / R.PID_FILE).write_text(str(os.getpid()))  # this test process stands in for the running probe
+    n = len(records(tmp_path))
+    res = R.resolve_intent(tmp_path, "t1", 0, 0.0)
+    assert not res["ok"] and "stop the service first" in res["error"] and len(records(tmp_path)) == n
+    (tmp_path / R.PID_FILE).write_text("999999999")  # a stale file after a crash: no such process
+    assert R.probe_running(tmp_path) is None and R.resolve_intent(tmp_path, "t1", 0, 0.0)["ok"]
+
+
+def test_the_probe_writes_its_pid_while_running_and_removes_it(tmp_path):
+    pr = pm_first_probe(tmp_path)
+    seen = {}
+
+    async def body():
+        seen["pid"] = (tmp_path / R.PID_FILE).read_text()
+        seen["running"] = R.probe_running(tmp_path)
+    pr._run = body
+    run(pr.run())
+    assert seen == dict(pid=str(os.getpid()), running=os.getpid()) and not (tmp_path / R.PID_FILE).exists()
+
+
+def test_check_mode_reports_an_unknown_lighter_order():
+    """Finding 2."""
+    g = R.Ledger("live")
+    g.apply("l_intent", dict(mode="live", id="t1", attempt=0, window=1, side="a", market_id=7, size=5.0, limit=0.23, symbol="S",
+                             t_local=time.time()))
+    res = run(R.account_check(CheckL(), CheckPMv2(MAXU), g, http=fake_http(version="v2"), now=T_CHECK))
+    assert not res["ok"] and res["unresolved_lighter_orders"][0]["id"] == "t1"
+    assert any("no known outcome" in p and "--mode resolve" in p for p in res["problems"])
+
+
+def test_dry_records_can_be_resolved_from_the_command_line(tmp_path, monkeypatch, capsys):
+    """Note 3."""
+    monkeypatch.setattr(sys, "stdout", sys.stdout)
+    monkeypatch.setattr(sys, "stderr", sys.stderr)
+    pr = pm_first_probe(tmp_path)  # dry
+    cut_off_log(tmp_path, pr, make_window(pr))
+    for f in tmp_path.glob("*.jsonl"):
+        rows = [json.loads(x) for x in f.read_text().splitlines() if x]
+        f.write_text("".join(json.dumps(dict(r, mode="dry") if r.get("mode") == "live" else r) + "\n" for r in rows))
+    assert R.main(["--mode", "resolve", "--out", str(tmp_path), "--id", "t1", "--attempt", "0", "--filled", "0"]) == 1
+    capsys.readouterr()
+    assert R.main(["--mode", "resolve", "--dry-records", "--out", str(tmp_path), "--id", "t1", "--attempt", "0", "--filled", "0"]) == 0
+    assert json.loads(capsys.readouterr().out)["ok"] and R.Ledger("dry").replay(tmp_path).unresolved_intents() == []

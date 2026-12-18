@@ -130,6 +130,16 @@ or so, to be judged from the `mark` records and outcomes of real fills:
 - An estimated Polymarket fill cost on an over-filled order is bounded by checked clip x limit (not shares x limit),
   and the sell-side limit clamp has its own test.
 
+**After the independent review of 5d5a7e1 (PR #17, CHANGES NEEDED: one major finding):**
+- **A window with an unresolved Lighter order is not settled** (`settle_deferred`; `settle_stale` skips it): its legs
+  stay open until the order is resolved and the probe restarted. Before, a running process could settle it from a
+  ledger without the Lighter fill, and the later resolve was lost from the P&L.
+- **`--mode resolve` refuses while a probe runs on the folder.** The probe writes `probe.pid` in `--out` while it runs
+  and removes it on exit; a file left by a crash (no such process) does not block.
+- Held gaps of other windows are still recorded while an order is unresolved; only that order's window waits.
+- `--mode check` lists unresolved Lighter orders (`unresolved_lighter_orders`) as problems.
+- `--mode resolve --dry-records` answers for an order in the dry log.
+
 **Other changes that came with it:** a keep-alive GET every 2 s keeps the CLOB connection hot (a cold HTTP/2 connection
 costs several round trips; two failures in a row rebuild it; while it fails, `skip` reason `pm_http_down`). The kill
 switch is `STOP` in the `--out` folder. The unit is `deploy/lp-arb-live.service`, logging to `/home/ubuntu/lp-arb/live`,
@@ -593,13 +603,14 @@ Before the first start, check these:
 
    **Stopping cleanly:** touch `STOP` first, wait until the log shows no pair in progress (the last `pm_fill` has its
    `pair` or `unhedged` record), then `systemctl stop`. If a start refuses with "Lighter hedge order with no known
-   outcome", look up that order's trades on Lighter (market and limit are in the message) and run, per order:
+   outcome", **stop the service first** (`sudo systemctl stop lp-arb-live`; resolve refuses while the probe runs), look
+   up that order's trades on Lighter (market and limit are in the message) and run, per order:
 
    ```
    cd /home/ubuntu/lp-arb/live-code && /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode resolve --out /home/ubuntu/lp-arb/live --id ID --attempt N --filled Q --px P
    ```
 
-   (`--filled 0` and no `--px` if it did not fill.) Then restart.
+   (`--filled 0` and no `--px` if it did not fill.) Then start the service again.
 
 After a `halt` or `reconcile_fail`, compare both accounts with the log by hand. Close or claim anything left over,
 then restart. The ledger is rebuilt from the log, so a position the probe opened and logged is not "foreign".

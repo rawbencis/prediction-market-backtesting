@@ -513,6 +513,9 @@ class Ledger:
     def held_today(self):
         return self.held[today()]
 
+    def pending_windows(self):
+        return {int(x["window"]) for x in self.intents.values() if x.get("window") is not None}
+
     def unresolved_intents(self):
         """Lighter hedge orders sent (or about to be) whose outcome the log does not know: a stop cut them off, or the
         answer was ambiguous. Until each is resolved by hand, nothing may trade and no gap may be recorded as held."""
@@ -521,8 +524,10 @@ class Ledger:
     def unrecorded_held(self, tol=1e-3):
         """Unsettled windows whose Polymarket shares exceed the Lighter shares by more than the `unhedged` records say:
         the process stopped between the Polymarket fill and the end of the hedge. -> [(window, shares, cost_usd)]."""
-        out = []
+        out, pend = [], self.pending_windows()
         for e, w in self.win.items():
+            if e in pend:  # its gap may be a Lighter fill the log does not know yet: decided by --mode resolve
+                continue
             pm_sh = sum(leg[0] for leg in w["pm"].values())
             pm_cost = sum(leg[1] for leg in w["pm"].values())
             gap = pm_sh - sum(leg[0] for leg in w["l"].values()) - w.get("held", 0.0)
@@ -1805,7 +1810,7 @@ class Probe(Paper):
         if r.get("cost_est"):  # some of the fill's trades could not be read: their cost may be missing. The order cannot
             c = max(c, min(sh, float(q)) * px)  # have cost more than size x limit, so price the leg there: the Lighter limit stays
             # on the safe side and the ledger's cost is not too low. An overstatement is NOT corrected later: the realised
-            # P&L of this leg stays understated by at most sh x px minus the true cost (the loss cap trips earlier, not later)
+            # P&L of this leg stays understated by at most min(sh, q) x px minus the true cost (the loss cap trips earlier)
         hp = c / sh
         fee = sh * rate * hp * (1 - hp)
         self.spend("pm", c + fee)
@@ -2067,6 +2072,13 @@ class Probe(Paper):
 
     async def probe_settle(self, w, rec):
         legs = self.ledger.win.get(w.e)
+        if legs and w.e in self.ledger.pending_windows():
+            # a Lighter order of this window has no known outcome: settling now would book the legs this process knows,
+            # and a later --mode resolve would add a Lighter fill after the window was closed (lost from the P&L). The
+            # legs stay open; settle_stale settles the window after the resolve and a restart.
+            self.log("settle_deferred", window=w.e, mode=self.mode, pm_winner=rec.get("pm_winner"), lighter_outcome=rec.get("lighter_outcome"),
+                     note="a Lighter hedge order of this window has no known outcome: resolve it (--mode resolve), then restart")
+            return
         if legs:
             pm_w = rec.get("pm_winner")
             lo = (rec.get("lighter_outcome") or [None])[0]
@@ -2134,7 +2146,8 @@ class Probe(Paper):
         """Ledger windows that ended while the probe was down (or whose paper settle gave up): settle from Gamma and
         Lighter's REST outcome, every 5 min, so their open cost does not stay reserved forever."""
         while not self.stop.is_set():
-            for e in [e for e in list(self.ledger.win) if e + 900 + 600 < time.time() and e not in self.win]:
+            pend = self.ledger.pending_windows()
+            for e in [e for e in list(self.ledger.win) if e + 900 + 600 < time.time() and e not in self.win and e not in pend]:
                 try:
                     rec, w = await asyncio.to_thread(stale_outcome, e, self.ledger.win[e].get("mid"))
                     if rec:
@@ -2184,8 +2197,7 @@ class Probe(Paper):
     async def start_checks(self):
         """At start: unknown Lighter orders, held gaps, the live reconcile (or the dry balances)."""
         pending = self.ledger.unresolved_intents()
-        if not pending:  # with an order of unknown outcome, the gap may be a Lighter fill, not a held leg
-            self.record_unrecorded_held()
+        self.record_unrecorded_held()  # windows with an order of unknown outcome are left out (their gap may be a Lighter fill)
         if self.mode == "live":
             try:
                 await self.startup_reconcile()
@@ -2219,6 +2231,21 @@ class Probe(Paper):
             self.log("reconcile_fail", problems=problems, note="refusing to trade; fix the accounts by hand, then restart")
 
     async def run(self):
+        pidf = Path(self.log.root) / PID_FILE
+        try:
+            pidf.write_text(str(os.getpid()))
+        except OSError as ex:
+            self.err("pid_file", ex)
+        try:
+            await self._run()
+        finally:
+            try:
+                if pidf.read_text().strip() == str(os.getpid()):
+                    pidf.unlink()
+            except OSError:
+                pass
+
+    async def _run(self):
         self.ledger.replay(self.log.root)
         self.log("probe_start", mode=self.mode, realised_today=round(self.ledger.realised_today(), 4),
                  open_cost_lighter=round(self.ledger.open_cost("lighter"), 4), open_cost_pm=round(self.ledger.open_cost("pm"), 4),
@@ -2429,6 +2456,11 @@ async def account_check(lv, pv, ledger, http=None, now=None):
                      positions=None if pp is None else [_brief_pm_position(p) for p in pp])
 
     # ---- would a live start refuse?
+    pend = ledger.unresolved_intents()
+    if pend:
+        out["unresolved_lighter_orders"] = pend
+        problems += [f"Lighter hedge order with no known outcome: id {x['id']} attempt {x['attempt']} ({x['symbol']}, {x['size']} "
+                     f"at {x['limit']}); a live start would refuse until --mode resolve" for x in pend]
     if bal is not None and lo is not None and pp is not None and po is not None:
         unknown = [m for m in (bal.get("positions") or {}) if not isinstance(m, str) and m not in ledger.mids]
         rp, rw = reconcile(ledger, bal.get("positions") or {}, lo, pp, po, l_symbols=lighter_symbols(unknown, http) if unknown else {})
@@ -2471,9 +2503,38 @@ async def pm_selftest(pv, http=None, now=None):
     return out
 
 
+PID_FILE = "probe.pid"
+
+
+def probe_running(out):
+    """The pid in --out/probe.pid if that process is alive and is this probe, else None (a stale file after a crash)."""
+    try:
+        pid = int((Path(out) / PID_FILE).read_text().strip())
+    except (OSError, ValueError):
+        return None
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return None
+    except PermissionError:
+        return pid  # alive, another user
+    try:
+        cmd = Path(f"/proc/{pid}/cmdline").read_bytes()
+        if b"probe" not in cmd and b"pytest" not in cmd:
+            return None  # the pid was reused by something else
+    except OSError:
+        pass
+    return pid
+
+
 def resolve_intent(out, ident, attempt, filled, px=None, red=None, mode="live"):
     """--mode resolve: the operator's answer for a Lighter hedge order whose outcome the log does not know, after
-    checking its trades on Lighter. Writes `l_resolved` and, if it filled, the `l_fill` the probe never logged. -> dict."""
+    checking its trades on Lighter. Writes `l_resolved` and, if it filled, the `l_fill` the probe never logged. -> dict.
+    Refused while a probe runs on --out: its in-memory ledger would not see the answer and could settle the window
+    without the Lighter leg."""
+    pid = probe_running(out)
+    if pid is not None:
+        return dict(ok=False, error=f"a probe is running on {out} (pid {pid}): stop the service first, then resolve, then start")
     led = Ledger(mode).replay(out)
     key = (str(ident), int(attempt))
     x = led.intents.get(key)
@@ -2534,11 +2595,13 @@ def main(argv=None):
     ap.add_argument("--attempt", type=int, default=None)
     ap.add_argument("--filled", type=float, default=None)
     ap.add_argument("--px", type=float, default=None)
+    ap.add_argument("--dry-records", action="store_true", help="resolve: answer for a dry-mode order (default: live records)")
     a = ap.parse_args(argv)
     if a.mode == "resolve":  # no credentials, no venue: it only appends the operator's answer to the log of --out
         if a.id is None or a.attempt is None or a.filled is None:
             ap.error("--mode resolve needs --id, --attempt and --filled (and --px when --filled > 0)")
-        res = resolve_intent(a.out or OUT_LIVE, a.id, a.attempt, a.filled, a.px)
+        res = resolve_intent(a.out or (OUT_DRY if a.dry_records else OUT_LIVE), a.id, a.attempt, a.filled, a.px,
+                             mode="dry" if a.dry_records else "live")
         print(json.dumps(res, indent=1, default=str))
         return 0 if res["ok"] else 1
     out = a.out or (OUT_LIVE if a.mode == "live" else OUT_DRY)
