@@ -162,6 +162,9 @@ DATA_API_V2 = "https://data-api.polymarket.com/v2/positions"  # v1 /positions re
 DATA_API_PAGE = 500  # v2 max 1000
 DATA_API_MAX_PAGES = 20
 BTC15M_SLUG = "btc-updown-15m-"  # reconcile scope: only these markets can block a start
+BTC15M_EXEMPT_BEFORE = 1795219200  # 2026-11-21 00:00 UTC: foreign BTC 15m positions in windows ended by then don't block
+# (the Octopus wallet's newest BTC 15m leftover window ended 2026-11-20 15:30 UTC; anything later still blocks)
+BTC15M_FIRST = 1700000000  # 2023-11-14: no real BTC 15m window starts earlier (sanity floor for the slug's timestamp)
 L_FEE_LOOKUP_S = (5, 10, 20)  # Lighter charged-fee lookups after a fill (seconds after the fill)
 L_FEE_PLAUSIBLE_X = 5.0  # a charged fee > 5x the model (+1c) is not applied (unit check), only logged
 L_BASE = "https://mainnet.zklighter.elliot.ai"
@@ -414,6 +417,7 @@ class Ledger:
         self.win = {}  # window -> {"l": {side: [qty, cost]}, "pm": {token: [shares, cost, side]}, "locked": usd}
         self.realised = collections.defaultdict(float)  # UTC day -> usd
         self.mids, self.tokens = set(), set()  # Lighter market ids / PM tokens this probe ever traded (reconcile)
+        self.windows = set()  # every window any of the probe's own records names (reconcile: never exempt these)
         self.held = collections.defaultdict(float)  # UTC day -> cost of Polymarket fills left unhedged (pm_first)
         self.test = dict(attempts=0, fills=0, pairs=0, pair_usd=0.0, pair_sh=0.0, unhedged=0)  # pm_first stop rules
         self.intents = {}  # (id, attempt) -> Lighter hedge IOC logged before sending, with no known outcome yet
@@ -425,6 +429,10 @@ class Ledger:
         if kind not in self.KINDS or r.get("mode") != self.mode:
             return
         day = today(r.get("t_local"))
+        try:
+            self.windows.add(int(r["window"]))
+        except (KeyError, TypeError, ValueError):
+            pass
         if kind == "l_intent":
             self.intents[(str(r.get("id")), int(r.get("attempt", 0)))] = {k: r.get(k) for k in (
                 "id", "attempt", "window", "side", "market_id", "size", "limit", "symbol")}
@@ -557,12 +565,27 @@ class Ledger:
         return dict(lpos), dict(ppos)
 
 
+def btc15m_window(slug):
+    """Start ts of a slug that is exactly btc-updown-15m-<ts> (any case) with ts a plausible 15m boundary, else None."""
+    m = re.fullmatch(re.escape(BTC15M_SLUG) + r"(\d{10})", str(slug or "").lower())
+    ts = int(m.group(1)) if m else None
+    return ts if ts is not None and ts % 900 == 0 and ts >= BTC15M_FIRST else None
+
+
+def btc15m_legacy(slug):
+    """True only for a real BTC 15m window that ended by the fixed cutoff BTC15M_EXEMPT_BEFORE (no clock involved)."""
+    ts = btc15m_window(slug)
+    return ts is not None and ts + 900 <= BTC15M_EXEMPT_BEFORE
+
+
 def reconcile(ledger, l_positions, l_orders, pm_positions, pm_orders, tol=1e-3, l_symbols=None):
     """Pure. l_positions {market id: signed qty} (binary `bo_positions`; perps as "perp:SYMBOL");
     pm_positions [{token, size, slug, ...}] (pm_positions_v2 rows); l_symbols {market id: symbol}.
     Scope: a position the probe's log does not know is a PROBLEM (refuse to start) only in a BTC 15m up/down market;
     in any other market it is a WARNING. A market whose identity is unknown counts as BTC 15m (fail closed).
-    Open orders on either venue are problems (the probe only sends IOC/FAK). -> (problems, warnings)."""
+    A foreign Polymarket BTC 15m position in a window that ended by BTC15M_EXEMPT_BEFORE (a fixed date) is a WARNING,
+    unless the probe's own log has any record for that window: settled leftovers (losers, unclaimed winners) stay
+    listed as open and cannot clash with the probe; anything in a later window blocks as before. Open orders on either venue are problems (the probe only sends IOC/FAK). -> (problems, warnings)."""
     exp_l, exp_pm = ledger.expected()
     problems, warns = [], []
     l_symbols = l_symbols or {}
@@ -591,7 +614,9 @@ def reconcile(ledger, l_positions, l_orders, pm_positions, pm_orders, tol=1e-3, 
             continue
         slug = str(p.get("slug") or "")
         msg = f"polymarket position {slug or str(p.get('token'))[:12] + '..'} {p.get('outcome') or ''} size {p.get('size')} not created by the probe"
-        if not slug or slug.startswith(BTC15M_SLUG):
+        if btc15m_legacy(slug) and btc15m_window(slug) not in ledger.windows:
+            warns.append(msg + " (window ended before 2026-11-21: not blocking)")
+        elif not slug or slug.lower().startswith(BTC15M_SLUG):
             problems.append(msg)
         else:
             warns.append(msg + " (other market: not blocking)")

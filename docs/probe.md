@@ -437,10 +437,51 @@ At a live start, and in `--mode check`, both accounts are compared with the prob
 | found on the venue, not in the probe's log | result |
 |---|---|
 | position in a **BTC 15m up/down** market (PM slug `btc-updown-15m-*`, Lighter symbol `BTC-UPDOWN-15M-*`) | **problem**: `reconcile_fail`, the probe will not trade |
+| Polymarket BTC 15m position in a window that ended by 2026-11-21 00:00 UTC (`BTC15M_EXEMPT_BEFORE`, fixed; slug exactly `btc-updown-15m-<start ts>`, any case, ts on a 15-minute boundary) and that no record in the probe's own log names | **warning** ("window ended before 2026-11-21: not blocking") |
 | position whose market cannot be identified (no slug / symbol lookup failed) | **problem** (fail closed) |
 | position in any other market (other assets, 5m markets, perps, non-crypto) | **warning** only, logged in `reconcile.warnings` |
 | a probe position whose size differs from the log | problem |
 | any open order on either venue | problem (the probe only sends IOC / FAK) |
+
+Old windows (2026-12-18): the Octopus wallet holds 179 BTC 15m positions from 2026-07-10 to 2026-11-20 (settled
+losers and unclaimed winners stay listed as open), which blocked `--mode check` on Dublin. The exemption is a fixed date,
+not a grace period, so it depends on no clock, and it sits just after the newest leftover (window ended 2026-11-20
+15:30 UTC): any BTC 15m position in a window from 2026-11-21 on blocks exactly as before, whoever made it. A window named by any of the probe's own records (for example a first leg whose outcome was
+ambiguous, which never reaches the ledger's token list) is never exempt. The PM slug test now ignores case.
+
+## Dublin unit (2026-12-18)
+
+`deploy/lp-arb-live-dublin.service` is `lp-arb-live.service` with the wallet read from one file,
+`/home/ubuntu/lp-arb/pm-wallet.env` (mode 600), and `LPARB_SSM_REGION=ap-northeast-1` (Lighter keys stay in Tokyo's
+SSM; the Dublin instance role `lparb-dublin-ec2` may read `/lparb/probe/lighter/*` and decrypt them). It is installed as
+`/etc/systemd/system/lp-arb-live.service`, so the unit name in the runbook is the same; the runbook gives the Dublin
+commands for steps 0, 0c and 1. The Dublin role cannot read `/lparb/probe/polymarket/*`: always pass the
+`LPARB_PM_ENV_FILES` prefix shown.
+
+The wallet file. On Tokyo, Octopus's wallet is what its two env files give when read in order,
+`/home/ubuntu/up_down_research/copypants/.env` then `/home/ubuntu/.env`, the later file winning for each key. Copy the
+winning value of each key into `/home/ubuntu/lp-arb/pm-wallet.env` as `KEY=value` lines: `POLY_PK` (or `PK` if
+`POLY_PK` is not set anywhere; write only one of the two, since the probe prefers `POLY_PK`), `POLY_FUNDER_ADDRESS`,
+`POLY_SIG_TYPE`, and any `CLOB_API_KEY` / `CLOB_API_SECRET` / `CLOB_API_PASSPHRASE` (optional; without them the
+probe derives the API key). Then on Dublin:
+
+```
+chmod 600 /home/ubuntu/lp-arb/pm-wallet.env && sudo chown ubuntu:ubuntu /home/ubuntu/lp-arb/pm-wallet.env
+```
+
+The step-0 output redacts the key and funder, so check the copy by fingerprint instead. Run on Tokyo:
+
+```
+cd /home/ubuntu/lp-arb/live-code && /home/ubuntu/lp-arb/probe-venv/bin/python -c "import hashlib,lp_arb.probe as R; e=R.read_env_keys(['/home/ubuntu/up_down_research/copypants/.env','/home/ubuntu/.env']); print(hashlib.sha256('|'.join([e.get('POLY_PK') or e.get('PK') or '', e.get('POLY_FUNDER_ADDRESS') or '', e.get('POLY_SIG_TYPE') or '']).encode()).hexdigest()[:16])"
+```
+
+and on Dublin:
+
+```
+cd /home/ubuntu/lp-arb/live-code && /home/ubuntu/lp-arb/probe-venv/bin/python -c "import hashlib,lp_arb.probe as R; e=R.read_env_keys(['/home/ubuntu/lp-arb/pm-wallet.env']); print(hashlib.sha256('|'.join([e.get('POLY_PK') or e.get('PK') or '', e.get('POLY_FUNDER_ADDRESS') or '', e.get('POLY_SIG_TYPE') or '']).encode()).hexdigest()[:16])"
+```
+
+The two 16-character fingerprints must be identical. They show no key material.
 
 ## Polymarket API credentials
 
@@ -458,6 +499,9 @@ for the duration of `make_client`: it **derives** the existing key first and cre
 This removes the `Unclosed client session` warnings.
 
 ## Secrets
+
+On Dublin the Polymarket values come from a file and only the 3 Lighter parameters are read, with role
+`lparb-dublin-ec2` (see "Dublin unit"). On Tokyo:
 
 At start, live mode reads 6 SSM parameters (ap-northeast-1, instance role `donchian-ec2-role`) with one
 `get_parameters` call:
@@ -502,7 +546,8 @@ Before the first start, check these:
 - `/home/ubuntu/lp-arb/live/` is empty or absent before the first live start: no `.jsonl` (the stop rules count every
   live record in it) and no `STOP`. Dry logs live in `probe-dry`.
 - The Lighter sub-account holds no positions or open orders. The Polymarket wallet (the Octopus wallet) holds no open
-  order and no BTC 15m position; positions in other markets are warnings. Octopus and poly-maker are not trading on it.
+  order and no BTC 15m position in a window from 2026-11-21 on; older BTC 15m windows and other markets are warnings
+  (see "Reconcile scope"). Octopus and poly-maker are not trading on it.
   The probe refuses to trade otherwise (`reconcile_fail`).
 - `lp-arb-paper` is not needed (it is stopped; `probe_vs_paper.py` compared with it in November).
 
@@ -510,6 +555,12 @@ Before the first start, check these:
 
    ```
    cd /home/ubuntu/lp-arb/live-code && /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode check --out /home/ubuntu/lp-arb/live; echo exit=$?
+   ```
+
+   On Dublin:
+
+   ```
+   cd /home/ubuntu/lp-arb/live-code && LPARB_PM_ENV_FILES=/home/ubuntu/lp-arb/pm-wallet.env LPARB_SSM_REGION=ap-northeast-1 /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode check --out /home/ubuntu/lp-arb/live; echo exit=$?
    ```
 
    It prints one JSON document; `exit=0` means `ok: true`, `exit=1` lists `problems`. It refuses before reading any
@@ -526,7 +577,9 @@ Before the first start, check these:
    - `pm_client`: installed `py_clob_client_v2` (must be 1.2.2) and the CLOB's `/version`.
    - `pm`: cash `balance`; `allowance` to the exchange contract a BUY is signed for (v2 non-neg-risk → `exchange_v2`,
      v3 → `exchange_v3`), `ok` if ≥ $30 or unlimited; `allowances_raw` for every spender; `closed_only` (must be
-     false); `open_orders`, `positions` (must be empty or redeemed).
+     false); `open_orders` (must be empty), `positions` (on the Octopus wallet this lists its old positions: BTC 15m windows
+     before 2026-11-21 and other markets are expected and appear under `reconcile.warnings`; only `reconcile.problems`
+     blocks).
    - `reconcile`: what the live start-up reconcile would say against the folder given by `--out` (`/home/ubuntu/lp-arb/live` for this test) (must be `ok: true`); positions
      in other markets appear under `warnings` and do not block (see "Reconcile scope").
    - `pm_client.api_creds` should read `derived` (an existing key was reused).
@@ -549,12 +602,24 @@ Before the first start, check these:
    cd /home/ubuntu/lp-arb/live-code && LPARB_PM_ENV_FILES=/home/ubuntu/up_down_research/copypants/.env:/home/ubuntu/.env /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode pmtest; echo exit=$?
    ```
 
+   On Dublin:
+
+   ```
+   cd /home/ubuntu/lp-arb/live-code && LPARB_PM_ENV_FILES=/home/ubuntu/lp-arb/pm-wallet.env LPARB_SSM_REGION=ap-northeast-1 /home/ubuntu/lp-arb/probe-venv/bin/python lp_arb/probe.py --mode pmtest; echo exit=$?
+   ```
+
    Run step 0 with the same `LPARB_PM_ENV_FILES` prefix, or it checks the SSM wallet, not the Octopus one.
 
 1. Install the unit:
 
    ```
    sudo cp /home/ubuntu/lp-arb/live-code/deploy/lp-arb-live.service /etc/systemd/system/ && sudo systemctl daemon-reload
+   ```
+
+   On Dublin:
+
+   ```
+   sudo cp /home/ubuntu/lp-arb/live-code/deploy/lp-arb-live-dublin.service /etc/systemd/system/lp-arb-live.service && sudo systemctl daemon-reload
    ```
 
 2. Start it:
